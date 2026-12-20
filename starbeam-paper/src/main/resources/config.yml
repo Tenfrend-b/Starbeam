@@ -1,0 +1,112 @@
+# Starbeam plugin configuration.
+# UI/command language preset: zh-CN (简体中文), zh-TW (繁體中文), en (English).
+# Priority: environment variable STARBEAM_LANG > JVM property -Dstarbeam.lang > this setting.
+# Editable language files are copied to plugins/Starbeam/lang/<code>.yml on first start.
+language: zh-CN
+
+# A star map is one logical domain; in "single" mode it is one map for this world.
+# In "islands"/"multi" mode every world-coordinate region has its own independent map.
+domain:
+  world: bskyblock_world
+  # World position of local (0,0,0). With island centre (0,80,800), origin (-512,-64,288)
+  # puts the old 1024^3 domain at local (512,144,512).
+  origin-x: -512
+  origin-y: -64
+  origin-z: 288
+  # When true and BentoBox is available, derive origin from the island at scan center:
+  # origin = (centerX-512, -64, centerZ-512) -- legacy single mode only.
+  auto-origin-from-island: true
+  # Per-map extents: 16..1024, rounded up to 16-cell page granularity. X/Y/Z independent.
+  size-x: 1024
+  size-y: 1024
+  size-z: 1024
+
+# Baseline scan box in world coordinates for legacy single mode.
+scan:
+  center-x: 0
+  center-y: 80
+  center-z: 800
+  radius: 96
+  min-y: 32
+  max-y: 192
+
+# Test structures are built high and horizontally away from the island's existing A groups.
+test:
+  center-x: 300
+  center-y: 160
+  center-z: 800
+
+# ---------------------------------------------------------------------------
+# Multi-star-map regions
+#   mode: single  -> legacy one-map domain above (auto origin supported)
+#         islands -> one independent map per BentoBox island + explicit regions.list
+#         multi   -> explicit regions.list + one map per BentoBox island
+# Regions are disjoint world-coordinate boxes. A block change is routed ONLY to the map
+# containing that world coordinate; the algorithm never looks at which player caused it.
+# Each region owns an independent A/group state, worker runtime, .sbm and group archive.
+# ---------------------------------------------------------------------------
+regions:
+  mode: single
+  # Default region extents; X/Y/Z independently shrinkable (16..1024, 16-page granularity).
+  size-x: 256
+  size-y: 256
+  size-z: 256
+  margin: 16
+  # Grow X/Z to cover the island PROTECTION range (+ margin) when it is larger than the default.
+  # Every island map must fully contain center +/- protectionRange and be disjoint from other maps;
+  # invalid island spacing / protection settings stop the server with an explicit FATAL message.
+  auto-size: true
+  # true: load all bindings at startup. false: lazy load on demand / command / API.
+  preload: false
+  # Owner UUIDs whose island regions are loaded at startup even when preload=false
+  # (e.g. the owner/tester currently building on an island).
+  preload-owners: []
+  # Explicit regions (also usable without BentoBox in "multi" mode). First match wins routing.
+  # list:
+  #   - id: spawn
+  #     world: bskyblock_world
+  #     origin-x: -64
+  #     origin-y: -64
+  #     origin-z: 736
+  #     size-x: 128
+  #     size-y: 128
+  #     size-z: 128
+  #     owner: "00000000-0000-0000-0000-000000000000"
+  list: []
+
+policy:
+  # passable-list (default/legacy): air + policy.extra-passable are PASSABLE, all others BARRIER.
+  # barrier-list: ONLY policy.barrier-list materials are BARRIER; every other material is PASSABLE
+  #   (air and unlisted decoration/unlisted solids are all passable). An empty list = all passable.
+  mode: passable-list
+  extra-passable: []
+  # barrier-list mode only: complete set of block material names treated as BARRIER.
+  # Example: [STONE, COBBLESTONE, GLASS, IRON_BLOCK, OBSIDIAN]
+  barrier-list: []
+
+archive:
+  # Independent group archive. In region mode the path is suffixed with /regions/<id>.
+  enabled: true
+  directory: group-archive
+  # Binary StarMap archive (.sbm v2). In region mode: starmap/regions/<id>/domain.sbm.
+  sbm-file: starmap/domain.sbm
+  sbm-deflate: true
+  # true: try a validated .sbm warm-load first and fall back to a world scan on mismatch/corruption.
+  sbm-warm-load: false
+
+debug:
+  auto-audit: true
+  log-batches: true
+
+runtime:
+  # Bounded per-region worker queue. Queue overflow fences that region (RESYNCING/PENDING).
+  queue-capacity: 1024
+
+# Per-placement performance tracking (diagnostics; optionally for one player).
+diagnostics:
+  # Player name to track; empty = off. Tracks main-thread event-sync cost and async engine batch
+  # cost per placed block; logs a summary every track-log-every samples and slow outliers.
+  track-player: ""
+  track-log-every: 25
+  track-slow-sync-ms: 5.0
+  track-slow-engine-ms: 25.0

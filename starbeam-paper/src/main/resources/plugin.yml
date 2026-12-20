@@ -1,0 +1,17 @@
+name: Starbeam
+version: 1.0
+main: dev.starbeam.paper.StarbeamPlugin
+api-version: '1.20'
+description: Starbeam airtightness engine - binary StarMap, tree-driven seal groups, live server bridge.
+authors: [Starbeam]
+softdepend: [BentoBox, BSkyBlock, CoreProtect, Essentials]
+commands:
+  starbeam:
+    description: Starbeam engine commands
+    usage: /starbeam <status|groups|at|set|break|build|selftest|audit|save|island|bench|help> ...
+    aliases: [sb, star]
+    permission: starbeam.admin
+permissions:
+  starbeam.admin:
+    description: Allows use of Starbeam commands
+    default: op
