@@ -1,0 +1,112 @@
+package dev.starbeam.paper.api;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.plugin.RegisteredServiceProvider;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Public service API for other Paper plugins. Obtain it with {@link #get()} or
+ * {@code Bukkit.getServicesManager().load(StarbeamAPI.class)}.
+ *
+ * <p>All query methods are thread-safe and never return SEALED unless the answer is fresh
+ * (engine RUNNING, worker caught up, epoch/policy match). Callers that need an immediate safety
+ * decision should treat PENDING/UNAVAILABLE as "not safe yet" or wait off the main thread with
+ * {@link #awaitCurrent(Location, long)}.</p>
+ *
+ * <p>If another plugin changes blocks without firing normal Bukkit events (custom mechanics,
+ * schematic/FAWE paths, async edits), call {@link #notifyBlockChanged(Location)} after the world
+ * actually has the new block state. The plugin reads the authoritative world on the next tick and
+ * submits the delta to the Starbeam worker; no double bookkeeping is required.</p>
+ */
+public interface StarbeamAPI {
+    /** Static accessor; returns null when Starbeam is not enabled. */
+    static StarbeamAPI get() {
+        RegisteredServiceProvider<StarbeamAPI> rsp = Bukkit.getServicesManager().getRegistration(StarbeamAPI.class);
+        return rsp == null ? null : rsp.getProvider();
+    }
+
+    /** Freshness-gated query for a world position. */
+    SealQueryResult query(Location location);
+
+    /** Freshness-gated query for a world position. */
+    SealQueryResult query(World world, int x, int y, int z);
+
+    /** Convenience: SEALED only when fresh; PENDING/UNAVAILABLE otherwise. */
+    SealVerdict verdict(Location location);
+
+    /** Convenience: true only for a fresh SEALED answer. */
+    boolean isSealed(Location location);
+
+    /** Group containing the position (for non-A cells, the unique touching group if any). */
+    Optional<GroupInfo> groupAt(Location location);
+
+    /** Snapshot list of live groups (diagnostics/scoreboard integration). */
+    List<GroupInfo> groups();
+
+    /** All configured region bindings (loaded or unloaded), in routing priority order. */
+    List<RegionInfo> regions();
+
+    /** Region covering a location, or empty when no star map is bound to that area. */
+    Optional<RegionInfo> regionAt(Location location);
+
+    /** Region bindings owned by a player UUID (island owner binding). */
+    List<RegionInfo> regionsOwnedBy(UUID playerId);
+
+    /** Loads a region's star map (world scan or validated .sbm warm-load). Returns the new state. */
+    RegionInfo loadRegion(String regionId);
+
+    /** Saves archives and releases a region's map/engine/runtime memory. Returns the new state. */
+    RegionInfo unloadRegion(String regionId);
+
+    // ------------------------------------------------------------------
+    // Takeover-mode classification (optional external block-state oracle)
+    // ------------------------------------------------------------------
+    /** Registers an oracle with the priority returned by {@link BlockStateOracle#priority()}. */
+    void registerBlockStateOracle(BlockStateOracle oracle);
+
+    /** Registers an oracle; higher priority is consulted first. */
+    void registerBlockStateOracle(BlockStateOracle oracle, int priority);
+
+    /** Removes an oracle; when the last one is removed the local material policy takes over again. */
+    boolean unregisterBlockStateOracle(BlockStateOracle oracle);
+
+    /** Currently registered oracles in consultation order. */
+    List<BlockStateOracle> blockStateOracles();
+
+    /** True while at least one oracle owns passable/barrier classification. */
+    boolean isTakeoverMode();
+
+    long revision();
+
+    long epoch();
+
+    String status();
+
+    /**
+     * Tell Starbeam that the world block at this location changed (or may have changed). The call
+     * is non-blocking: the actual world read and engine batch happen on the next server tick in the
+     * Starbeam worker queue. Safe from any thread. Duplicate/extra calls are harmless (idempotent).
+     */
+    void notifyBlockChanged(Location location);
+
+    /**
+     * Same as {@link #notifyBlockChanged(Location)} for a collection of positions. Use this for
+     * explosions, multi-block edits or region operations to avoid one task per block.
+     */
+    void notifyBlocksChanged(Collection<Location> locations);
+
+    /** Requests a full authoritative baseline rebuild (new epoch; queries PENDING meanwhile). */
+    void requestResync();
+
+    /**
+     * Blocks the calling thread until a fresh answer is available or the timeout expires. Never
+     * call this from the server main thread; useful for async gameplay checks/scoreboards.
+     */
+    SealQueryResult awaitCurrent(Location location, long timeoutMs);
+}

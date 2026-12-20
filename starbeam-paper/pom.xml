@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.starbeam</groupId>
+    <artifactId>starbeam-parent</artifactId>
+    <version>1.0</version>
+  </parent>
+
+  <artifactId>starbeam-paper</artifactId>
+  <name>Starbeam Paper Plugin</name>
+  <description>Paper 1.20.1 plugin: server event bridge, test commands and BentoBox/CoreProtect hooks.</description>
+
+  <properties>
+    <paper.version>1.20.1-R0.1-SNAPSHOT</paper.version>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>papermc-repo</id>
+      <url>https://repo.papermc.io/repository/maven-public/</url>
+    </repository>
+    <!-- BentoBox API (world.bentobox:bentobox) is published by the BentoBoxWorld project via CodeMC. -->
+    <repository>
+      <id>codemc-bentobox</id>
+      <url>https://repo.codemc.io/repository/bentoboxworld/</url>
+    </repository>
+    <!-- CoreProtect artifact (includes CoreProtectPreLogEvent API); optional provided dependency. -->
+    <repository>
+      <id>playpro-repo</id>
+      <url>https://maven.playpro.com</url>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-engine</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.papermc.paper</groupId>
+      <artifactId>paper-api</artifactId>
+      <version>${paper.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Optional CoreProtect integration. Compile only against CoreProtect's PreLogEvent API;
+         not shaded; the bridge class is loaded only when the CoreProtect plugin is installed. -->
+    <dependency>
+      <groupId>net.coreprotect</groupId>
+      <artifactId>coreprotect</artifactId>
+      <version>25.0</version>
+      <scope>provided</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- Optional BentoBox island lifecycle events. Provided, not shaded; all transitive deps excluded. -->
+    <dependency>
+      <groupId>world.bentobox</groupId>
+      <artifactId>bentobox</artifactId>
+      <version>2.4.0</version>
+      <scope>provided</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>Starbeam-${project.version}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <includes>
+                  <include>dev.starbeam:starbeam-engine</include>
+                  <include>dev.starbeam:starbeam-core</include>
+                </includes>
+              </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

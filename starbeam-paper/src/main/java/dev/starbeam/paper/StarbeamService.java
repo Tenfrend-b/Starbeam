@@ -1,0 +1,1167 @@
+package dev.starbeam.paper;
+
+import dev.starbeam.engine.BinaryStarMap;
+import dev.starbeam.engine.SealEngine;
+import dev.starbeam.engine.runtime.StarbeamRuntime;
+import static dev.starbeam.paper.Messages.tr;
+import dev.starbeam.paper.api.BlockStateOracle;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Multi-domain facade: owns any number of independent star maps bound to world-coordinate regions
+ * (BentoBox islands, explicit config regions, or the legacy single-domain mode). Every region has
+ * its own BinaryStarMap dimensions, SealEngine, StarbeamRuntime worker, .sbm/group archive and
+ * admin load/unload state. Block events are routed purely by world coordinates to the containing
+ * region; ownership/island binding is metadata for discovery, load/unload policy and API only.
+ */
+public final class StarbeamService {
+    /** Raised when island/protection settings make valid, non-overlapping star-map regions impossible. */
+    public static final class RegionLayoutException extends IllegalStateException {
+        public RegionLayoutException(String message) {
+            super(message);
+        }
+    }
+
+    public record WorldEdit(int x, int y, int z, org.bukkit.Material material) {
+    }
+
+    /** One region binding. {@code service == null} means unloaded (no map/engine/runtime memory). */
+    public static final class Region {
+        public final String id;
+        public final String worldName;
+        public int originX, originY, originZ;
+        public final int sizeX, sizeY, sizeZ;
+        public final String owner;
+        public final String islandId;
+        public final boolean explicit;
+        /** True for a BentoBox island binding (must cover its protection range). */
+        public boolean island;
+        public int protectionRange;
+        public int islandCenterX, islandCenterY, islandCenterZ;
+        public DomainConfig cfg;
+        public volatile RegionService service;
+
+        Region(String id, String worldName, int ox, int oy, int oz, int sx, int sy, int sz,
+               String owner, String islandId, boolean explicit) {
+            this.id = id;
+            this.worldName = worldName;
+            this.originX = ox;
+            this.originY = oy;
+            this.originZ = oz;
+            this.sizeX = sx;
+            this.sizeY = sy;
+            this.sizeZ = sz;
+            this.owner = owner;
+            this.islandId = islandId;
+            this.explicit = explicit;
+        }
+
+        public boolean loaded() {
+            return service != null;
+        }
+
+        public boolean ready() {
+            RegionService s = service;
+            return s != null && s.ready();
+        }
+
+        public boolean contains(int x, int y, int z) {
+            return x >= originX && x < originX + sizeX
+                    && y >= originY && y < originY + sizeY
+                    && z >= originZ && z < originZ + sizeZ;
+        }
+
+        public String boundsString() {
+            return "[" + originX + ".." + (originX + sizeX - 1) + ", "
+                    + originY + ".." + (originY + sizeY - 1) + ", "
+                    + originZ + ".." + (originZ + sizeZ - 1) + "] " + sizeX + "x" + sizeY + "x" + sizeZ;
+        }
+    }
+
+    private final JavaPlugin plugin;
+    private final DomainConfig cfg;
+    private final BentoBoxHook bento;
+    private final BlockStateOracleRegistry oracles;
+    private final PlacementPerfTracker perfTracker;
+    private World world;
+    private final LinkedHashMap<String, Region> regions = new LinkedHashMap<>();
+    private Region primary;
+    private boolean initialized;
+    private long scanMillis;
+    private long lastBatchAtMillis;
+    private String lastBuild = "-";
+    private SealEngine.BatchResult lastResult;
+
+    public StarbeamService(JavaPlugin plugin, DomainConfig cfg, BentoBoxHook bento) {
+        this.plugin = plugin;
+        this.cfg = cfg;
+        this.bento = bento;
+        this.oracles = new BlockStateOracleRegistry(plugin);
+        this.perfTracker = new PlacementPerfTracker(plugin, cfg);
+        this.world = Bukkit.getWorld(cfg.world);
+    }
+
+    // ------------------------------------------------------------------
+    // mode / binding setup
+    // ------------------------------------------------------------------
+    private boolean isMulti() {
+        return !"single".equalsIgnoreCase(cfg.regionMode);
+    }
+
+    public String mode() {
+        return isMulti() ? cfg.regionMode : "single";
+    }
+
+    public boolean ready() {
+        if (!initialized || world == null) {
+            return false;
+        }
+        if (!isMulti()) {
+            return primary != null && primary.ready();
+        }
+        return true; // bindings exist; individual regions may be lazily loaded/unloaded
+    }
+
+    /** Initialises bindings (single region or BentoBox/explicit regions). Retries are driven by plugin. */
+    public boolean init() {
+        if (world == null) {
+            world = Bukkit.getWorld(cfg.world);
+        }
+        if (world == null) {
+            plugin.getLogger().severe("Starbeam: world not found: " + cfg.world);
+            return false;
+        }
+        if (initialized) {
+            return true;
+        }
+        if (!isMulti()) {
+            Region r = new Region("default", cfg.world, cfg.originX, cfg.originY, cfg.originZ,
+                    cfg.domainSizeX, cfg.domainSizeY, cfg.domainSizeZ, null, null, true);
+            r.cfg = cfg.copyForSingle();
+            DomainConfig rc = r.cfg;
+            RegionService rs = new RegionService(plugin, rc, bento, oracles, perfTracker);
+            boolean ok = rs.init();
+            if (!ok) {
+                return false;
+            }
+            r.service = rs;
+            r.originX = rs.originX();
+            r.originY = rs.originY();
+            r.originZ = rs.originZ();
+            regions.put(r.id, r);
+            primary = r;
+            initialized = true;
+            return true;
+        }
+        // explicit config regions first (they win routing on overlap), then BentoBox islands.
+        for (DomainConfig.RegionDef def : cfg.regionList) {
+            String wid = def.world == null ? cfg.world : def.world;
+            int sx = DomainConfig.pageRound(def.sizeX);
+            int sy = DomainConfig.pageRound(def.sizeY);
+            int sz = DomainConfig.pageRound(def.sizeZ);
+            addRegionBinding(def.id, wid, def.originX, def.originY, def.originZ, sx, sy, sz,
+                    def.owner, def.islandId, true);
+        }
+        if (bento.available() && ("islands".equalsIgnoreCase(cfg.regionMode) || "multi".equalsIgnoreCase(cfg.regionMode))) {
+            for (BentoBoxHook.IslandInfo isl : bento.islands(world)) {
+                if (isl == null || isl.world == null || !isl.world.equals(world.getName())) {
+                    continue;
+                }
+                if (isl.deleted) {
+                    plugin.getLogger().info("Skipping deleted BentoBox island record: " + isl.uniqueId);
+                    continue;
+                }
+                addIslandBinding(isl);
+            }
+        }
+        validateRegionLayoutOrCrash();
+        primary = regions.isEmpty() ? null : regions.values().iterator().next();
+        initialized = true;
+        plugin.getLogger().info("Multi-region mode=" + mode() + ": bindings=" + regions.size()
+                + " preload=" + cfg.regionPreload + " preloadOwners=" + cfg.preloadOwners
+                + " " + regionSummaryLine());
+        for (Region r : new ArrayList<>(regions.values())) {
+            boolean ownerPreload = r.owner != null && cfg.preloadOwners.stream()
+                    .anyMatch(u -> u.equalsIgnoreCase(r.owner));
+            if (cfg.regionPreload || ownerPreload) {
+                loadRegion(r.id);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Builds one island binding. The map must fully contain the island's BentoBox protection
+     * box (center +/- protectionRange in X/Z). auto-size grows X/Z only to satisfy that minimum
+     * (plus margin), never beyond 1024. Overlap with other maps is rejected by validateRegionLayout.
+     */
+    private Region addIslandBinding(BentoBoxHook.IslandInfo isl) {
+        String rid = sanitizeId("island-" + (isl.uniqueId == null || isl.uniqueId.isBlank()
+                ? (isl.owner == null ? "unknown" : isl.owner) : isl.uniqueId));
+        if (regionById(rid) != null) {
+            return regionById(rid);
+        }
+        int prot = Math.max(0, isl.protectionRange);
+        int sx = cfg.regionSizeX, sy = cfg.regionSizeY, sz = cfg.regionSizeZ;
+        // Origin = center - size/2 and size is even: to contain [center-prot, center+prot]
+        // inclusively we need size/2 >= prot+1 on each horizontal axis.
+        int minSx = DomainConfig.pageRound(2 * (prot + 1 + cfg.regionMargin));
+        int minSz = DomainConfig.pageRound(2 * (prot + 1 + cfg.regionMargin));
+        if (cfg.regionAutoSize) {
+            sx = Math.max(sx, minSx);
+            sz = Math.max(sz, minSz);
+        }
+        if (sx > 1024 || sz > 1024 || minSx > 1024 || minSz > 1024) {
+            fatalRegionLayout(tr("fatal.too_large", rid, prot, cfg.regionMargin, minSx, minSz));
+        }
+        int ox = isl.centerX - sx / 2;
+        int oy = isl.centerY - sy / 2;
+        int oz = isl.centerZ - sz / 2;
+        Region r = addRegionBinding(rid, cfg.world, ox, oy, oz, sx, sy, sz,
+                isl.owner == null || "-".equals(isl.owner) ? null : isl.owner, isl.uniqueId, false);
+        r.island = true;
+        r.protectionRange = prot;
+        r.islandCenterX = isl.centerX;
+        r.islandCenterY = isl.centerY;
+        r.islandCenterZ = isl.centerZ;
+        return r;
+    }
+
+    /**
+     * Product invariant for the managed world: every island map fully contains its island's
+     * protection range, and all region boxes (islands + explicit bindings) are pairwise disjoint.
+     * A violation is a server-owner configuration error and stops the server with a clear reason.
+     */
+    private void validateRegionLayoutOrCrash() {
+        List<Region> list = new ArrayList<>(regions.values());
+        for (Region r : list) {
+            if (!r.island) {
+                continue;
+            }
+            int p = r.protectionRange;
+            int cx = r.islandCenterX, cz = r.islandCenterZ;
+            boolean covers = r.contains(cx, r.islandCenterY, cz)
+                    && r.contains(cx - p, r.islandCenterY, cz - p)
+                    && r.contains(cx + p, r.islandCenterY, cz + p)
+                    && r.contains(cx + p, r.islandCenterY, cz - p);
+            if (!covers) {
+                fatalRegionLayout(tr("fatal.coverage", r.id, r.boundsString(), cx, r.islandCenterY, cz, p,
+                        DomainConfig.pageRound(2 * (p + 1 + cfg.regionMargin)),
+                        DomainConfig.pageRound(2 * (p + 1 + cfg.regionMargin))));
+            }
+        }
+        for (int i = 0; i < list.size(); i++) {
+            Region a = list.get(i);
+            for (int j = i + 1; j < list.size(); j++) {
+                Region b = list.get(j);
+                if (overlaps3D(a, b)) {
+                    fatalRegionLayout(tr("fatal.overlap", a.id, a.boundsString(), b.id, b.boundsString()));
+                }
+            }
+        }
+    }
+
+    private static boolean overlaps3D(Region a, Region b) {
+        return a.originX < b.originX + b.sizeX && b.originX < a.originX + a.sizeX
+                && a.originY < b.originY + b.sizeY && b.originY < a.originY + a.sizeY
+                && a.originZ < b.originZ + b.sizeZ && b.originZ < a.originZ + a.sizeZ;
+    }
+
+    private void fatalRegionLayout(String reason) {
+        String msg = tr("fatal.layout", reason);
+        plugin.getLogger().severe("======================================================================");
+        plugin.getLogger().severe("Starbeam FATAL: " + msg);
+        plugin.getLogger().severe("======================================================================");
+        try {
+            plugin.getServer().shutdown();
+        } catch (Throwable t) {
+            plugin.getLogger().severe("Server shutdown request failed: " + t);
+        }
+        throw new RegionLayoutException(msg);
+    }
+
+    private Region addRegionBinding(String requestedId, String worldName, int ox, int oy, int oz,
+                                    int sx, int sy, int sz, String owner, String islandId, boolean explicit) {
+        String id = sanitizeId(requestedId);
+        if (id.isEmpty()) {
+            id = "region";
+        }
+        if (regionById(id) != null) {
+            int n = 2;
+            while (regionById(id + "-" + n) != null) {
+                n++;
+            }
+            id = id + "-" + n;
+        }
+        // Clamp size and keep the region inside the 10-bit world-coordinate packing limits.
+        sx = DomainConfig.pageRound(sx);
+        sy = DomainConfig.pageRound(sy);
+        sz = DomainConfig.pageRound(sz);
+        DomainConfig rc = cfg.copyForRegion(id, ox, oy, oz, sx, sy, sz, cfg.testX, cfg.testY, cfg.testZ);
+        // If the global test center is not in this region, use the region centre for test commands.
+        if (!(cfg.testX >= ox && cfg.testX < ox + sx && cfg.testZ >= oz && cfg.testZ < oz + sz)) {
+            rc.testX = ox + sx / 2;
+            rc.testY = oy + sy / 2;
+            rc.testZ = oz + sz / 2;
+        }
+        Region r = new Region(id, worldName, ox, oy, oz, sx, sy, sz, owner, islandId, explicit);
+        r.cfg = rc;
+        regions.put(id, r);
+        return r;
+    }
+
+    private static String sanitizeId(String raw) {
+        if (raw == null) {
+            return "region";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (char ch : raw.toLowerCase(Locale.ROOT).toCharArray()) {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.') {
+                sb.append(ch);
+            } else {
+                sb.append('-');
+            }
+        }
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------
+    // region lookup / routing
+    // ------------------------------------------------------------------
+    public World world() {
+        return world;
+    }
+
+    public DomainConfig config() {
+        return cfg;
+    }
+
+    public PlacementPerfTracker perfTracker() {
+        return perfTracker;
+    }
+
+    public List<Region> regions() {
+        return new ArrayList<>(regions.values());
+    }
+
+    public Region regionById(String id) {
+        return id == null ? null : regions.get(id);
+    }
+
+    public Region primaryRegion() {
+        if (primary != null && regionById(primary.id) != null) {
+            return primary;
+        }
+        return regions.isEmpty() ? null : regions.values().iterator().next();
+    }
+
+    public Region regionAt(World w, int x, int y, int z) {
+        if (w == null || !w.getName().equals(cfg.world)) {
+            return null;
+        }
+        for (Region r : regions.values()) {
+            if (r.contains(x, y, z)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    public Region regionAt(Location l) {
+        return l == null ? null : regionAt(l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+    }
+
+    /** Region covering the configured test area; in single mode this is the default region. */
+    public Region testRegion() {
+        if (world == null) {
+            return null;
+        }
+        Region r = regionAt(world, cfg.testX, cfg.testY, cfg.testZ);
+        if (r != null) {
+            return r;
+        }
+        return isMulti() ? null : primary;
+    }
+
+    /** Region used by legacy commands (groups/audit/runtime) and self-test. */
+    private Region activeRegion() {
+        Region t = testRegion();
+        if (t != null) {
+            ensureLoaded(t);
+            return t;
+        }
+        for (Region r : regions.values()) {
+            if (r.loaded()) {
+                return r;
+            }
+        }
+        Region p = primaryRegion();
+        if (p != null) {
+            ensureLoaded(p);
+        }
+        return p;
+    }
+
+    private RegionService ensureLoaded(Region r) {
+        if (r == null) {
+            return null;
+        }
+        if (r.service == null) {
+            loadRegionInternal(r);
+        }
+        return r.service;
+    }
+
+    /** True when the coordinate is inside some configured region (loaded or not). */
+    public boolean covers(World w, int x, int y, int z) {
+        return regionAt(w, x, y, z) != null;
+    }
+
+    public long localOf(int wx, int wy, int wz) {
+        Region r = regionAt(world, wx, wy, wz);
+        if (r == null) {
+            return -1L;
+        }
+        int lx = wx - r.originX, ly = wy - r.originY, lz = wz - r.originZ;
+        if (lx < 0 || ly < 0 || lz < 0 || lx >= r.sizeX || ly >= r.sizeY || lz >= r.sizeZ) {
+            return -1L;
+        }
+        return BinaryStarMap.pack(lx, ly, lz);
+    }
+
+    /** World coordinates of a local position from the active (test/primary) region. */
+    public int[] worldOf(long local) {
+        RegionService s = activeService();
+        if (s != null) {
+            return s.worldOf(local);
+        }
+        Region r = primaryRegion();
+        int[] out = new int[3];
+        if (r != null) {
+            out[0] = BinaryStarMap.px(local) + r.originX;
+            out[1] = BinaryStarMap.py(local) + r.originY;
+            out[2] = BinaryStarMap.pz(local) + r.originZ;
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------
+    // load / unload / lifecycle (admin + external API)
+    // ------------------------------------------------------------------
+    public synchronized String loadRegion(String id) {
+        Region r = regionById(id);
+        if (r == null) {
+            return tr("region.load.no_such", id);
+        }
+        if (r.service != null) {
+            return tr("region.load.already", id, r.service.statusLine());
+        }
+        long t = System.nanoTime();
+        boolean ok = loadRegionInternal(r);
+        long ms = (System.nanoTime() - t) / 1_000_000L;
+        if (!ok) {
+            return tr("region.load.failed", id);
+        }
+        return tr("region.load.done", id, ms, r.service.statusLine());
+    }
+
+    private boolean loadRegionInternal(Region r) {
+        if (r.service != null) {
+            return true;
+        }
+        if (world == null || !world.getName().equals(r.worldName)) {
+            return false;
+        }
+        try {
+            RegionService rs = new RegionService(plugin, r.cfg, bento, oracles, perfTracker);
+            long t = System.nanoTime();
+            boolean ok = rs.init();
+            if (!ok) {
+                return false;
+            }
+            r.service = rs;
+            scanMillis = Math.max(scanMillis, rs.scanMillis());
+            lastBatchAtMillis = Math.max(lastBatchAtMillis, rs.lastBatchAtMillis());
+            plugin.getLogger().info("Region " + r.id + " loaded: " + r.boundsString() + " rev="
+                    + rs.engine().revision() + " A=" + rs.engine().aCount() + " groups="
+                    + rs.engine().activeGroups() + " initMs=" + ((System.nanoTime() - t) / 1_000_000L));
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Region " + r.id + " load failed: " + t);
+            return false;
+        }
+    }
+
+    public synchronized String unloadRegion(String id) {
+        Region r = regionById(id);
+        if (r == null) {
+            return tr("region.remove.no_such", id);
+        }
+        if (r.service == null) {
+            return tr("region.unload.not_loaded", id);
+        }
+        RegionService rs = r.service;
+        String saved = "";
+        if (cfg.archiveEnabled && rs.ready()) {
+            try {
+                saved = " archive=" + rs.saveSbm() + "; " + rs.saveArchive();
+            } catch (Throwable t) {
+                saved = " archive-save-warning=" + t;
+            }
+        }
+        try {
+            if (rs.runtime() != null) {
+                rs.runtime().close();
+            }
+        } catch (Throwable ignored) {
+        }
+        r.service = null;
+        plugin.getLogger().info("Region " + id + " unloaded (map/engine/runtime released)" + saved);
+        return tr("region.unload.done", id, saved);
+    }
+
+    public synchronized String unloadAllRegions() {
+        List<String> ids = new ArrayList<>(regions.keySet());
+        int n = 0;
+        for (String id : ids) {
+            Region r = regionById(id);
+            if (r != null && r.service != null) {
+                unloadRegion(id);
+                n++;
+            }
+        }
+        return tr("region.unloadall.done", n);
+    }
+
+    /** Adds an explicit in-memory region binding (admin command / dynamic plugin API). */
+    public synchronized String createRegion(String id, int ox, int oy, int oz, int sx, int sy, int sz, String owner) {
+        if (regionById(sanitizeId(id)) != null) {
+            return tr("region.create.exists", id);
+        }
+        Region r = addRegionBinding(id, cfg.world, ox, oy, oz, sx, sy, sz, owner, null, true);
+        try {
+            validateRegionLayoutOrCrash();
+        } catch (RegionLayoutException e) {
+            regions.remove(r.id);
+            throw e;
+        }
+        plugin.getLogger().info("Region binding created: " + r.id + " " + r.boundsString());
+        return tr("region.create.done", r.id, r.boundsString(), r.id);
+    }
+
+    public synchronized String removeRegion(String id) {
+        Region r = regionById(id);
+        if (r == null) {
+            return "no such region: " + id;
+        }
+        if (r.service != null) {
+            unloadRegion(id);
+        }
+        regions.remove(id);
+        if (primary != null && primary.id.equals(id)) {
+            primary = primaryRegion();
+        }
+        return tr("region.remove.done", id);
+    }
+
+    /** BentoBox lifecycle hook: create/update/remove bindings from the authoritative event. */
+    public synchronized String onBentoIslandEvent(String reason, String worldName, String islandUniqueId) {
+        if (!isMulti() || worldName == null || !worldName.equals(cfg.world)) {
+            return "ignored";
+        }
+        if (reason.equals("DELETED") || reason.equals("UNREGISTERED")) {
+            String rid = sanitizeId("island-" + (islandUniqueId == null ? "unknown" : islandUniqueId));
+            Region r = regionById(rid);
+            if (r != null) {
+                return unloadRegion(rid) + "; " + removeRegion(rid);
+            }
+            return "no binding for " + rid;
+        }
+        if (reason.equals("CREATED") || reason.equals("RESETTED") || reason.equals("RANGE_CHANGE")) {
+            BentoBoxHook.IslandInfo isl = null;
+            for (BentoBoxHook.IslandInfo candidate : bento.islands(world)) {
+                if (candidate != null && (islandUniqueId == null ? candidate.world != null
+                        : islandUniqueId.equals(candidate.uniqueId))) {
+                    isl = candidate;
+                    break;
+                }
+            }
+            if (isl == null) {
+                return "island not found: " + islandUniqueId;
+            }
+            if (isl.deleted) {
+                return "deleted island ignored: " + islandUniqueId;
+            }
+            String rid = sanitizeId("island-" + (isl.uniqueId == null || isl.uniqueId.isBlank()
+                    ? (isl.owner == null ? "unknown" : isl.owner) : isl.uniqueId));
+            Region existing = regionById(rid);
+            boolean wasLoaded = existing != null && existing.service != null;
+            String saved = "";
+            if (existing != null) {
+                // Recompute geometry from the authoritative island record (range/protection may
+                // have changed); a loaded region is saved first, then reopened with new bounds.
+                if (wasLoaded) {
+                    saved = unloadRegion(rid) + "; ";
+                }
+                regions.remove(rid);
+                if (primary != null && primary.id.equals(rid)) {
+                    primary = null;
+                }
+            }
+            Region r = addIslandBinding(isl);
+            validateRegionLayoutOrCrash(); // stops the server with a clear message when invalid
+            if (primary == null) {
+                primary = regionById(r.id);
+            }
+            boolean ownerPreload = r.owner != null && cfg.preloadOwners.stream()
+                    .anyMatch(u -> u.equalsIgnoreCase(r.owner));
+            if (wasLoaded || cfg.regionPreload || ownerPreload) {
+                return saved + loadRegion(r.id);
+            }
+            return saved + "region " + r.id + " binding ready " + r.boundsString();
+        }
+        return "ignored";
+    }
+
+    // ------------------------------------------------------------------
+    // event sync / edits (routed by world coordinates)
+    // ------------------------------------------------------------------
+    public void syncWorldLocations(List<int[]> locations) {
+        if (locations == null || locations.isEmpty() || world == null) {
+            return;
+        }
+        Map<Region, List<int[]>> byRegion = new LinkedHashMap<>();
+        for (int[] loc : locations) {
+            Region r = regionAt(world, loc[0], loc[1], loc[2]);
+            if (r == null || r.service == null || !r.service.ready()) {
+                continue; // unloaded regions are rebuilt from the real world when loaded
+            }
+            byRegion.computeIfAbsent(r, k -> new ArrayList<>()).add(loc);
+        }
+        for (Map.Entry<Region, List<int[]>> en : byRegion.entrySet()) {
+            en.getKey().service.syncWorldLocations(en.getValue());
+        }
+    }
+
+    public SealEngine.BatchResult setSingleBlock(int wx, int wy, int wz, org.bukkit.Material m) {
+        Region r = regionAt(world, wx, wy, wz);
+        if (r == null) {
+            plugin.getLogger().warning("No star map region covers " + wx + "," + wy + "," + wz);
+            return null;
+        }
+        RegionService s = ensureLoaded(r);
+        if (s == null) {
+            return null;
+        }
+        SealEngine.BatchResult res = s.setSingleBlock(wx, wy, wz, m);
+        lastResult = res;
+        lastBatchAtMillis = System.currentTimeMillis();
+        return res;
+    }
+
+    public SealEngine.BatchResult clearArea(int cx, int cy, int cz, int radius) {
+        Region r = regionAt(world, cx, cy, cz);
+        RegionService s = r == null ? activeService() : ensureLoaded(r);
+        if (s == null) {
+            return null;
+        }
+        SealEngine.BatchResult res = s.clearArea(cx, cy, cz, radius);
+        lastResult = res;
+        lastBatchAtMillis = System.currentTimeMillis();
+        return res;
+    }
+
+    public SealEngine.BatchResult buildRoom5(int cx, int cy, int cz) {
+        return runTestBuild(s -> s.buildRoom5(cx, cy, cz));
+    }
+
+    public SealEngine.BatchResult buildRoom9(int cx, int cy, int cz) {
+        return runTestBuild(s -> s.buildRoom9(cx, cy, cz));
+    }
+
+    public SealEngine.BatchResult buildTwoRooms(int cx, int cy, int cz) {
+        return runTestBuild(s -> s.buildTwoRooms(cx, cy, cz));
+    }
+
+    public SealEngine.BatchResult buildS1(int cx, int cy, int cz) {
+        return runTestBuild(s -> s.buildS1(cx, cy, cz));
+    }
+
+    private interface BuildCall {
+        SealEngine.BatchResult run(RegionService s);
+    }
+
+    private SealEngine.BatchResult runTestBuild(BuildCall call) {
+        Region r = testRegion();
+        RegionService s = r == null ? activeService() : ensureLoaded(r);
+        if (s == null) {
+            return null;
+        }
+        SealEngine.BatchResult res = call.run(s);
+        lastResult = res;
+        lastBatchAtMillis = System.currentTimeMillis();
+        return res;
+    }
+
+    public int testX() { return cfg.testX; }
+    public int testY() { return cfg.testY; }
+    public int testZ() { return cfg.testZ; }
+
+    public boolean awaitQuiescent(long timeoutMs) {
+        RegionService s = activeService();
+        boolean ok = true;
+        for (Region r : regions.values()) {
+            if (r.service != null) {
+                ok &= r.service.awaitQuiescent(timeoutMs);
+            }
+        }
+        return ok;
+    }
+
+    public SealEngine engine() {
+        RegionService s = activeService();
+        return s == null ? null : s.engine();
+    }
+
+    public StarbeamRuntime runtime() {
+        RegionService s = activeService();
+        return s == null ? null : s.runtime();
+    }
+
+    // ------------------------------------------------------------------
+    // reports (active region unless noted)
+    // ------------------------------------------------------------------
+    public String statusLine() {
+        RegionService s = activeService();
+        StringBuilder sb = new StringBuilder();
+        if (isMulti()) {
+            sb.append("mode=").append(mode()).append(" regions=").append(regions.size())
+                    .append(" loaded=").append(regions.values().stream().filter(Region::loaded).count()).append(" | ");
+        }
+        if (s == null) {
+            sb.append(tr("region.no_loaded_status", regionSummaryLine()));
+            return sb.toString();
+        }
+        sb.append("region=").append(activeRegion() == null ? "?" : activeRegion().id).append(" ")
+                .append(s.statusLine());
+        return sb.toString();
+    }
+
+    public String regionSummaryLine() {
+        StringBuilder sb = new StringBuilder();
+        for (Region r : regions.values()) {
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(r.id).append(r.loaded() ? "[loaded]" : "[unloaded]");
+        }
+        return sb.toString();
+    }
+
+    public List<String> regionLines() {
+        List<String> out = new ArrayList<>();
+        out.add("mode=" + mode() + " regions=" + regions.size() + " preload=" + cfg.regionPreload
+                + " | " + oracles.statsLine());
+        for (Region r : regions.values()) {
+            RegionService s = r.service;
+            String state = "UNLOADED";
+            String detail = "";
+            if (s != null) {
+                state = s.ready() ? "LOADED" : s.runtime().status().name();
+                detail = " rev=" + s.runtime().appliedRevision() + " epoch=" + s.runtime().epoch()
+                        + " A=" + s.engine().aCount() + " groups=" + s.engine().activeGroups()
+                        + " status=" + s.runtime().status();
+            }
+            out.add(r.id + " " + state + " bounds=" + r.boundsString() + detail
+                    + (r.owner != null ? " owner=" + r.owner : "")
+                    + (r.islandId != null ? " island=" + r.islandId : ""));
+        }
+        return out;
+    }
+
+    public List<String> groupLines(int limit) {
+        RegionService s = activeService();
+        if (s == null) {
+            List<String> out = new ArrayList<>();
+            out.add(tr("region.no_loaded_status", regionSummaryLine()));
+            return out;
+        }
+        List<String> out = new ArrayList<>(s.groupLines(limit));
+        Region a = activeRegion();
+        out.add(0, "region=" + (a == null ? "?" : a.id));
+        return out;
+    }
+
+    public List<String> describePoint(int wx, int wy, int wz) {
+        List<String> out = new ArrayList<>();
+        Region r = regionAt(world, wx, wy, wz);
+        if (r == null) {
+            out.add("(" + wx + "," + wy + "," + wz + ") is not covered by any Starbeam region; "
+                    + regionSummaryLine());
+            return out;
+        }
+        if (r.service == null) {
+            out.add("region=" + r.id + " state=UNLOADED (use /starbeam region load " + r.id + ")");
+            return out;
+        }
+        out.addAll(r.service.describePoint(wx, wy, wz));
+        return out;
+    }
+
+    /** Independent glass-enclosure audit for the region containing (cx,cy,cz); null when no loaded region covers it. */
+    public RegionService.GlassAudit auditGlass(int cx, int cy, int cz, int radius) {
+        Region r = regionAt(world, cx, cy, cz);
+        if (r == null || r.service == null) {
+            return null;
+        }
+        return r.service.auditGlassEnclosure(cx, cy, cz, radius);
+    }
+
+    public SealEngine.Verification audit() {
+        RegionService s = activeService();
+        if (s == null) {
+            SealEngine.Verification v = new SealEngine.Verification();
+            v.fail("no loaded region");
+            return v;
+        }
+        return s.audit();
+    }
+
+    public boolean auditDeep() {
+        RegionService s = activeService();
+        return s != null && s.auditDeep();
+    }
+
+    public long scanMillis() {
+        return scanMillis;
+    }
+
+    public long lastBatchAtMillis() {
+        return lastBatchAtMillis;
+    }
+
+    public SealEngine.BatchResult lastResult() {
+        return lastResult;
+    }
+
+    public String lastBuild() {
+        return lastBuild;
+    }
+
+    public void setLastBuild(String s) {
+        this.lastBuild = s;
+    }
+
+    public boolean bentoAvailable() {
+        return bento.available();
+    }
+
+    public String bentoReason() {
+        return bento.unavailableReason();
+    }
+
+    public BentoBoxHook.IslandInfo island() {
+        Region r = activeRegion();
+        if (r != null && r.service != null && r.service.island() != null) {
+            return r.service.island();
+        }
+        if (world != null && bento.available()) {
+            return bento.islandAt(world, cfg.scanCenterX, cfg.scanCenterY, cfg.scanCenterZ);
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // takeover-mode block state oracle (external classification API)
+    // ------------------------------------------------------------------
+    public boolean takeoverActive() {
+        return oracles.active();
+    }
+
+    public void registerBlockStateOracle(BlockStateOracle oracle) {
+        registerBlockStateOracle(oracle, oracle == null ? 0 : oracle.priority());
+    }
+
+    public void registerBlockStateOracle(BlockStateOracle oracle, int priority) {
+        if (oracle == null) {
+            return;
+        }
+        oracles.register(oracle, priority);
+        plugin.getLogger().info("BlockStateOracle registered: " + oracle.getClass().getName()
+                + " priority=" + priority + " -> takeover mode ACTIVE (" + oracles.list().size()
+                + " oracle(s)); loaded regions will rescan through it");
+        scheduleOracleRescan();
+    }
+
+    public boolean unregisterBlockStateOracle(BlockStateOracle oracle) {
+        boolean removed = oracles.unregister(oracle);
+        if (removed) {
+            plugin.getLogger().info("BlockStateOracle unregistered: " + oracle.getClass().getName()
+                    + " -> takeover " + (oracles.active() ? "still ACTIVE" : "off; loaded regions will rescan with local policy"));
+            scheduleOracleRescan();
+        }
+        return removed;
+    }
+
+    public void clearBlockStateOracles() {
+        if (!oracles.active()) {
+            return;
+        }
+        for (BlockStateOracle o : oracles.list()) {
+            oracles.unregister(o);
+        }
+        plugin.getLogger().info("All BlockStateOracles cleared -> local material policy restored; loaded regions will rescan");
+        scheduleOracleRescan();
+    }
+
+    public List<BlockStateOracle> blockStateOracles() {
+        return oracles.list();
+    }
+
+    public String oracleStatsLine() {
+        return oracles.statsLine();
+    }
+
+    private void scheduleOracleRescan() {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (!initialized || world == null) {
+                return;
+            }
+            int n = 0;
+            for (Region r : regions.values()) {
+                if (r.service != null) {
+                    r.service.rebuildBaseline();
+                    n++;
+                }
+            }
+            plugin.getLogger().info("Takeover oracle change applied: rescanned loaded regions=" + n
+                    + " " + oracles.statsLine());
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // archive / sbm (per region; no id = all loaded / active)
+    // ------------------------------------------------------------------
+    private RegionService activeService() {
+        Region r = activeRegion();
+        return r == null ? null : r.service;
+    }
+
+    private RegionService serviceFor(String idOrNull, boolean loadIfNeeded) {
+        if (idOrNull != null) {
+            Region r = regionById(idOrNull);
+            if (r == null) {
+                return null;
+            }
+            return loadIfNeeded ? ensureLoaded(r) : r.service;
+        }
+        Region r = activeRegion();
+        return r == null ? null : r.service;
+    }
+
+    private List<RegionService> loadedServices() {
+        List<RegionService> out = new ArrayList<>();
+        for (Region r : regions.values()) {
+            if (r.service != null && r.service.ready()) {
+                out.add(r.service);
+            }
+        }
+        return out;
+    }
+
+    public String saveArchive() throws IOException {
+        return saveArchive(null);
+    }
+
+    public String saveArchive(String regionId) throws IOException {
+        if (regionId != null) {
+            RegionService s = serviceFor(regionId, false);
+            if (s == null) return tr("region.not_loaded_id", regionId);
+            return "[" + regionId + "] " + s.saveArchive();
+        }
+        List<RegionService> ls = loadedServices();
+        if (ls.isEmpty()) {
+            RegionService s = activeService();
+            if (s == null) return tr("region.save.no_loaded");
+            ls = List.of(s);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (RegionService s : ls) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append('[').append(regionIdOf(s)).append("] ").append(s.saveArchive());
+        }
+        return sb.toString();
+    }
+
+    public String checkArchive() throws IOException {
+        return checkArchive(null);
+    }
+
+    public String checkArchive(String regionId) throws IOException {
+        List<RegionService> ls = regionId != null ? singleService(regionId, false) : loadedServices();
+        if (ls.isEmpty()) return tr("region.save.no_loaded");
+        StringBuilder sb = new StringBuilder();
+        for (RegionService s : ls) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append('[').append(regionIdOf(s)).append("] ").append(s.checkArchive());
+        }
+        return sb.toString();
+    }
+
+    public String loadArchive() throws IOException {
+        return loadArchive(null);
+    }
+
+    public String loadArchive(String regionId) throws IOException {
+        RegionService s = serviceFor(regionId, true);
+        if (s == null) return tr("region.load_archive.missing", regionId == null ? "" : ": " + regionId);
+        return "[" + regionIdOf(s) + "] " + s.loadArchive();
+    }
+
+    public String saveSbm() throws IOException {
+        return saveSbm(null);
+    }
+
+    public String saveSbm(String regionId) throws IOException {
+        List<RegionService> ls = regionId != null ? singleService(regionId, false) : loadedServices();
+        if (ls.isEmpty()) return tr("region.save.no_loaded");
+        StringBuilder sb = new StringBuilder();
+        for (RegionService s : ls) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append('[').append(regionIdOf(s)).append("] ").append(s.saveSbm());
+        }
+        return sb.toString();
+    }
+
+    public String verifySbm() throws IOException {
+        return verifySbm(null);
+    }
+
+    public String verifySbm(String regionId) throws IOException {
+        List<RegionService> ls = regionId != null ? singleService(regionId, false) : loadedServices();
+        if (ls.isEmpty()) return tr("region.save.no_loaded");
+        StringBuilder sb = new StringBuilder();
+        for (RegionService s : ls) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append('[').append(regionIdOf(s)).append("] ").append(s.verifySbm());
+        }
+        return sb.toString();
+    }
+
+    public String loadSbm() throws IOException {
+        return loadSbm(null);
+    }
+
+    public String loadSbm(String regionId) throws IOException {
+        RegionService s = serviceFor(regionId, true);
+        if (s == null) return "no loaded region" + (regionId == null ? "" : ": " + regionId);
+        return "[" + regionIdOf(s) + "] " + s.loadSbm();
+    }
+
+    public String sbmInfo() {
+        return sbmInfo(null);
+    }
+
+    public String sbmInfo(String regionId) {
+        List<RegionService> ls = regionId != null ? singleService(regionId, false) : loadedServices();
+        if (ls.isEmpty()) return tr("region.save.no_loaded");
+        StringBuilder sb = new StringBuilder();
+        for (RegionService s : ls) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append('[').append(regionIdOf(s)).append("] ").append(s.sbmInfo());
+        }
+        return sb.toString();
+    }
+
+    private List<RegionService> singleService(String id, boolean loadIfNeeded) {
+        RegionService s = serviceFor(id, loadIfNeeded);
+        return s == null ? List.of() : List.of(s);
+    }
+
+    private String regionIdOf(RegionService s) {
+        for (Region r : regions.values()) {
+            if (r.service == s) return r.id;
+        }
+        return "?";
+    }
+
+    public String rebuildBaseline() {
+        // Reload every currently loaded region; if none, ensure the active/test region is loaded.
+        List<Region> loaded = new ArrayList<>();
+        for (Region r : regions.values()) {
+            if (r.service != null) loaded.add(r);
+        }
+        if (loaded.isEmpty()) {
+            Region a = activeRegion();
+            if (a != null) {
+                ensureLoaded(a);
+                return "loaded region " + a.id + ": " + statusLine();
+            }
+            return tr("region.save.no_loaded");
+        }
+        StringBuilder sb = new StringBuilder("reloaded regions=" + loaded.size());
+        for (Region r : loaded) {
+            r.service.rebuildBaseline();
+            sb.append(" [").append(r.id).append(" rev=").append(r.service.engine().revision())
+                    .append("]");
+        }
+        lastBatchAtMillis = System.currentTimeMillis();
+        return sb.append("; ").append(statusLine()).toString();
+    }
+
+    public String rebuildRegion(String id) {
+        Region r = regionById(id);
+        if (r == null) return tr("region.reload.no_such", id);
+        RegionService s = ensureLoaded(r);
+        if (s == null) return tr("region.could_not_load", id);
+        s.rebuildBaseline();
+        return tr("region.reload.done", id, s.statusLine());
+    }
+
+    // ------------------------------------------------------------------
+    // active region archive paths for legacy callers
+    // ------------------------------------------------------------------
+    public File archiveFile() {
+        Region r = activeRegion();
+        if (r != null && r.service != null) return r.service.archiveFile();
+        return new File(new File(plugin.getDataFolder(), cfg.archiveDirectory), "latest.tsv");
+    }
+
+    /** Called on plugin disable: save every loaded region, then release runtimes/maps. */
+    public void shutdown() {
+        for (Region r : new ArrayList<>(regions.values())) {
+            if (r.service != null) {
+                try {
+                    r.service.saveSbm();
+                    r.service.saveArchive();
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("Shutdown archive save failed for " + r.id + ": " + t);
+                }
+                try {
+                    if (r.service.runtime() != null) {
+                        r.service.runtime().close();
+                    }
+                } catch (Throwable ignored) {
+                }
+                r.service = null;
+            }
+        }
+        perfTracker.shutdown();
+    }
+}
