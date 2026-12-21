@@ -5,10 +5,13 @@ import java.util.Arrays;
 /**
  * Compact, cache-friendly A index for {@link SealEngine} (1.1 encoding).
  *
- * <p>The 1.1 engine has no tree: a value is just {@code (group << 32) | memberIndex}. The member
- * index is the position of the cell inside the group's member list ({@code gMembers}); it lets a
- * removal swap-remove the cell in O(1) and keeps the member view and the index view in lockstep.
- * The old arm-direction bits are gone.</p>
+ * <p>The 1.1 engine has no tree: a value is {@code (tag << 32) | index}. In the Path B two-level
+ * ownership prototype the tag is a page-local ownership block id (see {@link PageBlocks}) and the
+ * index is the position of the cell inside that block's cell list; {@code blockOwner[tag]} resolves
+ * the block's group. (During baseline rebuild / archive import validation the tag temporarily holds
+ * a raw group id and is rewritten to the block id by the ownership rebuild.) The index lets a
+ * removal swap-remove the cell in O(1) and keeps block, index and member views in lockstep. The
+ * old arm-direction bits are gone.</p>
  *
  * <p>Pages with only a few A cells stay in a sparse primitive hash; once a page holds enough A
  * cells it is promoted to a page-local dense {@code long[4096]} array (32 KiB) so neighbour/label
@@ -16,8 +19,9 @@ import java.util.Arrays;
  * beside the dense array for the lazy {@link SealEngine#isOpen(int)} verdict.</p>
  *
  * <p>Every change to the A set (new cell / removed cell) notifies the engine's page listener so
- * that maintained page topology can be invalidated lazily; updates of an existing cell's member
- * index do not change the A set and therefore do not invalidate topology.</p>
+ * that maintained page topology can be invalidated lazily; updates of an existing cell's tag /
+ * index (page re-partitioning, block ownership changes) do not change the A set and therefore do
+ * not invalidate topology.</p>
  */
 final class AIndex {
     private static final int PAGE_CELLS = 4096;

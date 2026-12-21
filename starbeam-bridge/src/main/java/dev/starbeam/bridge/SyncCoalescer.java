@@ -1,4 +1,4 @@
-package dev.starbeam.paper;
+package dev.starbeam.bridge;
 
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -7,6 +7,11 @@ import java.util.Set;
 /**
  * Pure-Java pending-position ledger for the 1.1 event bridge (deferred / coalesced edits).
  *
+ * <p>Extracted unchanged in behaviour from {@code starbeam-paper}'s {@code dev.starbeam.paper.SyncCoalescer}
+ * into the host-agnostic {@code starbeam-bridge} module, so both the Paper listener and the
+ * headless standalone bridge run the exact same accounting state machine. It deliberately contains
+ * no Bukkit, Paper or engine types.</p>
+ *
  * <p>Every world-coordinate key reported by a block event is added to {@link #pending}. A flush
  * never removes a position until the corresponding submit has been <em>accepted</em> (or the
  * position's region is unloaded/terminally failed, in which case the region's next baseline scan
@@ -14,15 +19,15 @@ import java.util.Set;
  * new events for the same position merge into the existing entry, so the next accepted flush reads
  * the final world once and submits a single diff.</p>
  *
- * <p>This class deliberately contains no Bukkit or engine types so the no-drop / merge / retry
- * accounting can be tested on its own. The listener owns scheduling and the quiescence decision;
- * it calls {@link #enqueue} for new keys, {@link #snapshot()} for an attempt, and then either
- * {@link #completeAttempt} (after a real submit attempt) or {@link #deferIdleTick} (when every
- * loaded region is backlogged and no world read/diff is attempted).</p>
+ * <p>The host owns scheduling and the quiescence decision; it calls {@link #enqueue} for new keys,
+ * {@link #snapshot()} for an attempt, and then either {@link #completeAttempt} (after a real submit
+ * attempt) or {@link #deferIdleTick} (when every loaded region is backlogged and no world
+ * read/diff is attempted).</p>
  *
- * <p>Threading: main server thread only (same as the Bukkit event listeners and scheduled task).</p>
+ * <p>Threading: single host thread only (the Paper main server thread, or the standalone tick
+ * driver thread). Not thread-safe.</p>
  */
-final class SyncCoalescer {
+public final class SyncCoalescer {
     private final long windowNanos;
     private final LinkedHashSet<Long> pending = new LinkedHashSet<>();
 
@@ -46,20 +51,20 @@ final class SyncCoalescer {
     private int episodeDeferredTicks;
     private boolean episodeSlowLogged;
 
-    SyncCoalescer(long windowNanos) {
+    public SyncCoalescer(long windowNanos) {
         this.windowNanos = Math.max(0L, windowNanos);
     }
 
     /** Result of a completed flush attempt. */
-    static final class AttemptResult {
+    public static final class AttemptResult {
         /** True when at least one position must stay pending and be retried. */
-        final boolean retryNeeded;
+        public final boolean retryNeeded;
         /** True exactly once per episode when the soft coalescing window is first exceeded. */
-        final boolean windowJustExpired;
+        public final boolean windowJustExpired;
         /** True when this attempt emptied the pending set and closed a coalescing episode. */
-        final boolean episodeFinished;
+        public final boolean episodeFinished;
 
-        AttemptResult(boolean retryNeeded, boolean windowJustExpired, boolean episodeFinished) {
+        public AttemptResult(boolean retryNeeded, boolean windowJustExpired, boolean episodeFinished) {
             this.retryNeeded = retryNeeded;
             this.windowJustExpired = windowJustExpired;
             this.episodeFinished = episodeFinished;
@@ -73,7 +78,7 @@ final class SyncCoalescer {
      *
      * @return true when the key was newly added to the pending set
      */
-    boolean enqueue(long key, long nowNanos) {
+    public boolean enqueue(long key, long nowNanos) {
         boolean added = pending.add(key);
         if (!added) {
             duplicateEnqueues++;
@@ -92,16 +97,16 @@ final class SyncCoalescer {
         return true;
     }
 
-    int pendingSize() {
+    public int pendingSize() {
         return pending.size();
     }
 
-    boolean isEmpty() {
+    public boolean isEmpty() {
         return pending.isEmpty();
     }
 
     /** Copy of the pending keys to attempt. The pending set itself is not cleared. */
-    long[] snapshot() {
+    public long[] snapshot() {
         long[] out = new long[pending.size()];
         int i = 0;
         for (long k : pending) {
@@ -116,7 +121,7 @@ final class SyncCoalescer {
      *
      * @return true exactly once per episode when the soft window has just been exceeded
      */
-    boolean deferIdleTick(long nowNanos) {
+    public boolean deferIdleTick(long nowNanos) {
         if (pending.isEmpty()) {
             return false;
         }
@@ -146,8 +151,8 @@ final class SyncCoalescer {
      * @param discarded     attempted keys dropped because their region is unloaded or terminally
      *                      failed (next baseline scan owns their world state)
      */
-    AttemptResult completeAttempt(long[] attempted, Set<Long> retryKeys, int rejectedCount,
-                                  int discarded, long nowNanos) {
+    public AttemptResult completeAttempt(long[] attempted, Set<Long> retryKeys, int rejectedCount,
+                                         int discarded, long nowNanos) {
         flushes++;
         for (long k : attempted) {
             if (!retryKeys.contains(k)) {
@@ -195,7 +200,7 @@ final class SyncCoalescer {
      * regions are unloaded (a load rebuilds the baseline from the real world) or terminally failed
      * (only an explicit reload/resync can recover them, which rescans the world).
      */
-    int discardPending() {
+    public int discardPending() {
         int n = pending.size();
         if (n > 0) {
             discardedKeys += n;
@@ -225,23 +230,23 @@ final class SyncCoalescer {
     }
 
     // ------------------------------------------------------------------
-    // metrics (package-private for tests and reports)
+    // metrics (public for bridge hosts, diagnostics and tests)
     // ------------------------------------------------------------------
-    long enqueuedKeys() { return enqueuedKeys; }
-    long duplicateEnqueues() { return duplicateEnqueues; }
-    long flushes() { return flushes; }
-    long deferredTicks() { return deferredTicks; }
-    long coalescedSubmits() { return coalescedSubmits; }
-    long rejectedAttempts() { return rejectedAttempts; }
-    long retriedKeys() { return retriedKeys; }
-    long discardedKeys() { return discardedKeys; }
-    int peakPending() { return peakPending; }
-    long slowEpisodes() { return slowEpisodes; }
-    long maxDeferNanos() { return maxDeferNanos; }
-    long totalDeferNanos() { return totalDeferNanos; }
-    long windowNanos() { return windowNanos; }
+    public long enqueuedKeys() { return enqueuedKeys; }
+    public long duplicateEnqueues() { return duplicateEnqueues; }
+    public long flushes() { return flushes; }
+    public long deferredTicks() { return deferredTicks; }
+    public long coalescedSubmits() { return coalescedSubmits; }
+    public long rejectedAttempts() { return rejectedAttempts; }
+    public long retriedKeys() { return retriedKeys; }
+    public long discardedKeys() { return discardedKeys; }
+    public int peakPending() { return peakPending; }
+    public long slowEpisodes() { return slowEpisodes; }
+    public long maxDeferNanos() { return maxDeferNanos; }
+    public long totalDeferNanos() { return totalDeferNanos; }
+    public long windowNanos() { return windowNanos; }
 
-    String statsLine() {
+    public String statsLine() {
         double avgMs = coalescedSubmits > 0 ? totalDeferNanos / 1_000_000.0 / coalescedSubmits : 0.0;
         return String.format(Locale.ROOT,
                 "windowMs=%.0f pending=%d peakPending=%d enqueued=%d duplicates=%d flushes=%d "

@@ -1,7 +1,58 @@
 # Starbeam 维护手册（给未来的自己）
 
-版本 **1.1**（2026-12-21，开发中；1.0 于 2026-12-20 发布，tag `v1.0`）。  
+版本 **1.1**（2026-12-21，第二轮最终；1.0 于 2026-12-20 发布，tag `v1.0`）。  
 面向维护者/贡献者；玩家与管理员先读 [GUIDE.md](GUIDE.md)，架构/不变量读 [docs/10](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)，实现/性能记录读 [IMPLEMENTATION.md](IMPLEMENTATION.md)，迁移/待实测登记读 [docs/11](docs/11-v1.1-migration-and-plan.md)。
+
+> **第二轮（2026-12-21 晚，最终，仍是 1.1）**：最终引擎是 **路径 B 两级归属 + 快否定**（`SealEngine.java` SHA256 `31E58568…D206`）；新增 `starbeam-bridge` 与 `starbeam-standalone`。**下面 §0 是第二轮新增/变化的部分；§1–§7 中第一轮的“AIndex=(group<<32)|memberIndex”“gMembers 成员表”“COMPLEX 逐格 leaf”“135 tests”“最终 SHA 8234971C”“dist jar 379,063 B”等表述已被 §0 取代**（历史细节仍可读）。算法细节：[docs/12](docs/12-round2-algorithms.md)；实测：[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[PATHB_REPORT.md](../benchmark-suite/results/v1.1/bench-round2/pathb/PATHB_REPORT.md)、[SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。
+
+## 0. 第二轮（最终）维护须知
+
+### 0.1 数据布局变了：别再按 `gMembers` 想问题
+
+- `AIndex` 值 = **`(blockId << 32) | indexInBlock`**（不是 `(group<<32)|memberIndex`）；`groupOf(p)` 要经块：`ownerOfValue(a.get(p))`。
+- 每个非空 16³ 页有 `PageBlocks`（块 id 数组、`aCount`、页内块划分）；`blockPage[b]`、`blockOwner[b]`；群持有块链表（头/尾），每块持有自己的格数组。**群的成员 = 块格数组的拼接**；没有整群 `gMembers` 连续数组可重写。
+- 改任何 A−/A+ 代码，保持四条不变量（`verify()` + `TwoLevelOwnershipTest` 会抓）：① 块只属于一页、只属于一个群；② 每块有 owner；③ 群块链表头尾一致；④ 页内块划分 == 该页 A 的 6 连通分量，且不存在跨群 A-A 接触。
+- **A− 顺序**：摘格（块内 swap-remove、`gSize--`、`PageBlocks.aCount--`、标脏邻接）→（仅单格）**快否定** `fastNegates`：命中则**直接返回**（不重分区、不块图 flood）→ 未命中/多格：`reblockPages(失去 A 的页)` → 块图 flood（`floodBlockGraph`；种子=挨着被删格的幸存块；种子全连通早停；否则按精确分量 `blockOwner` 重指）。**不要把整群幸存格重写或成员表重建加回来**；不要跳过 `reblockPages` 后还按旧块做 flood。
+- **A+**：新格连通块建临时块 → 与 6 邻旧群并查集 → 只重分区新增 A 的页 → 临时块释放；合并 = 块链表拼接 + 被吸收块 owner 重指；不要为合并重扫整群。
+- **快否定**：只在 `removed.size()==1` 且删后 `gSize[g] > 0` 时尝试；在页重分区**之前**、删格后的 A 状态上判定（壳上格用 `ownerOfValue` 查同群）。`fastNegates` 规则见 docs/12 §3.1；`F_in` 非空且 26 邻接连通、每个 `F_out` 连回 `F_in` 才算命中。**见证失败必须当未分裂处理会出错**——只能回退精确路径，不许把 miss 当 hit。多格删除不走快否定（不计 miss）。开关 `-Dstarbeam.engine.fastNegation=false`（默认 true）/`setFastNegationEnabled`；计数只在启用时累加。
+- **COMPLEX 页**：路径 B 下它们只是“页内分量很多的页”，局部块仍是块图普通节点；`PageTopology`（`UNBUILT`/`SINGLE`/`MULTI`/`COMPLEX`）保留给存档/诊断，flood 只在访问页数 ≤128（`-Dstarbeam.engine.warmTopologyPages`）时预热拓扑；全量大分裂不再重建拓扑（`pagesRebuilt=0`）。`TINY_GROUP_CELLS=512` 仍决定小群逐格 DFS（`floodTiny`）。
+- **没有 `SplitStrategy`/`STREAM`/`PARALLEL`**：那是 engine-opt 的路径 A 对照分支（`round2_ab_*`）；不要把它当最终 API 或写进新文档。
+- **新计数器/查询**：`ownerPagesReblocked`、`ownerCellsReblocked`（只计重分区页内格数，不是整群）、`ownerBlockRelabels`、`ownerReblockNanos`、`ownerAdjacencyNanos`、`ownerFloodNanos`、`ownerWarmNanos`、`scanNanos`、`mutateNanos`、`fastNegated`、`fastNegationMisses`；`ownerBlocks()`、`ownerPages()`；`statsLine()` 末尾 `owners[blocks=…,blockHigh=…,adjDirty=…]`。旧引擎没有这些列（CSV 为空，不是 0）。
+
+### 0.2 模块地图新增
+
+| 模块 | 职责 | 从哪里读起 |
+|---|---|---|
+| `starbeam-engine`（变） | `SealEngine` 路径 B：`PageBlocks`（新）、`reblockPages`、`floodBlockGraph`、`fastNegates`/`shellFlood`；`PageTopology` 退为惰性/诊断；`AIndex` 值改块编码；`TwoLevelBench`（`src/test`，独立运行）与 `TwoLevelOwnershipTest` 6、`SealEngineFastNegationTest` 7 | `SealEngine.java` 类头 Javadoc（Path B 摘要）；docs/12；本手册 §0.1 |
+| `starbeam-bridge`（新，纯 Java） | `SyncCoalescer`、`FlushPolicy`、`WorldKey`；Paper 与 standalone **共用同一实现**；20 tests（`FlushPolicyTest` 7、`SyncCoalescerTest` 10、`WorldKeyTest` 3 左右，以源码为准） | `dev.starbeam.bridge.*` |
+| `starbeam-standalone`（新，纯 Java） | `VirtualWorld`、`StandaloneRegion`、`StandaloneService`、`HeadlessBridge`、`StandaloneShell`、`Smoke`、`Bench`、`GeometryCatalog`/`GeometryBench`、`StandaloneMain`、`R512Torus`/`ExtremeBench`；20 tests（含 R512TorusTest 5）；可执行 shaded jar | [starbeam-standalone/README.md](starbeam-standalone/README.md)；`examples/scenario.txt` |
+| `starbeam-paper`（变） | `StarbeamListener` 改为 import `dev.starbeam.bridge.{SyncCoalescer,FlushPolicy,WorldKey}`；pom 依赖 bridge 并在 shade `<includes>` 里打包 `dev.starbeam:starbeam-bridge`（否则运行期 `NoClassDefFoundError`）；原本地两份类/测试删除；paper 测试剩 4（`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2） | `starbeam-paper/pom.xml`、`StarbeamListener` |
+
+**共享 vs 宿主胶水**：core/engine/bridge 是共享代码；`starbeam-paper` 与 `starbeam-standalone` 各自保留宿主胶水（`StarbeamListener.flushBody` ↔ `HeadlessBridge.flushBody`，`StarbeamService`/`RegionService` ↔ `StandaloneService`/`StandaloneRegion`）。**改合并台账/退避/`flushBody` 契约时，两边必须一起改并跑两边测试**。Paper 专属（Bukkit 事件、Material→BARRIER、BentoBox/CoreProtect、命令/i18n、可视化、权限、`PlacementPerfTracker`）未移植到 standalone。
+
+### 0.3 构建、测试、验收（最终值）
+
+```powershell
+cd starbeam-project\starbeam
+mvn -o -q clean package        # 19:31:24 exit 0（最终构建）；-> starbeam-paper/target/Starbeam-1.1.jar（395,288 B / F910CD9E…33DEF4）
+mvn -o test                    # 172 tests: core 9 + reference 12 + engine 107 + bridge 20 + standalone 20（含 R512TorusTest 5）+ paper 4
+java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar smoke        # 38 passed, 0 failed（standalone-core 复验）
+java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar geometries --out geometries.csv
+```
+
+- 最终构建/哈希：plugin jar `395,288 B` `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`；standalone jar `381,733 B` `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`；`dist/` 与 `SHA256SUMS.txt` 已同步最终构建。
+- 改引擎后：至少跑 `SealEngineFloodTest`、`SealEngineFastNegationTest`、`TwoLevelOwnershipTest`、`SealEngineRandomTest`、`VariableDomainTest`；重跑 A/B（`bench-round2/pathb/`，同 bench 纯 1.1 / flat+FN / 新引擎）与 `run-round2.ps1 -Profile new`；快否定开关对照用 `-Dstarbeam.engine.fastNegation=false`。**不要拿旧摆放和官方摆放的数字相减**；同轮同 bench 的相对值才可靠。
+- 改 `PageBlocks`/`reblockPages`/`floodBlockGraph`/`fastNegates`：先读 docs/12 §2–§3 与 `PATHB_REPORT.md` §2；`verify()`/oracle/随机对拍与 `SealEngineFastNegationTest` 的 F_in/F_out 边界用例必须全绿；不要为了少一次 miss 放松见证条件。
+- 改 bridge/standalone：`mvn -o -q test`（或 `-pl starbeam-bridge,starbeam-standalone -am`）并跑 `smoke` + `examples/scenario.txt`；Paper 侧 `Starbeam-1.1.jar` 重新打包后确认含 `dev/starbeam/bridge/*.class`。
+- 验收/实机：最终版 Paper 高负载压测见 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md)（含 17 形状、长墙逐块、pause+resume、auditdeep、无 watchdog）；模组最小上限全量见 [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md)。旧 `live-smoke/` 为第一轮记录。
+
+### 0.4 仍然要记住的坑（更新）
+
+- **放置扫描是剩余最大项**：`shell200` 整墙 439 ms 里约 328 ms 是 39,204 个改动的逐个 A− 判定/登记（`scanNanos`）；路径 B 只改洪水/重归属，没动它；要做的是改登记/候选判定，不是再改块图。
+- **快否定 miss 的代价**：miss 会先重分区受影响页、再块图 flood；48³ 逐块墙 9 次 miss 各约 1 ms，所以 Path B 的逐块墙（20–32 ms）反而比 flat+FN（10.6–15.3 ms）慢。若优化 miss 路径，先保证正确性再降本。
+- **小形状基线成本**：每个非空页多一次页内分区：`shell64` +2.7 ms、`manifold` +4.6 ms。旧摆放 `TwoLevelBench` 的“A+ 小恢复”回退没有复现（shell64 restore 2.56 vs 2.53 ms），但**官方摆放全量暴露 A+ 回退**：A+ 对每个新增 A 的页整页 `reblockPages` → 单格 A+1 `shell200` 0.0087→0.168 ms、逐块拆墙 111→4,970 ms（45×）、逐块外壳搭 `shell128` 1.48→13.04 s；`shell64` 基线、`manifold` 基线也各多约几 ms。整批合并/开门仍便宜。lead 已安排 A+ 增量 block 修复（不整页重 block），最终以 ROUND2_BENCH §9 / SCENARIOS §3.8 为准。
+- **快否定关掉**：200³ 逐块墙退化到 18.5 s（hit=0，39,204 flood），说明开关有效且快否定对路径 B 是必需的；发布/基准别默认关它。
+- **未测/未做**：长细 1 格通道、分散多洞、2 GB 整墙真分裂内存、`shell200` 逐块外壳拆、`shell128` 逐块外壳拆进 CSV、1×1 管阵耗时、连续 16×16 模组负载；模组室内/整墙/门洞无 harness 场景。都写在 SCENARIOS §8 与 ROUND2_BENCH §11。
 
 ## 1. 先记住六条不变量
 
@@ -75,8 +126,9 @@
 
 ```powershell
 cd <clone-dir>
-mvn -o test                      # 135 tests: core 9 + reference 12 + engine 93 + paper 21
-mvn -o -q clean package          # clean build（13:46 通过）-> starbeam-paper/target/Starbeam-1.1.jar；dist/Starbeam-1.1.jar 已发布
+mvn -o test                      # 172 tests: core 9 + reference 12 + engine 107 + bridge 20 + standalone 20（含 R512TorusTest 5）+ paper 4
+mvn -o -q clean package          # clean build（最终 19:31:24 通过）-> starbeam-paper/target/Starbeam-1.1.jar（395,288 B / F910CD9E…33DEF4）；standalone 见下
+java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar smoke   # 38 passed, 0 failed
 # 引擎基准（独立 JVM）：
 java -Xmx2G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' dev.starbeam.engine.bench.EngineBench 200 3
 java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' dev.starbeam.engine.bench.ShapeBench benchmarks/shape-bench.csv
@@ -84,13 +136,13 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 
 - 1.1 的 `EngineBench` 输出 `baselineIndexMs`、`heapUsedMB`、各操作 `ms` 与 `BatchResult` 行（`splitAttempts/splits/merges/floodRuns/floodVisitedCells/floodVisitedPages/floodBulkComponents/floodBulkPages/floodComplexPages/pagesRebuilt/bDirtyGroups` 等）；`ShapeBench` 用法 `[outCsv] [--no-delete] [--only=name1,name2]` 不变，仓库中 `benchmarks/shape-bench.*` 仍是 1.0 数据。
 - 1.1 最终基准：同级工作区 `benchmark-suite/results/v1.1/PERF.md`（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次全量运行/共享机器，与 1.0 非同条件 A/B）；实机 `live-smoke/REPORT.md`；几何探针 `PAGE_TOPOLOGY.md`；原始 `perf.csv`/日志/探针在 `benchmark-suite/results/v1.1/`。修改引擎后须重跑（`run-v11-bench.ps1`/重新冻结快照）；不要把旧 smoke 或估计写成发布结论。
-- 说明：`target/surefire-reports` 可能残留已删除的 `SealEngineR0Test` 或 probe 报告；统计当前测试数请以当前测试源码/最近一次 `mvn -o test` 为准（当前 **135**：core 9 + reference 12 + engine 93 + paper 21）。
+- 说明：`target/surefire-reports` 可能残留已删除的 `SealEngineR0Test` 或 probe 报告；统计当前测试数请以当前测试源码/最近一次 `mvn -o test` 为准（最终 **172**：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20（含 R512TorusTest 5）+ paper 4）。
 
 本地测试服示例：Paper 1.20.1-196 + Java 17；`java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`（**workdir 必须是服务器目录**）。RCON 工具 `tools/rcon.py` 从 `STARBEAM_RCON_HOST/PORT/PASSWORD` 环境变量读取凭据，仓库不保存密码。
 
 每次发布前的最低验收：
-1. `mvn -o test` / `mvn -o -q clean package` 全绿（1.1 当前 **135**；最终 clean build 13:46 exit 0）；
-2. 构建/复制 jar 到 `<server>/plugins/`（删除旧 `Starbeam-*.jar`，避免双载）；发布产物为 `dist/Starbeam-1.1.jar`（379,063 B，SHA256 `846359A1…B929`；同源 clean 重建 hash 可能因时间戳不同）；**先备份/迁移 1.0 群存档 v1（1.1 不加载）**；
+1. `mvn -o test` / `mvn -o -q clean package` 全绿（最终 **172**；clean build 19:31:24 exit 0，standalone full tests 172 全绿）；
+2. 构建/复制 jar 到 `<server>/plugins/`（删除旧 `Starbeam-*.jar`，避免双载）；最终构建 `starbeam-paper/target/Starbeam-1.1.jar`（395,288 B，SHA256 `F910CD9E…33DEF4`，19:31:24 最终构建）或同步后的 `dist/Starbeam-1.1.jar`（同源 clean 重建 hash 可能因时间戳不同）；**先备份/迁移 1.0 群存档 v1（1.1 不加载）**；
 3. 启动 → 查日志 `Starbeam ready` / `Region ... loaded` / 无 `FATAL`、无 Watchdog（冷启动见 §5）；
 4. `/starbeam regions`、`/starbeam at <点>`、`/starbeam groups`（无根/锚）、`/starbeam selftest`（仅当测试区基线 A=0；`barrier-list` 需含 STONE 或改 passable-list，测试中心 `test.center-*` 在区域内）、`/starbeam sbm-verify`、`/starbeam archivecheck`（v2）、`/starbeam api`；1.1 还需：`/starbeam runtime` 看 coalesce 统计、积压期间查询 PENDING 且恢复后精确、`runtime pause`+`notify` 无 watchdog（`deferredTicks` 退避）、archive v2 round-trip、`auditdeep`/`verify`、接管/多语言/mini 场景复跑；**最终 jar 已过：selftest 8/8、auditdeep、pause+notify、box10；较早 13:06 jar 已过 shell200/128/64 与 archive v2/SBM**；剩余：shell200 最终 jar 重跑、archive 冷重启、v1 拒绝实机、1.0 常规玻璃房/按岛/接管/i18n 全量复跑；
 5. 关服 `stop`，确认服务器 Java 进程退出；备份被改动区域的 `starmap/regions/<id>/domain.sbm` 与 `group-archive/regions/<id>/latest.tsv`（v2）。
@@ -104,7 +156,7 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 - **接管模式**：oracle 在主线程被调用（含 baseline 全扫），必须快；返回 null/异常降级；oracle 激活时禁用 `sbm-load/archiveload`（要求 fresh scan），`.sbm` policy 带 `+takeover`；注册/注销会下一 tick 重扫已加载区域。
 - **性能追踪本身有开销**：`sync_ms` 包含 tracker 与 `Queued event batch` 日志；评估生产算法先 `debug.log-batches: false` 且 `/starbeam perf off` 做 A/B。CSV 环形缓冲（最近 2048 条）；关服写最终摘要+CSV。旧数据（GLASS_HOUSE_AUDIT）是 1.0 逐次放置；新构建逐次 PLACE/BREAK。
 - **布局校验**：`validateRegionLayoutOrCrash()` 依据 `protectionRange`（非 `range`）；`size` 要 `>= 2*(protection+margin+1)`；`auto-size` 只扩到满足保护范围；改规则要同步 `addIslandBinding` 与错误提示/文档。
-- **1.1 剩余性能热点（PERF.md §8，最终 8234971C 快照）**：**真分裂/placement 批**——整墙 0.60–0.83 s（中位 0.71 s；其中约 0.38–0.56 s 是 39,204 个 placement toggle 的候选/星闭包扫描）、关门单格 0.22–0.26 s（纯全群 flood+重标 O(|G|)）；200³ 基线本次 517–708 ms（中位 653；仍快于 1.0 参考，波动大，建议干净进程复测）；batch256 repair 约 21 ms；`boundaryOf` 按需 0.24–0.27 s；`isOpen` 首调 0.894 ms。**已解决/不再是热点**：A+ 整墙恢复 86 ms（原 6.4–6.8 s）、tiny 阈值悬崖（box16 A−1 0.033–0.061 ms）、shell128 基线（123–151 ms vs 1.0 168.1）。优化时不得牺牲 oracle 对拍与 `verify()`，改后重跑 PERF。
+- **1.1 剩余性能热点（第二轮最终：路径 B + 快否定）**：**整墙砌墙的放置扫描**——`shell200` 439 ms 里约 328 ms 是 39,204 个改动的逐个判定/登记（`scanNanos`），路径 B 没动它；整墙真分裂总计 439 ms（独立探针 349–439 ms）；关门单格已降到 1.05–1.76 ms（块图 flood + 块重指；`shell128` 0.6–1.6、`shell64` 0.31–1.35）；单管切断 `manifold` 0.46–0.59 ms；大群合并/开门 0.10–0.21 ms、整墙恢复 30.7–44.5 ms。**逐块墙**：200³ 441.8 ms（p50 0.007；39,035/39,204 命中，169 miss = 168 回滚 + 1 分裂）vs 纯 1.1 3,771.4 ms；48³ 20–32 ms（flat 10.6–15.3，9 次 miss 各约 1 ms）。**基线** 200³ 633 ms / 128 116 ms / 64 14.2 ms / manifold 11.9 ms（噪声大；64³ +2.7 ms、manifold +4.6 ms 是页内分区开销）。**未解决**：复杂/稀疏/小群、随机逐块拆外壳（64³ 23,064 步 49 s）、`boundaryOf` 诊断、batch256 相关（第一轮数据见 PERF.md）。优化时不得牺牲 oracle 对拍与 `verify()`，改后重跑 `round2_new_*` 与 `PATHB_REPORT` 的同 bench A/B。
 - **页拓扑/阈值**：`MAX_MULTI_COMPONENTS=8`（`k≥9` → `COMPLEX`，无标签/格列表、不持久化）；`TINY_GROUP_CELLS=512`（默认，可 `-Dstarbeam.engine.tinyGroupCells=N` 覆盖；`|A_G|<512` → 群内逐格 BFS，**不退回页级节点**；≥512 的群如 box10/net4/sphere9/box16/dumbbell/pipegrid 走 advanced flood；仅 thinwall 27 等 `<512` 群仍逐格）。`box8`（512→A−1 后 511）边界未在 probe 中、预计 ~0.1–0.3 ms；9–16 策略/span/滞回仍待实测（docs/11 O2/O3），改后跑 dumbbell、9/16/64 分量合成、box16/18、阈值上下测试。
 - **变量域/邻接边界**：`BinaryStarMap` 的邻接统一走 `neighbor()`（带 `map.contains` 的边界检查；19 处替换静态 1024 有界的 `offset`）。改回静态 offset 会在紧凑域（如 224×320×224）触发 AIOOBE（13:24 的 4010/3920 回归）；`VariableDomainTest` 4 项含该回归；新增边界路径必须保留 `contains`。
 - **`AIndex`/`PageTopology` 不变量**：A 增删必须触发 `PageListener` 置脏页；只改 `memberIndex`/`gid` 不失效；`SINGLE`/`MULTI` 的 `labels`/`cells` 必须覆盖该页全部 A 且每分量同一 `gid`；`COMPLEX` 不保留标签/格列表；`EDGE` 与拓扑精确对拍。`verify()`/oracle 对拍别绕过。
@@ -113,13 +165,13 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 - **Jupiter 当前配置（1.0 现场，1.1 需复核）**：`regions.mode: islands`, `size 192/256/192`, `auto-size: true`, `preload: false`, `preload-owners: [<owners>]`, `policy.mode: barrier-list`, `barrier-list: [GLASS]`, `diagnostics.track-player: Tenfrend_b`；1.1 新增 `runtime.coalesce-window-ms: 250`（默认）。玻璃房 1.0 审计数据见 `benchmarks/`（历史）。
 - **`verify()` 已是 1.1 版**（校验 AIndex/群/成员/页拓扑/标签；`oraclePartition()` 逐格 BFS）；不要改回 1.0 树路径/根可达检查。
 - 修改 `BinaryStarMap` 页/线索引或 `AIndex.pageOf` 时二者必须一致（`pageIndex`/`pageOf` 都按紧凑 `((y>>4)*pagesZ+(z>>4))*pagesX+(x>>4)`）；`PageTopology` 的局部索引 `x|z<<4|y<<8` 与 dump/archive 一致；`ArchiveSummaryVerifier` 已按尺寸动态。
-- **版本/产物**：`plugin.yml` 与全部 pom 模块已 `1.1`；**`dist/Starbeam-1.1.jar` 已发布**（379,063 B，SHA256 `846359a1c0918cf4ee2d899b99d0c861f2890c0c4e469670031b53860449b929`；`dist/Starbeam-1.0.jar` 保留为历史 1.0；`SHA256SUMS.txt` 已含二者）；`v1.1` tag/commit 待 lead。
+- **版本/产物**：`plugin.yml` 与全部 pom 模块已 `1.1`；第二轮最终构建 `starbeam-paper/target/Starbeam-1.1.jar`（395,288 B，SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`）、`starbeam-standalone/target/Starbeam-1.1-standalone.jar`（381,733 B，`C85D464C…9747`）；第一轮发布 `dist/Starbeam-1.1.jar` 为 379,063 B / `846359a1…b929`，`dist/` 与 `SHA256SUMS.txt` 已同步最终构建；`dist/Starbeam-1.0.jar` 保留为历史 1.0；`v1.1` tag/commit 已更新到第二轮最终提交。
 - 历史文档（`docs/00–07`、ADR-005/007/009）保留设计讨论原貌并带 1.1 状态横幅；若与当前实现冲突，以 docs/10、GUIDE/IMPLEMENTATION/源码为准，并在修改时留一句“superseded by …”。
 
 ## 6. 版本与发布流程
 
 - 当前 **1.1**（2026-12-21；引擎已冻结、全测通过、最终 PERF 与 live smoke 已完成；1.0 是上一发布，tag `v1.0`）。后续功能版本 1.2、…；修 bug 可发 1.1.1；对外版本保持 `major.minor[.patch]`。
-- **发版状态**：`pom.xml` 全部模块与 `plugin.yml` 已 1.1；`dist/Starbeam-1.1.jar`（SHA256 `846359A1…B929`）与 `SHA256SUMS.txt` 已就绪；`CHANGELOG.md`/README*/GUIDE/IMPLEMENTATION/本手册已同步。**剩余**：`v1.1` tag/commit（lead）；如再构建，同源 clean rebuild 的 jar hash 可能因时间戳不同，以 `SHA256SUMS.txt` 为准；Jupiter 最终 jar 的 shell200 重跑、archive 冷重启、v1 拒绝实机、1.0 常规玻璃房/按岛/接管/i18n 全量复跑未做（live 已过：最终 jar selftest 8/8、auditdeep、pause+notify、box10；较早 jar shell200/128/64、archive v2/SBM）。
+- **发版状态（第二轮，仍是 1.1）**：`pom.xml` 全部模块与 `plugin.yml` 已 1.1；最终 clean package 19:31:24 exit 0，172 tests 全绿（standalone-core 全反应堆）；最终构建 `starbeam-paper/target/Starbeam-1.1.jar`（395,288 B / `F910CD9E…33DEF4`）与 `starbeam-standalone/target/Starbeam-1.1-standalone.jar`（381,733 B / `C85D464C…9747`）；`dist/` 与 `SHA256SUMS.txt` 由 lead 同步；`CHANGELOG.md`/README*/IMPLEMENTATION/本手册/docs/12 已同步第二轮。**剩余**：`v1.1` tag/commit（lead）；Paper 最终版高负载压测 `stress-live/REPORT.md` 与 new-engine `round2_new_*` 表落盘以各自报告为准；Jupiter 常规 1.0 流程（玻璃房/按岛/接管/i18n）全量复跑、archive 冷重启、v1 拒绝实机等第一轮遗留项仍未做。
 - **格式/兼容**：`.sbm` v2 不变；群存档 v2 是 1.1 新格式，v1 明确拒绝。若再改群存档格式，必须 bump magic/format、给出 v1/v2 拒绝或迁移路径；旧档不得被静默误用。
 - 本文档与 `CHANGELOG.md` 是维护入口；新增文件/命令/API/配置项时顺手在此加一行，避免未来自己考古。
 

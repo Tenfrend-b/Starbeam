@@ -116,5 +116,5 @@
 
 ## 状态与复审条件
 
-- **状态**：已采纳（1.1 设计基线）并**已实现/冻结**：最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；clean build `mvn -o -q clean package`（13:46）通过；**135** tests 全绿（core 9 + reference 12 + engine 93 + paper 21）；最终 [PERF.md](../../../benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s）与实机 [live-smoke/REPORT.md](../../../benchmark-suite/results/v1.1/live-smoke/REPORT.md) 已出；`dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 待 lead。1.0 数字来自 IMPLEMENTATION/SHAPE_BENCH，几何统计来自 PAGE_TOPOLOGY 探针（baseline）。
+- **状态**：已采纳（1.1 设计基线）并**已实现/冻结**：最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；clean build `mvn -o -q clean package`（13:46）通过；**135** tests 全绿（core 9 + reference 12 + engine 93 + paper 21）；最终 [PERF.md](../../../benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s）与实机 [live-smoke/REPORT.md](../../../benchmark-suite/results/v1.1/live-smoke/REPORT.md) 已出；`dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 已更新到第二轮最终提交。1.0 数字来自 IMPLEMENTATION/SHAPE_BENCH，几何统计来自 PAGE_TOPOLOGY 探针（baseline）。
 - **复审触发**：(a) FloodBench 数据齐全后冻结 `TINY_GROUP_CELLS`、多源/单源、合并窗口、B 策略；(b) 若实际内容中复杂页占比高/性能不达标，评估阈值 16 或 9–16 分量图，必要时新 ADR/修订；(c) 若运行时 PENDING 语义/API 字段最终确定，同步 10/11 与 04/05；(d) 若实现发现页拓扑/早停条件在特定形状不 sound，立即以逐格 oracle 为准修正并更新本 ADR。

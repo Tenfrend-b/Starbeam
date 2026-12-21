@@ -1,7 +1,12 @@
-package dev.starbeam.paper;
+package dev.starbeam.bridge;
 
 /**
- * Pure scheduling policy for the event bridge's flush task (no Bukkit types, unit-testable).
+ * Pure scheduling/backoff policy for a host's event-bridge flush task (no Bukkit types, unit-testable).
+ *
+ * <p>Extracted unchanged in behaviour from {@code starbeam-paper}'s {@code dev.starbeam.paper.FlushPolicy}
+ * into the host-agnostic {@code starbeam-bridge} module. The Paper listener maps {@link Kind} to
+ * {@code runTask} / {@code runTaskLater}; the standalone headless bridge maps it to a tick due
+ * time. Both therefore poll a paused/backlogged worker with the same backoff.</p>
  *
  * <p><b>Why this exists (live 1.1 regression).</b> Paper's {@code CraftScheduler} executes a
  * 0-delay task queued from <em>inside</em> a running scheduler task within the same tick heartbeat.
@@ -9,9 +14,8 @@ package dev.starbeam.paper;
  * {@code flush()}, so a paused worker caused an unbounded same-tick recursion
  * ({@code flush -> scheduleFlush -> flush -> ...}, tens of thousands of deferrals per second,
  * watchdog kill). Therefore: a flush that has to retry/defer may only re-schedule itself through
- * {@link Kind#DELAYED} with {@code delayTicks >= 1} (Bukkit {@code runTaskLater}); only external
- * entry points (block events, API notify, wake-ups) may request {@link Kind#IMMEDIATE}
- * ({@code runTask}, which normally runs on the next tick from an event handler/command).</p>
+ * {@link Kind#DELAYED} with {@code delayTicks >= 1}; only external entry points (block events, API
+ * notify, wake-ups) may request {@link Kind#IMMEDIATE}.</p>
  *
  * <p>While a region stays busy/backlogged the retry delay backs off monotonically
  * (1 &rarr; 2 &rarr; 5 &rarr; 10 &rarr; 10 &hellip; ticks), so a paused or long-running worker is
@@ -19,14 +23,14 @@ package dev.starbeam.paper;
  * backoff and expedites a waiting delayed retry to the next tick; draining the pending set also
  * resets it, so the no-backlog path keeps its original next-tick latency.</p>
  *
- * <p>Threading: main server thread only (same as the listener's event handlers, commands and
- * scheduled task).</p>
+ * <p>Threading: single host thread only (the Paper main server thread, or the standalone tick
+ * driver thread). Not thread-safe.</p>
  */
-final class FlushPolicy {
+public final class FlushPolicy {
     /** Retry delays in ticks; the last value repeats (cap 10 ticks = 500 ms at 20 TPS). */
-    static final int[] RETRY_DELAYS_TICKS = {1, 2, 5, 10};
+    public static final int[] RETRY_DELAYS_TICKS = {1, 2, 5, 10};
 
-    enum Kind {
+    public enum Kind {
         /** Nothing to schedule: a suitable flush task is already queued. */
         NONE,
         /** {@code runTask}: next-tick flush requested from an external entry point. */
@@ -35,8 +39,8 @@ final class FlushPolicy {
         DELAYED
     }
 
-    record Action(Kind kind, int delayTicks) {
-        static final Action NONE = new Action(Kind.NONE, 0);
+    public record Action(Kind kind, int delayTicks) {
+        public static final Action NONE = new Action(Kind.NONE, 0);
     }
 
     private boolean scheduled;
@@ -56,7 +60,7 @@ final class FlushPolicy {
      *       flush; the caller must cancel the old delayed task so it does not run twice.</li>
      * </ul>
      */
-    Action onWork() {
+    public Action onWork() {
         resetBackoff();
         if (scheduled && scheduledDelayTicks <= 0) {
             return Action.NONE;
@@ -67,13 +71,13 @@ final class FlushPolicy {
     }
 
     /** The queued flush task started running: no task is currently scheduled any more. */
-    void onFlushStart() {
+    public void onFlushStart() {
         scheduled = false;
         scheduledDelayTicks = -1;
     }
 
-    /** The Bukkit scheduler rejected/failed to create the task: clear the queued state. */
-    void onScheduleFailed() {
+    /** The host scheduler rejected/failed to create the task: clear the queued state. */
+    public void onScheduleFailed() {
         scheduled = false;
         scheduledDelayTicks = -1;
     }
@@ -84,7 +88,7 @@ final class FlushPolicy {
      * with {@code delayTicks >= 1}, or {@link Kind#NONE} if a task is already scheduled (defensive
      * against double-scheduling). Never returns {@link Kind#IMMEDIATE}.
      */
-    Action onRetryNeeded() {
+    public Action onRetryNeeded() {
         if (scheduled) {
             return Action.NONE;
         }
@@ -98,19 +102,19 @@ final class FlushPolicy {
     }
 
     /** The pending set drained (accepted or safely discarded): reset the backoff for next time. */
-    void onDrained() {
+    public void onDrained() {
         resetBackoff();
     }
 
-    void resetBackoff() {
+    public void resetBackoff() {
         retryIndex = 0;
     }
 
-    boolean isScheduled() {
+    public boolean isScheduled() {
         return scheduled;
     }
 
-    int scheduledDelayTicks() {
+    public int scheduledDelayTicks() {
         return scheduledDelayTicks;
     }
 }

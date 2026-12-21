@@ -81,6 +81,11 @@ public final class RegionService {
     private long lastBatchAtMillis;
     private String lastBuild = "-";
     private SealEngine.BatchResult lastResult;
+    /** Last completed batch's A/group counts; read by status while the worker owns the engine lock. */
+    private volatile int lastASnapshot = -1;
+    private volatile int lastGroupsSnapshot = -1;
+    /** Non-zero while a synchronous verify/oracle audit owns the engine monitor. */
+    private volatile int auditsInProgress;
     private long syncEvents;
     private long syncLocations;
     private long syncSameClassIgnored;
@@ -215,6 +220,36 @@ public final class RegionService {
 
     public String lastBuild() {
         return lastBuild;
+    }
+
+    public int lastASnapshot() {
+        return lastASnapshot;
+    }
+
+    public int lastGroupsSnapshot() {
+        return lastGroupsSnapshot;
+    }
+
+    /**
+     * Engine statistics for CLI status. While the worker is replaying a batch it holds the
+     * engine monitor; calling engine.statsLine() from the server main thread would block for the
+     * whole batch (and trip the Paper watchdog on large edits). In that case show the last
+     * completed snapshot and defer full engine stats until the region is quiescent again.
+     */
+    public String engineStatsForDisplay() {
+        if (quiescent() && auditsInProgress == 0 && engine != null) {
+            try {
+                return engine.statsLine();
+            } catch (Throwable t) {
+                return "engine: unavailable (" + t + ")";
+            }
+        }
+        return "engine: busy (stats deferred until quiescent; last completed A=" + lastASnapshot
+                + " groups=" + lastGroupsSnapshot + ")";
+    }
+
+    public boolean auditInProgress() {
+        return auditsInProgress != 0;
     }
 
     public void setLastBuild(String s) {
@@ -576,6 +611,10 @@ public final class RegionService {
     private void onBatchApplied(int requested, SealEngine.BatchResult r, int changedBlocks) {
         lastBatchAtMillis = System.currentTimeMillis();
         lastResult = r;
+        if (r != null) {
+            lastASnapshot = r.aAfter;
+            lastGroupsSnapshot = r.groupsAfter;
+        }
         if (r == null || (r.nanos == 0 && r.actualToggles == 0 && changedBlocks == 0)) {
             return;
         }
@@ -807,7 +846,7 @@ public final class RegionService {
         }
         return "world=" + world.getName() + " origin=(" + originX + "," + originY + "," + originZ + ") "
                 + "domain=" + cfg.domainSizeX + "x" + cfg.domainSizeY + "x" + cfg.domainSizeZ + " epoch=" + epoch + " " + (runtime == null ? "runtime=null" : runtime.statsLine())
-                + " | engine: " + engine.statsLine() + " scanMs=" + scanMillis
+                + " | engine: " + engineStatsForDisplay() + " scanMs=" + scanMillis
                 + " lastBatchAt=" + Instant.ofEpochMilli(lastBatchAtMillis)
                 + " | sync: events=" + syncEvents + " locations=" + syncLocations
                 + " sameClassIgnored=" + syncSameClassIgnored + " toggles=" + syncToggles
@@ -926,16 +965,19 @@ public final class RegionService {
             v.fail("not ready: " + (runtime == null ? "runtime=null" : runtime.statsLine()));
             return v;
         }
+        auditsInProgress++;
         runtime.pauseWorker();
         try {
             return engine.verify();
         } finally {
             runtime.resumeWorker();
+            auditsInProgress--;
         }
     }
 
     public boolean auditDeep() {
         if (!ready() || runtime == null) return false;
+        auditsInProgress++;
         runtime.pauseWorker();
         try {
             SealEngine.Verification v = engine.verify();
@@ -947,6 +989,7 @@ public final class RegionService {
             return java.util.Arrays.equals(cur, oracle);
         } finally {
             runtime.resumeWorker();
+            auditsInProgress--;
         }
     }
 

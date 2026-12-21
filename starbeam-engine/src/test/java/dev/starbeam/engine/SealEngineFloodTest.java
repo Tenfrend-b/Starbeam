@@ -155,29 +155,54 @@ class SealEngineFloodTest {
         }
         assertTrue(small >= 0 && big >= 0);
         int shared = pageOf(16, 16, 16);
-        // Delete one interior cell of the big room in the shared page.
+        // Delete one interior cell of the big room in the shared page. The 26-neighbour witness
+        // proves the removal is not a cut vertex, so no flood runs and the page topology is not
+        // rebuilt eagerly (it stays dirty until something needs it).
         SealEngine.BatchResult r = e.applyChanges(List.of(EngineChange.barrier(25, 25, 25)));
         assertEquals(1, r.removedA);
         assertEquals(0, r.splits);
+        assertEquals(1, r.fastNegated, "single interior A- is fast-negated");
+        assertEquals(0, r.floodRuns, "fast negation skips the split flood");
+        assertEquals(0, r.pagesRebuilt);
         assertEquals(5831, e.sizeOf(big));
         assertEquals(4096, e.sizeOf(small), "flood for R2 must not touch R1's local comp in same page");
         assertEquals(2, e.groupIds().size());
+        assertNull(e.pageTopologyOf(shared), "fast-negated page was never built");
+        assertOk(e);
+        // A two-cell removal in R2 cannot be fast-negated, so the full flood runs and builds the
+        // shared page: R1's single cell and R2's local component remain two separate MULTI comps.
+        SealEngine.BatchResult rb = e.applyChanges(List.of(
+                EngineChange.barrier(27, 27, 27), EngineChange.barrier(27, 27, 28)));
+        assertEquals(2, rb.removedA);
+        assertEquals(0, rb.fastNegated);
+        assertEquals(1, rb.floodRuns);
+        assertEquals(0, rb.fallbackFloods);
+        assertEquals(0, rb.splits);
+        assertEquals(5829, e.sizeOf(big));
+        assertEquals(4096, e.sizeOf(small), "flood for R2 must not touch R1's local comp in same page");
         assertEquals("MULTI", e.pageTopologyStateOf(shared));
         assertEquals(2, e.pageTopologyOf(shared).compCount);
         assertOk(e);
 
         // Removing the only A cell of R1 inside the shared page leaves 4095 survivors, still above
-        // TINY_GROUP_CELLS (512) -> advanced flood over R1's local comps/pages; the shared page is
-        // dirty but is not needed by R1's flood (R1 has no surviving cell in it).
+        // TINY_GROUP_CELLS (512). That cell sits at the local corner (0,0,0) of the shared page and
+        // its only A neighbours (15,16,16), (16,15,16), (16,16,15) are all out-of-page, so F_in is
+        // empty and the witness conservatively misses. The block-graph flood runs for R1, rebuilds
+        // its pages, and never needs the shared page (R1 has no surviving cell there).
         SealEngine.BatchResult r2 = e.applyChanges(List.of(EngineChange.barrier(16, 16, 16)));
         assertEquals(1, r2.removedA);
         assertEquals(0, r2.splits);
+        assertEquals(0, r2.fastNegated, "F_in is empty at a page corner -> fallback");
+        assertEquals(1, r2.fastNegationMisses);
         assertEquals(4095, e.sizeOf(small));
         assertEquals(0, r2.fallbackFloods);
         assertEquals(1, r2.floodRuns);
         assertTrue(r2.pagesRebuilt >= 3);
         assertNull(e.pageTopologyOf(shared), "shared page was invalidated and is not needed by R1's flood");
         assertEquals(2, e.groupIds().size());
+        // The shared page now only contains R2's local component: settling rebuilds it as SINGLE.
+        assertTrue(e.settleTopology() >= 1);
+        assertEquals("SINGLE", e.pageTopologyStateOf(shared));
         assertOk(e);
     }
 
@@ -308,23 +333,28 @@ class SealEngineFloodTest {
         int complexPage = pageOf(17, 17, 17);
         assertNull(e.pageTopologyOf(complexPage));
 
-        // Delete an A cell of Room A inside the complex page (it also holds Room B's big local
-        // component and 8 tiny singletons). The flood must traverse it per cell, never merge
-        // other groups' local components.
-        SealEngine.BatchResult r = e.applyChanges(List.of(EngineChange.barrier(17, 17, 17)));
-        assertEquals(1, r.removedA);
+        // Delete two adjacent A cells of Room A inside the complex page (it also holds Room B's
+        // big local component and 8 tiny singletons). Two removed cells from the same group use
+        // the conservative multi-cell path (no fast negation), so the block-graph flood traverses
+        // the page's local-component blocks and never merges other groups' local components.
+        SealEngine.BatchResult r = e.applyChanges(List.of(
+                EngineChange.barrier(17, 17, 17), EngineChange.barrier(18, 17, 17)));
+        assertEquals(2, r.removedA);
+        assertEquals(0, r.fastNegated, "multi-cell removal falls back to the full flood");
+        assertEquals(0, r.fastNegationMisses, "miss counter is for single-cell removals only");
         assertEquals(0, r.splits);
         assertEquals(1, r.floodRuns);
         assertEquals(0, r.fallbackFloods);
-        assertTrue(r.floodComplexPages >= 1, "complex page encountered and traversed per cell");
+        assertTrue(r.floodComplexPages >= 1, "complex page encountered and reported");
         assertTrue(r.pagesRebuilt >= 1);
         assertEquals("COMPLEX", e.pageTopologyStateOf(complexPage));
         assertNull(e.pageTopologyOf(complexPage).labels, "complex pages persist no labels");
         assertNull(e.pageTopologyOf(complexPage).cells, "complex pages persist no cell lists");
         assertEquals(11, r.groupsAfter);
-        assertEquals(11473, r.aAfter);
-        assertEquals(5606, e.sizeOf(gA));
+        assertEquals(11472, r.aAfter);
+        assertEquals(5605, e.sizeOf(gA));
         assertEquals(-1, e.groupOf(p(17, 17, 17)));
+        assertEquals(-1, e.groupOf(p(18, 17, 17)));
         assertOk(e);
         for (int g : e.groupIds()) {
             assertFalse(e.isOpen(g), "all rooms remain sealed");
@@ -423,11 +453,15 @@ class SealEngineFloodTest {
         int g = e.groupIds().get(0);
         assertFalse(e.isOpen(g));
         assertTrue(e.verdictCached(g), "baseline seeds the sealed verdict");
-        // Interior barrier placement on a 5832-cell group: no B scan, sealed verdict stays valid.
+        // Interior barrier placement on a 5832-cell group: the 26-neighbour witness proves the
+        // removal is not a cut vertex, so even the split flood is skipped; no B scan, sealed
+        // verdict stays valid.
         SealEngine.BatchResult r = e.applyChanges(List.of(EngineChange.barrier(5, 5, 5)));
         assertEquals(1, r.removedA);
-        assertEquals(1, r.floodRuns, "the large group runs a flood; all seeds already share one local comp");
-        assertEquals(0, r.floodBulkComponents, "early stop accepts the single seed class before expanding");
+        assertEquals(1, r.fastNegated, "single interior A- is fast-negated");
+        assertEquals(0, r.floodRuns, "fast negation needs no flood at all");
+        assertEquals(0, r.floodBulkComponents);
+        assertEquals(0, r.pagesRebuilt);
         assertEquals(0, r.splits);
         assertEquals(1, r.groupsAfter);
         assertEquals(5831, e.aCount());
@@ -576,6 +610,8 @@ class SealEngineFloodTest {
         assertEquals(expectedA, e.aCount());
         assertEquals(0, r.fallbackFloods);
         assertEquals(1, r.floodRuns);
+        assertEquals(0, r.fastNegated, "198-cell shadow removal is not a single-cell placement");
+        assertEquals(0, r.fastNegationMisses);
         assertEquals(13, r.pagesRebuilt, "13 dirty pages along the 198-cell shadow column");
         assertTrue(r.floodVisitedCells < 100_000,
                 "advanced flood must not visit the whole 7.7M-cell group; visited=" + r.floodVisitedCells);

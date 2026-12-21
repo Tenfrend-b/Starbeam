@@ -1,5 +1,8 @@
 package dev.starbeam.paper;
 
+import dev.starbeam.bridge.FlushPolicy;
+import dev.starbeam.bridge.SyncCoalescer;
+import dev.starbeam.bridge.WorldKey;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -80,20 +83,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
         service.attachSyncBridge(this);
     }
 
-    private static long key(int x, int y, int z) {
-        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
-    }
-
-    private static int[] unpack(long k) {
-        int x = (int) (k >> 38);
-        int z = (int) ((k >> 12) & 0x3FFFFFF);
-        int y = (int) (k & 0xFFF);
-        // sign extension for negative x/z/y (the 26/12-bit fields were masked when packed)
-        if (x >= 1 << 25) x -= 1 << 26;
-        if (z >= 1 << 25) z -= 1 << 26;
-        if (y >= 1 << 11) y -= 1 << 12;
-        return new int[]{x, y, z};
-    }
+    // Pending-set keys are packed/unpacked by the shared dev.starbeam.bridge.WorldKey helper.
 
     private void enqueue(Block b) {
         enqueue(b.getX(), b.getY(), b.getZ());
@@ -106,7 +96,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
         if (service.localOf(x, y, z) < 0) {
             return;
         }
-        coalescer.enqueue(key(x, y, z), System.nanoTime());
+        coalescer.enqueue(WorldKey.pack(x, y, z), System.nanoTime());
         scheduleFlush();
     }
 
@@ -133,7 +123,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
             if (service.localOf(loc[0], loc[1], loc[2]) < 0) {
                 continue;
             }
-            coalescer.enqueue(key(loc[0], loc[1], loc[2]), now);
+            coalescer.enqueue(WorldKey.pack(loc[0], loc[1], loc[2]), now);
             any = true;
         }
         if (any) {
@@ -250,7 +240,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
         long[] keys = coalescer.snapshot();
         List<int[]> all = new ArrayList<>(keys.length);
         for (long k : keys) {
-            all.add(unpack(k));
+            all.add(WorldKey.unpack(k));
         }
         StarbeamService.QuiescenceSplit split = service.splitByQuiescence(all);
 
@@ -282,7 +272,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
 
         Set<Long> retryKeys = new HashSet<>();
         for (int[] loc : retryLocs) {
-            retryKeys.add(key(loc[0], loc[1], loc[2]));
+            retryKeys.add(WorldKey.pack(loc[0], loc[1], loc[2]));
         }
         SyncCoalescer.AttemptResult result = coalescer.completeAttempt(
                 keys, retryKeys, rejected, split.unloaded, System.nanoTime());

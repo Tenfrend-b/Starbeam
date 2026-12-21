@@ -9,17 +9,33 @@ import java.util.Map;
 /**
  * Binary seal-group engine, Starbeam 1.1: <b>tree-free flood / page-topology engine</b>.
  *
+ * <p><b>Path B prototype — two-level ownership.</b> The A index value is
+ * {@code (blockId << 32) | indexInBlock}: a cell points at a page-local ownership <em>block</em>
+ * (one 6-connected local component of its 16<sup>3</sup> page, see {@link PageBlocks}) and a block
+ * points at its global group ({@code blockOwner}). This is transparent to the public API: the
+ * values and member views are exactly those of the 1.1 engine. The difference is mutation cost:
+ * <ul>
+ *   <li>a true split traverses the block graph (nodes = page-local components, edges = cross-page
+ *       A-A contacts) and re-owns whole blocks; no survivor cell value is rewritten and no member
+ *       list is rebuilt;</li>
+ *   <li>a merge splices per-group block lists and re-points the absorbed blocks' owner;</li>
+ *   <li>only pages whose A set actually changed are re-partitioned (at most 4096 cells/page), and
+ *       cross-page adjacency lists are rebuilt lazily for the pages a flood expands.</li>
+ * </ul>
+ *
  * <h2>Data model</h2>
  * <ul>
  *   <li>{@code A} = PASSABLE cells with six-direction HIT. Groups are the 6-connected components of
  *       A (unchanged from 1.0).</li>
- *   <li>There is no tree, no root/anchor, no arm direction. The A index stores only
- *       {@code (group, memberIndex)} per A cell, and every live group owns a member-position
- *       list.</li>
+ *   <li>There is no tree, no root/anchor, no arm direction. Every live group owns a list of
+ *       ownership blocks; each block owns a list of cells. A group's cells are the concatenation
+ *       of its blocks' cell lists.</li>
  *   <li>Every 16<sup>3</sup> page can lazily maintain its <em>local topology</em>
  *       ({@link PageTopology}): the 6-connected components of A restricted to that page (1..8
  *       components), their sizes/labels, and - derived on the fly from labels - cross-page
- *       adjacency. Pages with one local component are "single cavity" (including partial / edge
+ *       adjacency. The ownership partition ({@link PageBlocks}) is always kept for every non-empty
+ *       page; {@link PageTopology} remains the lazily built flood/archive view. Pages with one
+ *       local component are "single cavity" (including partial / edge
  *       pages); pages with 9+ local components are {@code COMPLEX} and expose no graph nodes
  *       (floods degrade to per-cell traversal there); pages of small groups are never maintained
  *       and floods use a cell-level fallback.</li>
@@ -29,16 +45,15 @@ import java.util.Map;
  * <ul>
  *   <li><b>A+</b>: find connected components among the newly created A cells; create one group per
  *       component; scan the new cells' 6-neighbours for A-A contacts and union adjacent groups;
- *       merge member lists into a preferred base group. No flood, no B materialisation, no page
+ *       splice block lists into a preferred base group. No flood, no B materialisation, no page
  *       topology rebuild (changed pages are just invalidated).</li>
- *   <li><b>A-</b>: detach removed cells with O(1) member swap-removes (using the old member
- *       index), invalidate dirty pages lazily, then run a group-internal flood to detect splits.
- *       Large groups use an <em>advanced flood</em> over local-component nodes: survivors adjacent
- *       to removed cells are multi-source seeds; clean local components are bulk-filled as whole
- *       nodes; complex pages are traversed per cell; union-find over seed classes stops early as
- *       soon as all seeds are connected. If not all seeds connect, the visited cells are bucketed
- *       into exact components and group ids/member lists are reassigned. Small groups use an exact
- *       cell-level BFS fallback.</li>
+ *   <li><b>A-</b>: detach removed cells with O(1) swap-removes inside their block's cell list
+ *       (using the old block/index), then re-partition only the pages that lost A cells. Large
+ *       groups detect splits with a <em>block-graph flood</em>: surviving blocks adjacent to
+ *       removed cells are multi-source seeds; cross-page adjacency lists are rebuilt lazily per
+ *       dirty page; union-find over seed classes stops early as soon as all seeds are connected.
+ *       If not all seeds connect, the visited blocks are bucketed into exact components and group
+ *       ids are reassigned per block. Small groups use an exact cell-level BFS fallback.</li>
  *   <li><b>Mixed batches</b>: all removals/splits are processed first on the post-toggle A state,
  *       then all additions/merges, inside one synchronized batch. The final partition is exact.</li>
  * </ul>
@@ -55,7 +70,7 @@ import java.util.Map;
 public final class SealEngine {
     /**
      * Groups with fewer A cells than this skip maintained page topology; floods for them use an
-     * exact cell-level multi-source BFS over their member list. 4096 is the capacity of one 16^3
+ * exact cell-level multi-source BFS over their blocks' cell lists. 4096 is the capacity of one 16^3
      * page, so every group large enough to span pages (and every 32k/64^3 room where page-level
      * bulk filling pays off) stays on the maintained path. Tunable constant.
      */
@@ -69,28 +84,65 @@ public final class SealEngine {
     static final int TINY_GROUP_CELLS = Integer.getInteger("starbeam.engine.tinyGroupCells", TINY_GROUP_CELLS_DEFAULT);
     /** Local-component threshold: a page with 1..8 local components is maintained; >=9 is COMPLEX. */
     static final int MAX_MULTI_COMPONENTS = 8;
+    /**
+     * Fast-negation switch ({@code true} by default): a group that loses exactly one A cell runs
+     * the 26-neighbour non-split witness first; when it succeeds the split flood and the page
+     * re-partition are skipped. Set to {@code false} to force the exact path for A/B measurement
+     * (no counter is reported as a miss while disabled).
+     */
+    public static final String FAST_NEGATION_PROPERTY = "starbeam.engine.fastNegation";
 
     private static final long MISSING = Long.MIN_VALUE;
-    private static final long LEAF_TAG = 1L << 62;
-    /** Packed positions use 30 bits; the low 30 bits of a LEAF_TAG node hold the position. */
-    private static final long CELL_MASK = (1L << 30) - 1;
-    private static final long NO_NODE = -1L;
 
     private static final long[] PACK_DELTA = {1L, -1L, 1L << 20, -(1L << 20), 1L << 10, -(1L << 10)};
     /** Local-index deltas for +X,-X,+Y,-Y,+Z,-Z inside a 16^3 page. */
     private static final int[] LOCAL_DELTA = {1, -1, 256, -256, 16, -16};
+
+    // ------------------------------------------------------------------
+    // fast-negation witness: the 3x3x3 shell around a removed cell (27 slots, centre unused).
+    // Slot index = (dx+1) + 3*(dy+1) + 9*(dz+1); the six face slots have |dx|+|dy|+|dz| = 1.
+    // ------------------------------------------------------------------
+    static final int SHELL_CENTRE = 13;
+    static final long SHELL_FACE_BITS = (1L << 4) | (1L << 10) | (1L << 12) | (1L << 14) | (1L << 16) | (1L << 22);
+    static final long[] SHELL_PACK_OFFSET = new long[27];
+    static final long[] SHELL_ADJ = new long[27];
+
+    static {
+        for (int i = 0; i < 27; i++) {
+            int dx = (i % 3) - 1;
+            int dy = ((i / 3) % 3) - 1;
+            int dz = (i / 9) - 1;
+            SHELL_PACK_OFFSET[i] = dx + ((long) dz << 10) + ((long) dy << 20);
+            long adj = 0L;
+            for (int d = 0; d < 6; d++) {
+                int nx = dx + (d == 0 ? 1 : d == 1 ? -1 : 0);
+                int ny = dy + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                int nz = dz + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                if (nx < -1 || nx > 1 || ny < -1 || ny > 1 || nz < -1 || nz > 1) {
+                    continue;
+                }
+                int ni = (nx + 1) + 3 * (ny + 1) + 9 * (nz + 1);
+                adj |= 1L << ni;
+            }
+            SHELL_ADJ[i] = adj;
+        }
+    }
 
     private final BinaryStarMap map;
     private AIndex a;
     private final int pagesX;
     private final int pagesZ;
     private final int pagesTotal;
+    /** Whether single-A- removals of one group try the 26-neighbour fast-negation witness first. */
+    private boolean fastNegationEnabled;
 
     // ------------------------------------------------------------------
-    // group table (live group iff gSize[g] > 0; member lists are always non-null for live groups)
+    // group table (live group iff gSize[g] > 0; its cells are the union of its blocks)
     // ------------------------------------------------------------------
-    private LongList[] gMembers = new LongList[64];
     private int[] gSize = new int[64];
+    /** Intrusive doubly linked list of ownership blocks per group; -1 = empty. */
+    private int[] gBlockHead = new int[64];
+    private int[] gBlockTail = new int[64];
     /** Cached group open verdict and whether it is valid for the current state. */
     private boolean[] openValid = new boolean[64];
     private boolean[] openFlag = new boolean[64];
@@ -98,6 +150,42 @@ public final class SealEngine {
     private int freeCount;
     private int nextGroupId;
     private int activeGroups;
+
+    // ------------------------------------------------------------------
+    // Path B prototype: two-level ownership.  cell -> block -> group.
+    //
+    // A block is one local component of one 16^3 page (or, transiently during an A+ batch, a
+    // flat "temp" block holding a freshly created new-cell component before its pages are
+    // re-partitioned).  The high 32 bits of an AIndex value are the block id and the low 32 bits
+    // are the cell's index inside that block's cell list.  Splits and merges only change
+    // blockOwner / splice per-group block lists; cells are never relabelled for them.
+    // ------------------------------------------------------------------
+    private static final int WARM_TOPOLOGY_PAGE_LIMIT =
+            Integer.getInteger("starbeam.engine.warmTopologyPages", 128);
+    private int blockNextId;
+    private int liveBlockCount;
+    private int[] blockOwner = new int[256];
+    private int[] blockPage = new int[256];
+    private LongList[] blockCells = new LongList[256];
+    private int[] blockPrev = new int[256];
+    private int[] blockNext = new int[256];
+    private int[][] blockAdj = new int[256][];
+    private int[] freeBlocks = new int[64];
+    private int freeBlockCount;
+    private int[] blockFloodStamp = new int[256];
+    private int[] blockFloodClass = new int[256];
+    /** Authored page-local ownership partition; null iff page has no A cells. */
+    private final PageBlocks[] pageBlocks;
+    /** Pages whose block adjacency lists are stale (touched page or one of its face neighbours). */
+    private final boolean[] pageAdjDirty;
+    private final LongList dirtyAdjList = new LongList(32);
+    private int dirtyAdjPages;
+    /** Reused scratch for page re-partitioning during applyChanges / baseline build. */
+    private final int[] reblockLabels = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockCells = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockQueue = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockOffsets = new int[PageTopology.PAGE_CELLS + 1];
+    private final int[] reblockSizes = new int[PageTopology.PAGE_CELLS];
 
     // ------------------------------------------------------------------
     // lazy page topology
@@ -154,10 +242,19 @@ public final class SealEngine {
         this.pagesTotal = map.pagesTotal();
         this.a = new AIndex(map);
         this.a.setPageListener(this::pageChanged);
+        this.fastNegationEnabled = Boolean.parseBoolean(System.getProperty(FAST_NEGATION_PROPERTY, "true"));
         this.pageTopo = new PageTopology[pagesTotal];
         this.pageDirty = new boolean[pagesTotal];
         this.pageBase = new long[pagesTotal];
         this.pageFloodToken = new int[pagesTotal];
+        this.pageBlocks = new PageBlocks[pagesTotal];
+        this.pageAdjDirty = new boolean[pagesTotal];
+        Arrays.fill(gBlockHead, -1);
+        Arrays.fill(gBlockTail, -1);
+        Arrays.fill(blockOwner, -1);
+        Arrays.fill(blockPage, -1);
+        Arrays.fill(blockPrev, -1);
+        Arrays.fill(blockNext, -1);
         for (int page = 0; page < pagesTotal; page++) {
             int xb = (page % pagesX) << 4;
             int rest = page / pagesX;
@@ -171,25 +268,43 @@ public final class SealEngine {
         return map;
     }
 
+    /** Enables/disables the single-A- fast-negation witness for subsequent batches. */
+    public synchronized void setFastNegationEnabled(boolean enabled) {
+        this.fastNegationEnabled = enabled;
+    }
+
+    public synchronized boolean fastNegationEnabled() {
+        return fastNegationEnabled;
+    }
+
     // ------------------------------------------------------------------
     // basic helpers
     // ------------------------------------------------------------------
-    private static long info(int group, int index) {
-        return ((long) group << 32) | (index & 0xFFFFFFFFL);
+    /** AIndex value encoding: high 32 bits = tag (block id in steady state), low 32 = index. */
+    private static long encode(int tag, int index) {
+        return ((long) tag << 32) | (index & 0xFFFFFFFFL);
     }
 
-    private static int infoGroup(long v) {
+    private static int tagOf(long v) {
         return (int) (v >>> 32);
     }
 
-    private static int infoIndex(long v) {
+    private static int indexOf(long v) {
         return (int) v;
+    }
+
+    /** Owner group of an AIndex value, or -1 for MISSING / a free block. */
+    private int ownerOfValue(long v) {
+        if (v == MISSING) {
+            return -1;
+        }
+        int b = tagOf(v);
+        return (b >= 0 && b < blockOwner.length) ? blockOwner[b] : -1;
     }
 
     /** Internal group lookup (no synchronization): -1 when not A. */
     private int aGroup(long p) {
-        long v = a.get(p, MISSING);
-        return v == MISSING ? -1 : infoGroup(v);
+        return ownerOfValue(a.get(p, MISSING));
     }
 
     private boolean live(int g) {
@@ -197,13 +312,37 @@ public final class SealEngine {
     }
 
     private void ensureGroupCapacity(int id) {
-        if (id >= gMembers.length) {
-            int newCap = Math.max(id + 1, gMembers.length + (gMembers.length >> 1));
-            gMembers = Arrays.copyOf(gMembers, newCap);
+        if (id >= gSize.length) {
+            int old = gSize.length;
+            int newCap = Math.max(id + 1, old + (old >> 1));
             gSize = Arrays.copyOf(gSize, newCap);
+            gBlockHead = Arrays.copyOf(gBlockHead, newCap);
+            Arrays.fill(gBlockHead, old, newCap, -1);
+            gBlockTail = Arrays.copyOf(gBlockTail, newCap);
+            Arrays.fill(gBlockTail, old, newCap, -1);
             openValid = Arrays.copyOf(openValid, newCap);
             openFlag = Arrays.copyOf(openFlag, newCap);
         }
+    }
+
+    private void ensureBlockCapacity(int id) {
+        int old = blockOwner.length;
+        if (id < old) {
+            return;
+        }
+        int newCap = Math.max(id + 1, old + (old >> 1));
+        blockOwner = Arrays.copyOf(blockOwner, newCap);
+        Arrays.fill(blockOwner, old, newCap, -1);
+        blockPage = Arrays.copyOf(blockPage, newCap);
+        Arrays.fill(blockPage, old, newCap, -1);
+        blockCells = Arrays.copyOf(blockCells, newCap);
+        blockPrev = Arrays.copyOf(blockPrev, newCap);
+        Arrays.fill(blockPrev, old, newCap, -1);
+        blockNext = Arrays.copyOf(blockNext, newCap);
+        Arrays.fill(blockNext, old, newCap, -1);
+        blockAdj = Arrays.copyOf(blockAdj, newCap);
+        blockFloodStamp = Arrays.copyOf(blockFloodStamp, newCap);
+        blockFloodClass = Arrays.copyOf(blockFloodClass, newCap);
     }
 
     private int allocGroupId() {
@@ -224,9 +363,13 @@ public final class SealEngine {
         freeIds[freeCount++] = g;
     }
 
-    /** Frees a live group id (member list cleared, open cache reset). */
+    /** Frees a live group id (its block list must already be empty; open cache reset). */
     private void freeGroup(int g) {
-        gMembers[g] = null;
+        if (gBlockHead[g] != -1) {
+            throw new IllegalStateException("freeing group " + g + " while it still owns blocks");
+        }
+        gBlockHead[g] = -1;
+        gBlockTail[g] = -1;
         gSize[g] = 0;
         openValid[g] = false;
         openFlag[g] = false;
@@ -234,19 +377,104 @@ public final class SealEngine {
         activeGroups--;
     }
 
-    /** Installs a new group from a freshly built member list and indexes its cells. */
-    private int createGroup(LongList members) {
+    // ------------------------------------------------------------------
+    // block table helpers
+    // ------------------------------------------------------------------
+    private void appendBlockToGroup(int g, int b) {
+        int tail = gBlockTail[g];
+        blockOwner[b] = g;
+        blockNext[b] = -1;
+        blockPrev[b] = tail;
+        if (tail >= 0) {
+            blockNext[tail] = b;
+        } else {
+            gBlockHead[g] = b;
+        }
+        gBlockTail[g] = b;
+    }
+
+    /** Unlinks block b from the list of its current owner (does not touch blockOwner). */
+    private void unlinkBlock(int b) {
+        int g = blockOwner[b];
+        int prev = blockPrev[b];
+        int next = blockNext[b];
+        if (prev >= 0) {
+            blockNext[prev] = next;
+        } else if (g >= 0) {
+            gBlockHead[g] = next;
+        }
+        if (next >= 0) {
+            blockPrev[next] = prev;
+        } else if (g >= 0) {
+            gBlockTail[g] = prev;
+        }
+        blockPrev[b] = -1;
+        blockNext[b] = -1;
+    }
+
+    /**
+     * Allocates a block. {@code cells} is adopted (exact-size array) and its length is the block
+     * size. {@code page} is -1 for transient flat temp blocks, otherwise the owning page.
+     */
+    private int newBlock(int page, int owner, long[] cells, int n) {
+        int id;
+        if (freeBlockCount > 0) {
+            id = freeBlocks[--freeBlockCount];
+        } else {
+            id = blockNextId++;
+        }
+        ensureBlockCapacity(id);
+        blockOwner[id] = owner;
+        blockPage[id] = page;
+        blockCells[id] = new LongList(cells, n);
+        blockAdj[id] = null;
+        blockPrev[id] = -1;
+        blockNext[id] = -1;
+        liveBlockCount++;
+        if (owner >= 0) {
+            appendBlockToGroup(owner, id);
+        }
+        return id;
+    }
+
+    private void freeBlock(int b) {
+        if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+            throw new IllegalStateException("freeing dead block " + b);
+        }
+        if (blockOwner[b] >= 0) {
+            unlinkBlock(b);
+        }
+        blockOwner[b] = -1;
+        blockPage[b] = -1;
+        blockCells[b] = null;
+        blockAdj[b] = null;
+        blockPrev[b] = -1;
+        blockNext[b] = -1;
+        liveBlockCount--;
+        if (freeBlockCount == freeBlocks.length) {
+            freeBlocks = Arrays.copyOf(freeBlocks, freeBlocks.length * 2);
+        }
+        freeBlocks[freeBlockCount++] = b;
+    }
+
+    /**
+     * Creates a new group from a freshly found connected cell set. A single transient flat block
+     * owns the cells until the pages touched by the batch are re-partitioned at the end of addA.
+     */
+    private int createGroupFromCells(LongList members, LongList tempBlocks) {
         int id = allocGroupId();
         ensureGroupCapacity(id);
-        gMembers[id] = members;
+        gBlockHead[id] = -1;
+        gBlockTail[id] = -1;
         gSize[id] = members.size();
         openValid[id] = false;
         openFlag[id] = false;
         activeGroups++;
-        long[] raw = members.raw();
-        int n = members.size();
-        for (int i = 0; i < n; i++) {
-            a.put(raw[i], info(id, i));
+        long[] cells = members.toArray();
+        int b = newBlock(-1, id, cells, cells.length);
+        tempBlocks.add(b);
+        for (int i = 0; i < cells.length; i++) {
+            a.put(cells[i], encode(b, i));
         }
         return id;
     }
@@ -273,6 +501,706 @@ public final class SealEngine {
     private long neighbor(long p, int d) {
         long q = BinaryStarMap.offset(p, d);
         return (q >= 0 && map.contains(q)) ? q : -1L;
+    }
+
+    // ------------------------------------------------------------------
+    // two-level ownership: page partition, reblocking and cross-page adjacency
+    // ------------------------------------------------------------------
+    /**
+     * Computes the canonical local-component partition of {@code page}'s current A cells into the
+     * reblock scratch arrays. Returns the component count. {@code reblockLabels} is scratch only
+     * (-1 non-A, -2 pending A, >= 0 component index); it is not persisted.
+     */
+    private int computePagePartition(int page) {
+        int cnt = a.collectPageLocals(page, pageLocalScratch);
+        if (cnt == 0) {
+            reblockOffsets[0] = 0;
+            return 0;
+        }
+        int[] labels = reblockLabels;
+        Arrays.fill(labels, -1);
+        for (int i = 0; i < cnt; i++) {
+            labels[pageLocalScratch[i]] = -2;
+        }
+        int[] q = reblockQueue;
+        int compCount = 0;
+        int pos = 0;
+        for (int i = 0; i < cnt; i++) {
+            int start = pageLocalScratch[i];
+            if (labels[start] != -2) {
+                continue;
+            }
+            int c = compCount++;
+            reblockOffsets[c] = pos;
+            int head = 0;
+            int tail = 0;
+            q[tail++] = start;
+            labels[start] = c;
+            while (head < tail) {
+                int li = q[head++];
+                reblockCells[pos++] = li;
+                if ((li & 15) != 15) {
+                    int ni = li + 1;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if ((li & 15) != 0) {
+                    int ni = li - 1;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 15) {
+                    int ni = li + 256;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 0) {
+                    int ni = li - 256;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 15) {
+                    int ni = li + 16;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 0) {
+                    int ni = li - 16;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+            }
+            reblockSizes[c] = pos - reblockOffsets[c];
+        }
+        reblockOffsets[compCount] = pos;
+        return compCount;
+    }
+
+    private void markAdjDirty(int page) {
+        if (!pageAdjDirty[page]) {
+            pageAdjDirty[page] = true;
+            dirtyAdjList.add(page);
+            dirtyAdjPages++;
+        }
+    }
+
+    /** Marks a re-partitioned page and its face-neighbour pages: their adjacency lists are stale. */
+    private void markAdjDirtyAround(int page) {
+        markAdjDirty(page);
+        int px = page % pagesX;
+        int rest = page / pagesX;
+        int pz = rest % pagesZ;
+        int py = rest / pagesZ;
+        if (px + 1 < pagesX) {
+            markAdjDirty(page + 1);
+        }
+        if (px > 0) {
+            markAdjDirty(page - 1);
+        }
+        if (pz + 1 < pagesZ) {
+            markAdjDirty(page + pagesX);
+        }
+        if (pz > 0) {
+            markAdjDirty(page - pagesX);
+        }
+        int slice = pagesX * pagesZ;
+        int pyCount = pagesTotal / slice;
+        if (py + 1 < pyCount) {
+            markAdjDirty(page + slice);
+        }
+        if (py > 0) {
+            markAdjDirty(page - slice);
+        }
+    }
+
+    /**
+     * Re-partitions all pages in {@code pages} whose A set changed. Cells in those pages get new
+     * block ids / indices (at most 4096 per page). Group ownership of each new local component is
+     * read from any of its cells' old block, so callers must keep old blocks/owners intact until
+     * this runs. {@code result} may be null.
+     */
+    private void reblockPages(LongList pages, BatchResult result) {
+        int np = pages.size();
+        if (np == 0) {
+            return;
+        }
+        long[] raw = pages.raw();
+        Arrays.sort(raw, 0, np);
+        int uniq = 0;
+        for (int i = 0; i < np; i++) {
+            if (uniq == 0 || raw[uniq - 1] != raw[i]) {
+                raw[uniq++] = raw[i];
+            }
+        }
+        np = uniq;
+        int[][] newCells = new int[np][];
+        int[][] newOffsets = new int[np][];
+        int[][] newOwners = new int[np][];
+        int[] compCounts = new int[np];
+        // Pass 1: partition + read owners while the old block table is still intact.
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = computePagePartition(page);
+            compCounts[pi] = k;
+            if (k == 0) {
+                continue;
+            }
+            int total = reblockOffsets[k];
+            int[] cells = Arrays.copyOf(reblockCells, total);
+            int[] offs = Arrays.copyOf(reblockOffsets, k + 1);
+            int[] owners = new int[k];
+            for (int c = 0; c < k; c++) {
+                long p = packLocal(page, cells[offs[c]]);
+                int owner = ownerOfValue(a.get(p, MISSING));
+                if (owner < 0) {
+                    throw new IllegalStateException("no owner for A cell " + p + " while reblocking page " + page);
+                }
+                owners[c] = owner;
+            }
+            newCells[pi] = cells;
+            newOffsets[pi] = offs;
+            newOwners[pi] = owners;
+        }
+        // Pass 2: free the old blocks of all touched pages before reusing block ids.
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            PageBlocks old = pageBlocks[page];
+            if (old != null) {
+                for (int b : old.blockIds) {
+                    freeBlock(b);
+                }
+                pageBlocks[page] = null;
+            }
+        }
+        // Pass 3: allocate new page-local blocks and rewrite the cells' AIndex values.
+        long relabelled = 0;
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = compCounts[pi];
+            if (k == 0) {
+                pageBlocks[page] = null;
+                markAdjDirtyAround(page);
+                continue;
+            }
+            int[] cells = newCells[pi];
+            int[] offs = newOffsets[pi];
+            int[] owners = newOwners[pi];
+            int[] blockIds = new int[k];
+            int total = offs[k];
+            for (int c = 0; c < k; c++) {
+                int from = offs[c];
+                int to = offs[c + 1];
+                long[] global = new long[to - from];
+                for (int j = from; j < to; j++) {
+                    global[j - from] = packLocal(page, cells[j]);
+                }
+                int b = newBlock(page, owners[c], global, global.length);
+                blockIds[c] = b;
+                for (int j = 0; j < global.length; j++) {
+                    a.put(global[j], encode(b, j));
+                }
+            }
+            pageBlocks[page] = new PageBlocks(blockIds, total);
+            relabelled += total;
+            markAdjDirtyAround(page);
+        }
+        if (result != null) {
+            result.ownerPagesReblocked += np;
+            result.ownerCellsReblocked += relabelled;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // A+ incremental ownership update (no full-page scan / no whole-page rewrite)
+    // ------------------------------------------------------------------
+    private static int ufFind(int[] parent, int x) {
+        int r = x;
+        while (parent[r] != r) {
+            r = parent[r];
+        }
+        while (parent[x] != r) {
+            int p = parent[x];
+            parent[x] = r;
+            x = p;
+        }
+        return r;
+    }
+
+    private static void ufUnion(int[] parent, int[] weight, int a, int b) {
+        int ra = ufFind(parent, a);
+        int rb = ufFind(parent, b);
+        if (ra == rb) {
+            return;
+        }
+        if (weight[ra] < weight[rb]) {
+            int t = ra;
+            ra = rb;
+            rb = t;
+        }
+        parent[rb] = ra;
+        weight[ra] += weight[rb];
+    }
+
+    /**
+     * A+ incremental ownership update. Adding A cells can only merge local components, never split
+     * one, so for each page that gained cells we run a small union-find over "existing page blocks
+     * + new cells" using only the new cells' 6-neighbours:
+     * <ul>
+     *   <li>a component with no old block creates one new block for its new cells;</li>
+     *   <li>a component with one old block appends the new cells to it (old cells untouched);</li>
+     *   <li>a component bridging several old blocks keeps the largest one as survivor, appends the
+     *       new cells and all cells of the absorbed blocks, and rewrites only the absorbed blocks'
+     *       cell tags/indexes (union-by-size; no whole-page rescan/rewrite).</li>
+     * </ul>
+     * {@code blockOwner}, per-group block lists and {@code gSize} are already final: A+ contact
+     * merges (mergeGroups) ran before this call. Adjacency is only marked dirty for the page and
+     * its face neighbours and rebuilt lazily by the next flood. Caller frees the transient flat
+     * temp blocks after this returns.
+     */
+    private void incrementalPageAdd(LongList plus, BatchResult result) {
+        int pn = plus.size();
+        if (pn == 0) {
+            return;
+        }
+        Map<Integer, LongList> byPage = new HashMap<>();
+        LongList pages = new LongList(Math.max(8, pn / 8 + 4));
+        LongSet seenPages = new LongSet(Math.max(16, pn / 4 + 8));
+        for (int i = 0; i < pn; i++) {
+            long p = plus.get(i);
+            int page = a.pageOf(p);
+            LongList fl = byPage.get(page);
+            if (fl == null) {
+                fl = new LongList(8);
+                byPage.put(page, fl);
+            }
+            fl.add(p);
+            if (seenPages.add(page)) {
+                pages.add(page);
+            }
+        }
+        int np = pages.size();
+        // block id -> local node index for the page currently being processed (-1 elsewhere).
+        int[] blockToNode = new int[Math.max(16, blockNextId)];
+        Arrays.fill(blockToNode, -1);
+        int[] parent = new int[16];
+        int[] weight = new int[16];
+        int[] nextOld = new int[16];
+        int[] nextNew = new int[16];
+        int[] headOld = new int[16];
+        int[] headNew = new int[16];
+        int[] rootOf = new int[16];
+        // Position -> new-cell node. Keys are unique across pages, so one map serves the batch.
+        LongLongMap newMap = new LongLongMap(Math.max(8, pn * 2 + 4));
+        long rewritten = 0;
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) pages.get(pi);
+            LongList fresh = byPage.get(page);
+            int n = fresh.size();
+            PageBlocks pb = pageBlocks[page];
+            int k = pb == null ? 0 : pb.blockIds.length;
+            int nodes = k + n;
+            if (parent.length < nodes) {
+                int cap = Math.max(nodes, parent.length * 2);
+                parent = new int[cap];
+                weight = new int[cap];
+                nextOld = new int[cap];
+                nextNew = new int[cap];
+                headOld = new int[cap];
+                headNew = new int[cap];
+                rootOf = new int[cap];
+            }
+            Arrays.fill(headOld, 0, nodes, -1);
+            Arrays.fill(headNew, 0, nodes, -1);
+            for (int c = 0; c < k; c++) {
+                int b = pb.blockIds[c];
+                parent[c] = c;
+                weight[c] = blockCells[b].size();
+                blockToNode[b] = c;
+            }
+            for (int i = 0; i < n; i++) {
+                int node = k + i;
+                parent[node] = node;
+                weight[node] = 1;
+            }
+            // Position -> new-cell node for this page (new cells' AIndex tags are still temp tags).
+            for (int i = 0; i < n; i++) {
+                newMap.put(fresh.get(i), k + i);
+            }
+            for (int i = 0; i < n; i++) {
+                long p = fresh.get(i);
+                int ni = k + i;
+                for (int d = 0; d < 6; d++) {
+                    long q = neighbor(p, d);
+                    if (q < 0 || a.pageOf(q) != page) {
+                        continue; // cross-page contacts are adjacency edges, not page-local unions
+                    }
+                    long v = a.get(q, MISSING);
+                    if (v == MISSING) {
+                        continue;
+                    }
+                    int qb = tagOf(v);
+                    int qnode = (qb >= 0 && qb < blockToNode.length) ? blockToNode[qb] : -1;
+                    if (qnode >= 0) {
+                        ufUnion(parent, weight, ni, qnode);
+                    } else {
+                        long nn = newMap.get(q, Long.MIN_VALUE);
+                        if (nn != Long.MIN_VALUE) {
+                            ufUnion(parent, weight, ni, (int) nn);
+                        }
+                    }
+                }
+            }
+            // Group nodes by DSU root with intrusive linked lists (O(nodes), no per-root scans).
+            for (int c = 0; c < k; c++) {
+                int r = ufFind(parent, c);
+                rootOf[c] = r;
+                nextOld[c] = headOld[r];
+                headOld[r] = c;
+            }
+            for (int i = 0; i < n; i++) {
+                int node = k + i;
+                int r = ufFind(parent, node);
+                rootOf[node] = r;
+                nextNew[i] = headNew[r];
+                headNew[r] = i;
+            }
+            LongList newBlockIds = null;
+            LongList absorbedIds = null;
+            for (int r = 0; r < nodes; r++) {
+                int ho = headOld[r];
+                int hn = headNew[r];
+                if ((ho < 0 && hn < 0) || rootOf[r] != r) {
+                    continue;
+                }
+                int survivorNode = -1;
+                int survivorSize = -1;
+                int owner = -1;
+                for (int c = ho; c >= 0; c = nextOld[c]) {
+                    int b = pb.blockIds[c];
+                    int bsize = blockCells[b].size();
+                    if (bsize > survivorSize
+                            || (bsize == survivorSize && (survivorNode < 0 || b < pb.blockIds[survivorNode]))) {
+                        survivorSize = bsize;
+                        survivorNode = c;
+                    }
+                    int bo = blockOwner[b];
+                    if (owner < 0) {
+                        owner = bo;
+                    } else if (owner != bo) {
+                        throw new IllegalStateException("A+ local component mixes group owners in page " + page);
+                    }
+                }
+                if (hn >= 0) {
+                    int no = aGroup(fresh.get(hn));
+                    if (owner < 0) {
+                        owner = no;
+                    } else if (owner != no) {
+                        throw new IllegalStateException("A+ new cells owner mismatch in page " + page);
+                    }
+                }
+                if (owner < 0) {
+                    throw new IllegalStateException("A+ component without owner in page " + page);
+                }
+                if (survivorNode < 0) {
+                    // All-new component: allocate one page-local block for its new cells.
+                    int cnt = 0;
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        cnt++;
+                    }
+                    long[] cells = new long[cnt];
+                    int j = 0;
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        cells[j++] = fresh.get(i);
+                    }
+                    int b = newBlock(page, owner, cells, cnt);
+                    if (newBlockIds == null) {
+                        newBlockIds = new LongList(4);
+                    }
+                    newBlockIds.add(b);
+                    for (int t = 0; t < cnt; t++) {
+                        a.put(cells[t], encode(b, t));
+                    }
+                    rewritten += cnt;
+                } else {
+                    // Keep the largest old block; absorb the other old blocks (rewrite their cells
+                    // only) and append the new cells. Old cells of the survivor are untouched.
+                    int sb = pb.blockIds[survivorNode];
+                    LongList sCells = blockCells[sb];
+                    for (int c = ho; c >= 0; c = nextOld[c]) {
+                        if (c == survivorNode) {
+                            continue;
+                        }
+                        int b = pb.blockIds[c];
+                        LongList m = blockCells[b];
+                        int start = sCells.size();
+                        long[] mraw = m.raw();
+                        int mn = m.size();
+                        sCells.addAll(m);
+                        for (int j = 0; j < mn; j++) {
+                            a.put(mraw[j], encode(sb, start + j));
+                        }
+                        rewritten += mn;
+                        freeBlock(b);
+                        // The freed id may be reused by a new block later in this same page; keep
+                        // it out of blockToNode and out of the surviving-old-ids filter.
+                        blockToNode[b] = -1;
+                        if (absorbedIds == null) {
+                            absorbedIds = new LongList(4);
+                        }
+                        absorbedIds.add(b);
+                    }
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        long p = fresh.get(i);
+                        int idx = sCells.size();
+                        sCells.add(p);
+                        a.put(p, encode(sb, idx));
+                        rewritten++;
+                    }
+                }
+            }
+            if (absorbedIds == null && newBlockIds == null) {
+                // Pure append: the page's block ids are unchanged; just bump the cell count.
+                pb.aCount += n;
+            } else {
+                // Rebuild this page's block id list: surviving old blocks (absorbed ones were
+                // freed) followed by freshly created all-new blocks. Order is not significant.
+                LongList ids = new LongList(k + (newBlockIds == null ? 0 : newBlockIds.size()));
+                for (int c = 0; c < k; c++) {
+                    int b = pb.blockIds[c];
+                    if (blockCells[b] != null && (absorbedIds == null || absorbedIds.indexOf(b) < 0)) {
+                        ids.add(b);
+                    }
+                }
+                if (newBlockIds != null) {
+                    for (int i = 0; i < newBlockIds.size(); i++) {
+                        ids.add(newBlockIds.get(i));
+                    }
+                }
+                int[] idArr = new int[ids.size()];
+                for (int i = 0; i < idArr.length; i++) {
+                    idArr[i] = (int) ids.get(i);
+                }
+                pageBlocks[page] = new PageBlocks(idArr, (pb == null ? 0 : pb.aCount) + n);
+            }
+            for (int c = 0; c < k; c++) {
+                blockToNode[pb.blockIds[c]] = -1;
+            }
+            markAdjDirtyAround(page);
+        }
+        result.ownerPagesReblocked += np;
+        result.ownerCellsReblocked += rewritten;
+    }
+
+    /**
+     * Full re-partition used by baseline rebuild and archive import. AIndex values must still
+     * carry raw group tags in their high 32 bits ({@code encode(groupId, memberIndex)}); they are
+     * rewritten to block ids here. All block lists, page partitions and adjacency lists are
+     * rebuilt; group block heads/tails are reset while gSize / group liveness are kept.
+     */
+    private void reblockAllPagesFromRawGroups() {
+        resetOwnershipTables();
+        LongList pages = new LongList(64);
+        for (int page = 0; page < pagesTotal; page++) {
+            if (a.pageCount(page) > 0) {
+                pages.add(page);
+            }
+        }
+        int np = pages.size();
+        if (np == 0) {
+            return;
+        }
+        long[] raw = pages.raw();
+        int[][] newCells = new int[np][];
+        int[][] newOffsets = new int[np][];
+        int[][] newOwners = new int[np][];
+        int[] compCounts = new int[np];
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = computePagePartition(page);
+            compCounts[pi] = k;
+            if (k == 0) {
+                continue;
+            }
+            int total = reblockOffsets[k];
+            int[] cells = Arrays.copyOf(reblockCells, total);
+            int[] offs = Arrays.copyOf(reblockOffsets, k + 1);
+            int[] owners = new int[k];
+            for (int c = 0; c < k; c++) {
+                long p = packLocal(page, cells[offs[c]]);
+                long v = a.get(p, MISSING);
+                if (v == MISSING) {
+                    throw new IllegalStateException("missing A cell " + p + " during ownership rebuild");
+                }
+                int g = tagOf(v);
+                if (g < 0 || g >= gSize.length || gSize[g] <= 0) {
+                    throw new IllegalStateException("raw group tag " + g + " invalid during ownership rebuild");
+                }
+                owners[c] = g;
+            }
+            newCells[pi] = cells;
+            newOffsets[pi] = offs;
+            newOwners[pi] = owners;
+        }
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = compCounts[pi];
+            if (k == 0) {
+                continue;
+            }
+            int[] cells = newCells[pi];
+            int[] offs = newOffsets[pi];
+            int[] owners = newOwners[pi];
+            int[] blockIds = new int[k];
+            int total = offs[k];
+            for (int c = 0; c < k; c++) {
+                int from = offs[c];
+                int to = offs[c + 1];
+                long[] global = new long[to - from];
+                for (int j = from; j < to; j++) {
+                    global[j - from] = packLocal(page, cells[j]);
+                }
+                int b = newBlock(page, owners[c], global, global.length);
+                blockIds[c] = b;
+                for (int j = 0; j < global.length; j++) {
+                    a.put(global[j], encode(b, j));
+                }
+            }
+            pageBlocks[page] = new PageBlocks(blockIds, total);
+        }
+        // Adjacency is built lazily per page (only pages a flood actually expands). Baseline
+        // rebuild / archive import therefore do not pay an O(A) adjacency pass up front.
+        for (int page = 0; page < pagesTotal; page++) {
+            if (pageBlocks[page] != null) {
+                markAdjDirty(page);
+            }
+        }
+    }
+
+    /** Clears all block/page-ownership state (group gSize / liveness are left to the caller). */
+    private void resetOwnershipTables() {
+        for (int b = 0; b < blockNextId; b++) {
+            blockOwner[b] = -1;
+            blockPage[b] = -1;
+            blockCells[b] = null;
+            blockAdj[b] = null;
+            blockPrev[b] = -1;
+            blockNext[b] = -1;
+        }
+        blockNextId = 0;
+        freeBlockCount = 0;
+        liveBlockCount = 0;
+        Arrays.fill(pageBlocks, null);
+        Arrays.fill(pageAdjDirty, false);
+        dirtyAdjList.clear();
+        dirtyAdjPages = 0;
+        Arrays.fill(gBlockHead, -1);
+        Arrays.fill(gBlockTail, -1);
+    }
+
+    /** Rebuilds one page's adjacency list lazily if it is dirty (called when a block is expanded). */
+    private void ensurePageAdjacency(int page) {
+        if (page < 0 || !pageAdjDirty[page]) {
+            return;
+        }
+        pageAdjDirty[page] = false;
+        dirtyAdjPages--;
+        if (dirtyAdjPages == 0) {
+            dirtyAdjList.clear();
+        }
+        rebuildPageAdjacency(page);
+    }
+
+    /**
+     * Rebuilds the outgoing cross-page adjacency list of every block of one page from the current
+     * AIndex values. Only face-neighbour pages are considered. Called for dirty pages only.
+     */
+    private void rebuildPageAdjacency(int page) {
+        PageBlocks pb = pageBlocks[page];
+        if (pb == null) {
+            return;
+        }
+        int[] ids = pb.blockIds;
+        int k = ids.length;
+        for (int c = 0; c < k; c++) {
+            blockAdj[ids[c]] = null;
+        }
+        LongSet edges = new LongSet(64);
+        for (int c = 0; c < k; c++) {
+            LongList cells = blockCells[ids[c]];
+            long[] raw = cells.raw();
+            int n = cells.size();
+            for (int i = 0; i < n; i++) {
+                long p = raw[i];
+                int li = AIndex.localOf(p);
+                if ((li & 15) == 15) {
+                    addAdjEdge(edges, c, p, 0);
+                }
+                if ((li & 15) == 0) {
+                    addAdjEdge(edges, c, p, 1);
+                }
+                if (((li >>> 8) & 15) == 15) {
+                    addAdjEdge(edges, c, p, 2);
+                }
+                if (((li >>> 8) & 15) == 0) {
+                    addAdjEdge(edges, c, p, 3);
+                }
+                if (((li >>> 4) & 15) == 15) {
+                    addAdjEdge(edges, c, p, 4);
+                }
+                if (((li >>> 4) & 15) == 0) {
+                    addAdjEdge(edges, c, p, 5);
+                }
+            }
+        }
+        if (edges.size() == 0) {
+            return;
+        }
+        int[] counts = new int[k];
+        edges.forEach(code -> {
+            counts[(int) (code >>> 32)]++;
+            return true;
+        });
+        int[][] tmp = new int[k][];
+        for (int c = 0; c < k; c++) {
+            tmp[c] = counts[c] == 0 ? null : new int[counts[c]];
+        }
+        int[] cur = new int[k];
+        edges.forEach(code -> {
+            int c = (int) (code >>> 32);
+            tmp[c][cur[c]++] = (int) code;
+            return true;
+        });
+        for (int c = 0; c < k; c++) {
+            blockAdj[ids[c]] = tmp[c];
+        }
+    }
+
+    private void addAdjEdge(LongSet edges, int comp, long p, int dir) {
+        long n = neighbor(p, dir);
+        if (n < 0) {
+            return;
+        }
+        long v = a.get(n, MISSING);
+        if (v == MISSING) {
+            return;
+        }
+        int bq = tagOf(v);
+        if (bq < 0 || bq >= blockNextId || blockOwner[bq] < 0 || blockPage[bq] < 0) {
+            return;
+        }
+        edges.add(((long) comp << 32) | (bq & 0xFFFFFFFFL));
     }
 
     // ------------------------------------------------------------------
@@ -472,7 +1400,7 @@ public final class SealEngine {
             if (v == MISSING) {
                 continue;
             }
-            int g = infoGroup(v);
+            int g = ownerOfValue(v);
             if (g >= 0 && g < gSize.length && gSize[g] >= TINY_GROUP_CELLS) {
                 return true;
             }
@@ -501,8 +1429,7 @@ public final class SealEngine {
 
     /** @return group id, or -1 if p is not an A cell. */
     public synchronized int groupOf(long p) {
-        long v = a.get(p, MISSING);
-        return v == MISSING ? -1 : infoGroup(v);
+        return ownerOfValue(a.get(p, MISSING));
     }
 
     public synchronized int groupOf(int x, int y, int z) {
@@ -527,11 +1454,19 @@ public final class SealEngine {
         if (!live(g)) {
             return new long[0];
         }
-        return gMembers[g].toArray();
+        LongList out = new LongList(gSize[g]);
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                out.add(raw[i]);
+            }
+        }
+        return out.toArray();
     }
 
     /**
-     * A stable representative cell of a live group: the first position in its member list, or -1
+     * A stable representative cell of a live group: the first position in its first block, or -1
      * for a dead group. This replaces the 1.0 tree root only as a convenience for display/API;
      * it carries no structural meaning and may change after splits/merges.
      */
@@ -539,7 +1474,11 @@ public final class SealEngine {
         if (!live(g)) {
             return -1L;
         }
-        return gMembers[g].get(0);
+        int b = gBlockHead[g];
+        if (b < 0) {
+            return -1L;
+        }
+        return blockCells[b].get(0);
     }
 
     /** Visits every A cell of a group. The visitor must not modify the engine. */
@@ -547,12 +1486,13 @@ public final class SealEngine {
         if (!live(g)) {
             return true;
         }
-        LongList m = gMembers[g];
-        long[] raw = m.raw();
-        int n = m.size();
-        for (int i = 0; i < n; i++) {
-            if (!visitor.test(raw[i])) {
-                return false;
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                if (!visitor.test(raw[i])) {
+                    return false;
+                }
             }
         }
         return true;
@@ -575,20 +1515,21 @@ public final class SealEngine {
         if (openValid[g]) {
             return openFlag[g];
         }
-        LongList m = gMembers[g];
-        long[] raw = m.raw();
-        int n = m.size();
-        for (int i = 0; i < n; i++) {
-            long p = raw[i];
-            int c = a.getContrib(p);
-            if (c < 0) {
-                c = contribution(p);
-                a.setContrib(p, c);
-            }
-            if (c > 0) {
-                openFlag[g] = true;
-                openValid[g] = true;
-                return true;
+        for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            LongList m = blockCells[blk];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                long p = raw[i];
+                int c = a.getContrib(p);
+                if (c < 0) {
+                    c = contribution(p);
+                    a.setContrib(p, c);
+                }
+                if (c > 0) {
+                    openFlag[g] = true;
+                    openValid[g] = true;
+                    return true;
+                }
             }
         }
         openFlag[g] = false;
@@ -630,36 +1571,37 @@ public final class SealEngine {
             b.cells = new long[0];
             return b;
         }
-        LongList m = gMembers[g];
         // Boundary cells are typically a few percent of a large room; sizing the hash from |G|*2
         // wasted tens of MB and made toArray() scan millions of empty slots.
-        int expected = Math.max(64, Math.min(m.size() / 6 + 64, 1 << 19));
+        int expected = Math.max(64, Math.min(gSize[g] / 6 + 64, 1 << 19));
         LongSet out = new LongSet(expected);
-        long[] raw = m.raw();
-        int n = m.size();
         int sx = map.sizeX(), sy = map.sizeY(), sz = map.sizeZ();
-        for (int i = 0; i < n; i++) {
-            long p = raw[i];
-            int x = BinaryStarMap.px(p);
-            int y = BinaryStarMap.py(p);
-            int z = BinaryStarMap.pz(p);
-            if (x > 0) {
-                addIfNotA(out, p - 1L);
-            }
-            if (x + 1 < sx) {
-                addIfNotA(out, p + 1L);
-            }
-            if (y > 0) {
-                addIfNotA(out, p - (1L << 20));
-            }
-            if (y + 1 < sy) {
-                addIfNotA(out, p + (1L << 20));
-            }
-            if (z > 0) {
-                addIfNotA(out, p - (1L << 10));
-            }
-            if (z + 1 < sz) {
-                addIfNotA(out, p + (1L << 10));
+        for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            LongList m = blockCells[blk];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                long p = raw[i];
+                int x = BinaryStarMap.px(p);
+                int y = BinaryStarMap.py(p);
+                int z = BinaryStarMap.pz(p);
+                if (x > 0) {
+                    addIfNotA(out, p - 1L);
+                }
+                if (x + 1 < sx) {
+                    addIfNotA(out, p + 1L);
+                }
+                if (y > 0) {
+                    addIfNotA(out, p - (1L << 20));
+                }
+                if (y + 1 < sy) {
+                    addIfNotA(out, p + (1L << 20));
+                }
+                if (z > 0) {
+                    addIfNotA(out, p - (1L << 10));
+                }
+                if (z + 1 < sz) {
+                    addIfNotA(out, p + (1L << 10));
+                }
             }
         }
         b.cells = out.toArray();
@@ -717,8 +1659,8 @@ public final class SealEngine {
     public synchronized void rebuildIndexFromMap() {
         a.clear();
         clearAllTopology();
-        for (int g = 0; g < gMembers.length; g++) {
-            gMembers[g] = null;
+        resetOwnershipTables();
+        for (int g = 0; g < gSize.length; g++) {
             gSize[g] = 0;
             openValid[g] = false;
             openFlag[g] = false;
@@ -743,6 +1685,9 @@ public final class SealEngine {
                 }
             }
         }
+        // The BFS above wrote raw (group, index) values. Partition every page into local
+        // components (blocks) and rewrite the values to (block, indexInBlock).
+        reblockAllPagesFromRawGroups();
         revision++;
     }
 
@@ -752,7 +1697,7 @@ public final class SealEngine {
         LongList queue = new LongList(64);
         comp.add(start);
         queue.add(start);
-        a.put(start, info(g, 0));
+        a.put(start, encode(g, 0));
         long totalOpen = 0;
         while (!queue.isEmpty()) {
             long p = queue.removeLast();
@@ -780,7 +1725,7 @@ public final class SealEngine {
                             }
                             continue;
                         }
-                        a.put(n, info(g, comp.size()));
+                        a.put(n, encode(g, comp.size()));
                         comp.add(n);
                         queue.add(n);
                     } else {
@@ -798,7 +1743,7 @@ public final class SealEngine {
                             }
                             continue;
                         }
-                        a.put(n, info(g, comp.size()));
+                        a.put(n, encode(g, comp.size()));
                         comp.add(n);
                         queue.add(n);
                     }
@@ -819,7 +1764,7 @@ public final class SealEngine {
                         }
                         continue;
                     }
-                    a.put(n, info(g, comp.size()));
+                    a.put(n, encode(g, comp.size()));
                     comp.add(n);
                     queue.add(n);
                 }
@@ -829,7 +1774,6 @@ public final class SealEngine {
         }
         openFlag[g] = totalOpen > 0;
         openValid[g] = true;
-        gMembers[g] = comp;
         gSize[g] = comp.size();
         activeGroups++;
     }
@@ -909,6 +1853,23 @@ public final class SealEngine {
         public long pagesRebuilt;
         public int bDirtyGroups;
         public int fallbackFloods;
+        /** Single-A- group removals proven non-splitting by the 26-neighbour witness. */
+        public int fastNegated;
+        /** Single-A- group removals where the witness was inconclusive and the exact path ran. */
+        public int fastNegationMisses;
+        /** Path B ownership metrics: pages re-partitioned / cells whose block value was rewritten. */
+        public int ownerPagesReblocked;
+        public long ownerCellsReblocked;
+        /** Blocks whose owner changed during split/merge (the only per-split ownership work). */
+        public long ownerBlockRelabels;
+        /** Coarse Path B timing split (nanoseconds; 0 when the phase did not run). */
+        public long ownerReblockNanos;
+        public long ownerAdjacencyNanos;
+        public long ownerFloodNanos;
+        public long ownerWarmNanos;
+        /** Whole-batch phase split: star-closure/candidate scan vs ownership mutation. */
+        public long scanNanos;
+        public long mutateNanos;
         public long nanos;
         public int groupsAfter;
         public int aAfter;
@@ -920,6 +1881,7 @@ public final class SealEngine {
         long t0 = System.nanoTime();
         BatchResult result = new BatchResult();
         result.changes = changes.size();
+        long scanT0 = System.nanoTime();
         if (changes.isEmpty()) {
             result.nanos = System.nanoTime() - t0;
             result.groupsAfter = activeGroups;
@@ -1097,7 +2059,7 @@ public final class SealEngine {
             long p = minus.get(i);
             long v = a.get(p, MISSING);
             if (v != MISSING) {
-                int og = infoGroup(v);
+                int og = ownerOfValue(v);
                 if (og >= 0 && og < oldNextGroupId) {
                     minusCountByGroup[og]++;
                 }
@@ -1123,6 +2085,8 @@ public final class SealEngine {
             invalidateContribAround(minus.get(i));
         }
 
+        long mutateT0 = System.nanoTime();
+        result.scanNanos = mutateT0 - scanT0;
         try {
             // Deletions first (flood/split), then additions (components + A-A contact merges).
             if (!minus.isEmpty()) {
@@ -1138,6 +2102,7 @@ public final class SealEngine {
             lastFallbackCount++;
             rebuildIndexFromMap();
         }
+        result.mutateNanos = System.nanoTime() - mutateT0;
         if (allBarrierToggles && !result.fallbackUsed) {
             // Adding barriers can never open a previously SEALED, size-preserving group.
             for (int g = 0; g < oldNextGroupId; g++) {
@@ -1145,8 +2110,7 @@ public final class SealEngine {
                     continue;
                 }
                 int expected = oldSizeSnapshot[g] - minusCountByGroup[g];
-                LongList m = gMembers[g];
-                if (gSize[g] == expected && m != null && m.size() == expected) {
+                if (gSize[g] == expected) {
                     openValid[g] = true;
                     openFlag[g] = false;
                 }
@@ -1267,166 +2231,327 @@ public final class SealEngine {
         if (v == MISSING) {
             return;
         }
-        int g = infoGroup(v);
+        int g = ownerOfValue(v);
         if (g >= 0 && g < oldNextGroupId) {
             affected[g] = true;
         }
     }
 
     // ------------------------------------------------------------------
-    // deletion: detach removed cells, flood for split detection
+    // deletion: detach removed cells, re-partition their pages, split at block level
     // ------------------------------------------------------------------
     private static final class PendingRemoval {
         final int g;
-        /** Encoded (oldMemberIndex << 32) | packedPosition, sorted ascending by old index. */
-        final LongList encoded;
+        /** Packed positions of the removed cells of group g (used as component-graph seeds). */
+        final LongList removed;
 
-        PendingRemoval(int g, LongList encoded) {
+        PendingRemoval(int g, LongList removed) {
             this.g = g;
-            this.encoded = encoded;
+            this.removed = removed;
         }
     }
 
     private void removeA(LongList minus, BatchResult result) {
-        // Group removed cells by old group and old member index. AIndex is still in the old state.
+        // Group removed cells by old group. AIndex / blocks are still in the old state.
         Map<Integer, LongList> byGroup = new HashMap<>();
+        LongSet touched = new LongSet(Math.max(16, minus.size() * 2));
         for (int i = 0; i < minus.size(); i++) {
             long p = minus.get(i);
             long v = a.get(p, MISSING);
             if (v == MISSING) {
                 continue;
             }
-            int g = infoGroup(v);
-            int idx = infoIndex(v);
-            byGroup.computeIfAbsent(g, k -> new LongList()).add(((long) idx << 32) | (p & 0xFFFFFFFFL));
+            int b = tagOf(v);
+            if (b < 0 || b >= blockNextId || blockOwner[b] < 0) {
+                throw new IllegalStateException("removed A cell " + p + " has no live block " + b);
+            }
+            int g = blockOwner[b];
+            int idx = indexOf(v);
+            LongList cells = blockCells[b];
+            if (cells == null || idx < 0 || idx >= cells.size() || cells.get(idx) != p) {
+                throw new IllegalStateException("block index mismatch while detaching " + p
+                        + " block=" + b + " idx=" + idx);
+            }
+            // O(1) swap-remove from the block's cell list; update the moved survivor's block index.
+            int last = cells.size() - 1;
+            long moved = cells.get(last);
+            cells.removeSwap(idx);
+            a.remove(p);
+            if (moved != p) {
+                a.put(moved, encode(b, idx));
+            }
+            gSize[g]--;
+            byGroup.computeIfAbsent(g, k -> new LongList()).add(p);
+            touched.add(a.pageOf(p));
         }
+        if (byGroup.isEmpty()) {
+            return;
+        }
+        // Fast negation is decided per single-A- group BEFORE any page is re-partitioned. The
+        // 26-neighbour witness is evaluated on the post-removal A state; block owners are still the
+        // old ones (no reblock has run), so the shell probe resolves group membership as usual.
+        // A proven-non-split single removal needs neither the split flood nor a page re-partition:
+        // its old block stays one local component (see fastNegates) with one cell fewer, so only
+        // the block list/index, gSize, PageBlocks.aCount and adjacency validity change.
         List<PendingRemoval> pending = new ArrayList<>(byGroup.size());
+        List<Integer> emptyGroups = new ArrayList<>();
+        LongSet normalTouched = new LongSet(Math.max(16, touched.size() * 2));
+        LongList fastRemoved = new LongList();
         for (Map.Entry<Integer, LongList> e : byGroup.entrySet()) {
             int g = e.getKey();
-            LongList enc = e.getValue();
-            int n = enc.size();
-            long[] raw = enc.raw();
-            Arrays.sort(raw, 0, n);
-            LongList members = gMembers[g];
-            if (members == null) {
-                throw new IllegalStateException("missing member list for group " + g);
-            }
-            // Descending old index: swap-remove keeps all lower indices stable and updates the
-            // moved survivor's AIndex member index in O(1).
-            for (int k = n - 1; k >= 0; k--) {
-                long code = raw[k];
-                int idx = (int) (code >>> 32);
-                long p = code & 0xFFFFFFFFL;
-                long cur = a.get(p, MISSING);
-                if (cur == MISSING || infoGroup(cur) != g || infoIndex(cur) != idx) {
-                    throw new IllegalStateException("member index mismatch while detaching " + p
-                            + " old g=" + g + " idx=" + idx + " cur=" + cur);
-                }
-                int last = members.size() - 1;
-                long moved = members.get(last);
-                a.remove(p);
-                members.removeSwap(idx);
-                if (moved != p) {
-                    a.put(moved, info(g, idx));
-                }
-                gSize[g]--;
-            }
+            LongList removed = e.getValue();
             if (gSize[g] == 0) {
-                freeGroup(g);
-            } else {
-                pending.add(new PendingRemoval(g, enc));
+                emptyGroups.add(g);
+                for (int i = 0; i < removed.size(); i++) {
+                    normalTouched.add(a.pageOf(removed.get(i)));
+                }
+                continue;
+            }
+            if (fastNegationEnabled && removed.size() == 1) {
+                if (fastNegates(g, removed.get(0))) {
+                    result.fastNegated++;
+                    fastRemoved.add(removed.get(0));
+                    continue;
+                }
+                result.fastNegationMisses++;
+            }
+            pending.add(new PendingRemoval(g, removed));
+            for (int i = 0; i < removed.size(); i++) {
+                normalTouched.add(a.pageOf(removed.get(i)));
             }
         }
+        // Re-partition every page that lost a cell through a non-fast removal (<= 4096 cells/page).
+        // Group owners are read from the old blocks; gSize already reflects the detach. No
+        // group-wide relabel.
+        if (!normalTouched.isEmpty()) {
+            LongList pages = new LongList(normalTouched.size());
+            normalTouched.forEach(page -> {
+                pages.add(page);
+                return true;
+            });
+            long reblockT0 = System.nanoTime();
+            reblockPages(pages, result);
+            result.ownerReblockNanos += System.nanoTime() - reblockT0;
+        }
+        // Fast-negated removals in pages that were not re-partitioned: the page's local partition is
+        // unchanged (the old block stays connected); update its cell count and invalidate adjacency
+        // because removing v may have deleted cross-page contacts.
+        for (int i = 0; i < fastRemoved.size(); i++) {
+            int page = a.pageOf(fastRemoved.get(i));
+            if (normalTouched.contains(page)) {
+                continue;
+            }
+            PageBlocks pb = pageBlocks[page];
+            if (pb == null) {
+                throw new IllegalStateException("fast-negated removal in page without ownership: " + page);
+            }
+            pb.aCount--;
+            markAdjDirtyAround(page);
+        }
+        for (int g : emptyGroups) {
+            if (gBlockHead[g] != -1) {
+                throw new IllegalStateException("empty group " + g + " still owns blocks after reblock");
+            }
+            freeGroup(g);
+        }
         for (PendingRemoval pr : pending) {
-            processRemovalGroup(pr.g, pr.encoded, result);
+            processRemovalGroup(pr.g, pr.removed, result);
         }
     }
 
-    private void processRemovalGroup(int g, LongList removedEnc, BatchResult result) {
+    private void processRemovalGroup(int g, LongList removed, BatchResult result) {
         result.splitAttempts++;
         int survivors = gSize[g];
-        List<LongList> comps;
-        boolean connected;
-        if (survivors >= TINY_GROUP_CELLS) {
-            FloodOutcome out = floodAdvanced(g, removedEnc, result);
-            if (!out.hasSeeds) {
-                comps = floodPlain(g, result);
-                connected = comps.size() <= 1;
-            } else if (out.earlyStop) {
-                comps = null;
-                connected = true;
-            } else {
-                comps = out.components;
-                long sum = 0;
-                for (LongList c : comps) {
-                    sum += c.size();
-                }
-                if (sum != survivors) {
-                    // Defensive exact fallback if the component graph ever under-covered cells.
-                    comps = floodPlain(g, result);
-                }
-                connected = comps.size() <= 1;
-            }
-        } else {
-            comps = floodPlain(g, result);
-            connected = comps.size() <= 1;
-        }
-        if (connected) {
-            // Member list and member indices were already compacted by the swap-removes.
+        if (survivors <= 0) {
             return;
         }
+        int[][] compBlocks;
+        int[] compSizes;
+        if (survivors < TINY_GROUP_CELLS) {
+            // Tiny groups stay on an exact cell-level DFS (metrics: fallbackFloods, no page nodes).
+            FloodOutcome out = floodTiny(g, result);
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+        } else {
+            // Large groups: split detection is a traversal of the block (local-component) graph.
+            FloodOutcome out = floodBlockGraph(g, removed, result);
+            if (out.earlyStop) {
+                return;
+            }
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+        }
+        if (compBlocks == null || compBlocks.length <= 1) {
+            return;
+        }
+        long sum = 0;
+        for (int s : compSizes) {
+            sum += s;
+        }
+        if (sum != survivors) {
+            // Defensive exact fallback if the component graph ever under/over-covered cells.
+            FloodOutcome out = floodTiny(g, result);
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+            if (compBlocks == null || compBlocks.length <= 1) {
+                return;
+            }
+        }
         result.splits++;
-        int k = comps.size();
+        int k = compBlocks.length;
         int baseI = 0;
         for (int i = 1; i < k; i++) {
-            if (comps.get(i).size() > comps.get(baseI).size()) {
+            if (compSizes[i] > compSizes[baseI]) {
                 baseI = i;
             }
         }
         int[] ids = new int[k];
         ids[baseI] = g;
         for (int i = 0; i < k; i++) {
-            if (i != baseI) {
-                ids[i] = allocGroupId();
+            if (i == baseI) {
+                continue;
             }
+            int id = allocGroupId();
+            ensureGroupCapacity(id);
+            gBlockHead[id] = -1;
+            gBlockTail[id] = -1;
+            gSize[id] = 0;
+            openValid[id] = false;
+            openFlag[id] = false;
+            ids[i] = id;
+            activeGroups++;
+            result.bDirtyGroups++;
         }
+        gSize[g] = compSizes[baseI];
+        openValid[g] = false;
+        openFlag[g] = false;
+        // The only per-split ownership work: move each non-base component's blocks to its new
+        // group (O(#blocks)). No cell's AIndex value changes and no member list is rebuilt.
+        long movedBlocks = 0;
         for (int i = 0; i < k; i++) {
-            LongList comp = comps.get(i);
-            int id = ids[i];
-            if (id == g) {
-                gMembers[g] = comp;
-                gSize[g] = comp.size();
-                openValid[g] = false;
-                openFlag[g] = false;
-            } else {
-                ensureGroupCapacity(id);
-                gMembers[id] = comp;
-                gSize[id] = comp.size();
-                openValid[id] = false;
-                openFlag[id] = false;
-                activeGroups++;
-                result.bDirtyGroups++;
+            if (i == baseI) {
+                continue;
             }
-            long[] raw = comp.raw();
-            int n = comp.size();
-            for (int j = 0; j < n; j++) {
-                a.put(raw[j], info(id, j));
+            int id = ids[i];
+            int[] blocks = compBlocks[i];
+            for (int b : blocks) {
+                unlinkBlock(b); // still owned by g
+                appendBlockToGroup(id, b);
+                movedBlocks++;
+            }
+            gSize[id] = compSizes[i];
+        }
+        result.ownerBlockRelabels += movedBlocks;
+    }
+
+    /**
+     * Exact sufficient (not necessary) non-split witness for removing a single A cell {@code v}
+     * from group {@code g}, evaluated on the post-removal A state. Let P be v's 16^3 page,
+     * F_in = N6(v) & P & A, F_out = (N6(v) \ P) & A, L = A & N26(v). The removal cannot split g
+     * when:
+     * <ol>
+     *   <li>F_in is non-empty;</li>
+     *   <li>all F_in cells are 6-connected inside A & N26(v) & P (paths stay in the page);</li>
+     *   <li>every F_out cell is 6-connected to F_in within L (paths may cross pages / use diagonal
+     *       cells of the 26-shell, but never v). F_out empty makes this vacuous.</li>
+     * </ol>
+     * Then all six neighbours of v lie in one component of A\{v}, so any path through v can be
+     * rerouted through its neighbours. The same argument shows v's old page-local block
+     * {@code B\{v}} is still 6-connected inside P: every cell of B\{v} reaches a face neighbour of
+     * v without revisiting v, and all in-page face neighbours lie in one in-page component.
+     * Therefore a successful witness also lets the caller skip re-partitioning v's page.
+     *
+     * <p>Adapted from the engine-opt fast-negation witness; group membership is resolved through
+     * the two-level ownership table ({@link #ownerOfValue(long)}), so the shell probe works
+     * unchanged on block tags.</p>
+     */
+    private boolean fastNegates(int g, long v) {
+        int x = BinaryStarMap.px(v), y = BinaryStarMap.py(v), z = BinaryStarMap.pz(v);
+        int xPage = x >> 4, yPage = y >> 4, zPage = z >> 4;
+        int sx = map.sizeX(), sy = map.sizeY(), sz = map.sizeZ();
+        long[] dense = a.densePage(a.pageOf(v));
+        long shellMask = 0L;
+        long inPageMask = 0L;
+        for (int i = 0; i < 27; i++) {
+            if (i == SHELL_CENTRE) {
+                continue;
+            }
+            int dx = (i % 3) - 1;
+            int dy = ((i / 3) % 3) - 1;
+            int dz = (i / 9) - 1;
+            int nx = x + dx, ny = y + dy, nz = z + dz;
+            if (nx < 0 || ny < 0 || nz < 0 || nx >= sx || ny >= sy || nz >= sz) {
+                continue;
+            }
+            boolean samePage = (nx >> 4) == xPage && (ny >> 4) == yPage && (nz >> 4) == zPage;
+            long val;
+            if (samePage && dense != null) {
+                val = dense[(nx & 15) | ((nz & 15) << 4) | ((ny & 15) << 8)];
+            } else {
+                val = a.get(v + SHELL_PACK_OFFSET[i], MISSING);
+            }
+            if (val == MISSING || ownerOfValue(val) != g) {
+                continue;
+            }
+            long bit = 1L << i;
+            shellMask |= bit;
+            if (samePage) {
+                inPageMask |= bit;
             }
         }
+        long fIn = inPageMask & SHELL_FACE_BITS;
+        if (fIn == 0L) {
+            return false;
+        }
+        // (b) in-page face neighbours must already be connected inside the page-local 26 frame.
+        // Grow from ONE face neighbour: starting from every F_in bit would trivially include them all.
+        long reachedIn = shellFlood(fIn & -fIn, inPageMask);
+        if ((fIn & ~reachedIn) != 0L) {
+            return false;
+        }
+        long fOut = shellMask & SHELL_FACE_BITS & ~inPageMask;
+        if (fOut == 0L) {
+            return true;
+        }
+        // (c) out-of-page face neighbours must connect back to F_in via A cells of the 26-shell.
+        long reachedAll = shellFlood(fIn, shellMask);
+        return (fOut & ~reachedAll) == 0L;
+    }
+
+    /** BFS closure of {@code start} inside the 27-bit 3x3x3 shell, restricted to {@code allowed}. */
+    private static long shellFlood(long start, long allowed) {
+        long seen = start & allowed;
+        long frontier = seen;
+        while (frontier != 0L) {
+            long neighbours = 0L;
+            long f = frontier;
+            while (f != 0L) {
+                int i = Long.numberOfTrailingZeros(f);
+                f &= f - 1;
+                neighbours |= SHELL_ADJ[i];
+            }
+            long next = neighbours & allowed & ~seen;
+            if (next == 0L) {
+                break;
+            }
+            seen |= next;
+            frontier = next;
+        }
+        return seen;
     }
 
     // ------------------------------------------------------------------
-    // advanced flood over local-component graph
+    // split detection over the block (local-component) graph
     // ------------------------------------------------------------------
     private static final class FloodOutcome {
         final boolean earlyStop;
-        final List<LongList> components;
-        final boolean hasSeeds;
+        final int[][] compBlocks;
+        final int[] compSizes;
 
-        FloodOutcome(boolean earlyStop, List<LongList> components, boolean hasSeeds) {
+        FloodOutcome(boolean earlyStop, int[][] compBlocks, int[] compSizes) {
             this.earlyStop = earlyStop;
-            this.components = components;
-            this.hasSeeds = hasSeeds;
+            this.compBlocks = compBlocks;
+            this.compSizes = compSizes;
         }
     }
 
@@ -1440,6 +2565,7 @@ public final class SealEngine {
         return floodToken;
     }
 
+    /** Legacy page-visit accounting used by the tiny cell-level fallback. */
     private void touchPage(int token, int page, BatchResult result) {
         if (pageFloodToken[page] != token) {
             pageFloodToken[page] = token;
@@ -1451,184 +2577,51 @@ public final class SealEngine {
         }
     }
 
-    private FloodOutcome floodAdvanced(int g, LongList removedEnc, BatchResult result) {
-        int token = beginFlood(result);
-        Flood f = new Flood(g, token, result);
-        // Multi-source seeds: surviving A neighbours of removed cells.
-        for (int k = 0; k < removedEnc.size(); k++) {
-            long removed = removedEnc.get(k) & 0xFFFFFFFFL;
-            for (int d = 0; d < 6; d++) {
-                long n = neighbor(removed, d);
-                if (n < 0) {
-                    continue;
-                }
-                long v = a.get(n, MISSING);
-                if (v == MISSING || infoGroup(v) != g) {
-                    continue;
-                }
-                long node = f.nodeForCell(n);
-                if (node == NO_NODE) {
-                    continue;
-                }
-                if (f.isVisited(node)) {
-                    continue;
-                }
-                int cls = f.newClass();
-                f.markVisited(node, cls);
+    /** Visits a block in the component-graph flood; counts distinct pages / complex pages. */
+    private void noteVisitedBlock(int b, int token, LongList visitedPages, BatchResult result) {
+        int page = blockPage[b];
+        if (page < 0) {
+            return;
+        }
+        if (pageFloodToken[page] != token) {
+            pageFloodToken[page] = token;
+            visitedPages.add(page);
+            result.floodVisitedPages++;
+            PageBlocks pb = pageBlocks[page];
+            if (pb != null && pb.compCount() > MAX_MULTI_COMPONENTS) {
+                result.floodComplexPages++;
             }
         }
-        if (f.classes == 0) {
-            return new FloodOutcome(false, null, false);
-        }
-        if (f.classes == 1) {
-            return new FloodOutcome(true, null, true);
-        }
-        f.seedCount = f.queue.size();
-        // FIFO: all seed nodes (level 0) are expanded before any newly discovered node. This is what
-        // makes the multi-source early stop cheap: in a 200^3 room broken at the face centre the
-        // 13 seed page components union with each other before any side page is expanded.
-        while (!f.earlyStop) {
-            if (f.deferring && f.queueHead >= f.seedCount) {
-                // All seed components are expanded. Only now materialise neighbour pages that were
-                // not built yet; if the seeds already unioned, those pages are never touched.
-                f.deferring = false;
-                f.processDeferred();
-                if (f.earlyStop) {
-                    break;
-                }
-            }
-            if (f.queueHead >= f.queue.size()) {
-                break;
-            }
-            long node = f.queue.get(f.queueHead++);
-            if ((node & LEAF_TAG) != 0) {
-                f.expandLeaf(node & CELL_MASK);
-            } else {
-                f.expandComp((int) (node >>> 8), (int) (node & 0xFF));
-            }
-        }
-        if (f.earlyStop) {
-            return new FloodOutcome(true, null, true);
-        }
-        // Not all seeds connected: every survivor component contains a seed, and all visited nodes
-        // were expanded, so `out` covers all survivors. `out` packs (class << 32) | cell. Map class
-        // roots to dense component indices in place, count, then scatter into exact-size arrays
-        // (no repeated LongList growth/copies for multi-million-cell splits).
-        int initial = f.initialClasses;
-        int[] classComp = new int[initial];
-        Arrays.fill(classComp, -1);
-        int compN = 0;
-        long[] codes = f.out.raw();
-        int on = f.out.size();
-        for (int i = 0; i < on; i++) {
-            long code = codes[i];
-            int root = f.find((int) (code >>> 32));
-            int ci = classComp[root];
-            if (ci < 0) {
-                ci = compN++;
-                classComp[root] = ci;
-            }
-            codes[i] = ((long) ci << 32) | (code & 0xFFFFFFFFL);
-        }
-        int[] counts = new int[compN];
-        for (int i = 0; i < on; i++) {
-            counts[(int) (codes[i] >>> 32)]++;
-        }
-        long[][] arrays = new long[compN][];
-        for (int c = 0; c < compN; c++) {
-            arrays[c] = new long[counts[c]];
-        }
-        int[] cursor = new int[compN];
-        for (int i = 0; i < on; i++) {
-            long code = codes[i];
-            int ci = (int) (code >>> 32);
-            arrays[ci][cursor[ci]++] = code & 0xFFFFFFFFL;
-        }
-        List<LongList> comps = new ArrayList<>(compN);
-        for (int c = 0; c < compN; c++) {
-            comps.add(new LongList(arrays[c], counts[c]));
-        }
-        return new FloodOutcome(false, comps, true);
     }
 
     /**
-     * Exact cell-level multi-source BFS across every survivor member of g. Used for small / skipped
-     * groups and as a defensive fallback.
+     * Warms lazily maintained page topology for the pages a small/early-stop flood touched. This
+     * keeps the existing "a cheap flood leaves its pages' local topology built" behaviour (and the
+     * archive/diagnostic page states) without rebuilding topology for a whole multi-million-cell
+     * split: a full-group flood over more than {@link #WARM_TOPOLOGY_PAGE_LIMIT} pages skips it.
      */
-    private List<LongList> floodPlain(int g, BatchResult result) {
-        result.fallbackFloods++;
-        int token = beginFlood(result);
-        LongList members = gMembers[g];
-        int n = members.size();
-        long[] raw = members.raw();
-        LongSet visited = new LongSet(n * 2 + 8);
-        List<LongList> comps = new ArrayList<>();
-        LongList queue = new LongList(64);
+    private void warmTopology(LongList visitedPages, BatchResult result) {
+        int n = visitedPages.size();
+        if (n == 0 || n > WARM_TOPOLOGY_PAGE_LIMIT) {
+            return;
+        }
+        long t0 = System.nanoTime();
+        long[] raw = visitedPages.raw();
         for (int i = 0; i < n; i++) {
-            long s = raw[i];
-            if (visited.contains(s)) {
-                continue;
+            int page = (int) raw[i];
+            if (pageTopo[page] == null && pageBlocks[page] != null && pageHasMaintainedGroup(page)) {
+                ensureTopology(page, result);
             }
-            LongList comp = new LongList(16);
-            comp.add(s);
-            visited.add(s);
-            queue.clear();
-            queue.add(s);
-            touchPage(token, a.pageOf(s), result);
-            result.floodVisitedCells++;
-            while (!queue.isEmpty()) {
-                long p = queue.removeLast();
-                for (int d = 0; d < 6; d++) {
-                    long q = neighbor(p, d);
-                    if (q < 0 || visited.contains(q)) {
-                        continue;
-                    }
-                    long v = a.get(q, MISSING);
-                    if (v == MISSING || infoGroup(v) != g) {
-                        continue;
-                    }
-                    visited.add(q);
-                    comp.add(q);
-                    queue.add(q);
-                    touchPage(token, a.pageOf(q), result);
-                    result.floodVisitedCells++;
-                }
-            }
-            comps.add(comp);
         }
-        return comps;
+        result.ownerWarmNanos += System.nanoTime() - t0;
     }
 
-    /**
-     * Per-flood state over the local-component graph. A graph node is either a clean local
-     * component (bulk-filled via its stored cell list) or a single leaf cell inside a complex page
-     * (per-cell traversal). Clean components are marked visited immediately and their cells are
-     * enumerated when the node is expanded; leaf cells are expanded individually.
-     */
-    private final class Flood {
-        final int g;
-        final int token;
-        final BatchResult result;
-        /** Visited cells in expansion order, packed as (seedClass << 32) | cell (< 2^30). */
-        final LongList out = new LongList();
-        final LongList queue = new LongList();
-        final LongLongMap leafClass = new LongLongMap(64);
-        final LongList deferredCells = new LongList();
-        final LongList deferredClasses = new LongList();
-        int queueHead;
-        int seedCount;
-        boolean deferring = true;
-        int[] parent = new int[8];
-        int[] sz = new int[8];
+    /** Tiny DSU for the block-graph flood (multi-source seed classes + early stop). */
+    private static final class BlockDsu {
+        int[] parent = new int[16];
+        int[] sz = new int[16];
         int initialClasses;
         int classes;
-        boolean earlyStop;
-
-        Flood(int g, int token, BatchResult result) {
-            this.g = g;
-            this.token = token;
-            this.result = result;
-        }
 
         int newClass() {
             if (initialClasses == parent.length) {
@@ -1655,11 +2648,11 @@ public final class SealEngine {
             return r;
         }
 
-        void unionExisting(int a, int b) {
+        boolean union(int a, int b) {
             int ra = find(a);
             int rb = find(b);
             if (ra == rb) {
-                return;
+                return false;
             }
             if (sz[ra] < sz[rb]) {
                 int t = ra;
@@ -1669,203 +2662,228 @@ public final class SealEngine {
             parent[rb] = ra;
             sz[ra] += sz[rb];
             classes--;
-            if (classes <= 1) {
-                earlyStop = true;
-            }
+            return true;
         }
+    }
 
-        long nodeForCell(long n) {
-            int page = a.pageOf(n);
-            PageTopology t = ensureTopology(page, result);
-            if (t == null) {
-                return NO_NODE;
-            }
-            if (t.state == PageTopology.COMPLEX) {
-                return LEAF_TAG | n;
-            }
-            int lab = t.labels[AIndex.localOf(n)];
-            if (lab < 0) {
-                return NO_NODE;
-            }
-            return ((long) page << 8) | lab;
-        }
-
-        boolean isVisited(long node) {
-            if ((node & LEAF_TAG) != 0) {
-                return leafClass.get(node & CELL_MASK, MISSING) != MISSING;
-            }
-            int page = (int) (node >>> 8);
-            int c = (int) (node & 0xFF);
-            PageTopology t = pageTopo[page];
-            return t.visitStamp[c] == token;
-        }
-
-        void markVisited(long node, int cls) {
-            if ((node & LEAF_TAG) != 0) {
-                long cell = node & CELL_MASK;
-                leafClass.put(cell, cls);
-                queue.add(node);
-                touchPage(token, a.pageOf(cell), result);
-            } else {
-                int page = (int) (node >>> 8);
-                int c = (int) (node & 0xFF);
-                PageTopology t = pageTopo[page];
-                t.visitStamp[c] = token;
-                t.visitClass[c] = cls;
-                queue.add(node);
-                touchPage(token, page, result);
-            }
-        }
-
-        void visit(long node, int cls) {
-            int root = find(cls);
-            if ((node & LEAF_TAG) != 0) {
-                long cell = node & CELL_MASK;
-                long v = leafClass.get(cell, MISSING);
-                if (v == MISSING) {
-                    leafClass.put(cell, root);
-                    queue.add(node);
-                    touchPage(token, a.pageOf(cell), result);
-                } else {
-                    unionExisting((int) v, root);
-                }
-            } else {
-                int page = (int) (node >>> 8);
-                int c = (int) (node & 0xFF);
-                PageTopology t = pageTopo[page];
-                if (t.visitStamp[c] != token) {
-                    t.visitStamp[c] = token;
-                    t.visitClass[c] = root;
-                    queue.add(node);
-                    touchPage(token, page, result);
-                } else {
-                    unionExisting(t.visitClass[c], root);
-                }
-            }
-        }
-
-        void expandNeighbor(long p, int dir, int cls) {
-            long n = neighbor(p, dir);
-            if (n < 0) {
-                return;
-            }
-            long v = a.get(n, MISSING);
-            if (v == MISSING || infoGroup(v) != g) {
-                return;
-            }
-            if (deferring) {
-                int np = a.pageOf(n);
-                if (pageTopo[np] == null) {
-                    deferredCells.add(n);
-                    deferredClasses.add(cls);
-                    return;
-                }
-            }
-            long node = nodeForCell(n);
-            if (node == NO_NODE) {
-                return;
-            }
-            visit(node, cls);
-        }
-
-        void processDeferred() {
-            int n = deferredCells.size();
-            for (int i = 0; i < n && !earlyStop; i++) {
-                long cell = deferredCells.get(i);
-                int cls = (int) deferredClasses.get(i);
-                int page = a.pageOf(cell);
-                PageTopology t = ensureTopology(page, result);
-                if (t == null) {
-                    continue;
-                }
-                long node;
-                if (t.state == PageTopology.COMPLEX) {
-                    node = LEAF_TAG | cell;
-                } else {
-                    int lab = t.labels[AIndex.localOf(cell)];
-                    if (lab < 0) {
-                        continue;
-                    }
-                    node = ((long) page << 8) | lab;
-                }
-                visit(node, cls);
-            }
-            deferredCells.clear();
-            deferredClasses.clear();
-        }
-
-        void expandComp(int page, int c) {
-            PageTopology t = pageTopo[page];
-            int cls = find(t.visitClass[c]);
-            result.floodBulkComponents++;
-            if (t.state == PageTopology.SINGLE) {
-                result.floodBulkPages++;
-            }
-            int[] cells = t.cells;
-            long base = pageBase[page];
-            int from = t.offsets[c];
-            int to = t.offsets[c + 1];
-            for (int k = from; k < to; k++) {
-                int li = cells[k];
-                long p = base | (li & 15) | ((li & 0xF0) << 6) | ((li & 0xF00) << 12);
-                out.add(((long) cls << 32) | p);
-                result.floodVisitedCells++;
-                if ((li & 15) == 15) {
-                    expandNeighbor(p, 0, cls);
-                }
-                if ((li & 15) == 0) {
-                    expandNeighbor(p, 1, cls);
-                }
-                if (((li >>> 8) & 15) == 15) {
-                    expandNeighbor(p, 2, cls);
-                }
-                if (((li >>> 8) & 15) == 0) {
-                    expandNeighbor(p, 3, cls);
-                }
-                if (((li >>> 4) & 15) == 15) {
-                    expandNeighbor(p, 4, cls);
-                }
-                if (((li >>> 4) & 15) == 0) {
-                    expandNeighbor(p, 5, cls);
-                }
-                if (earlyStop) {
-                    break;
-                }
-            }
-        }
-
-        void expandLeaf(long cell) {
-            long cv = leafClass.get(cell, MISSING);
-            int cls = find((int) cv);
-            out.add(((long) cls << 32) | cell);
-            result.floodVisitedCells++;
+    /**
+     * Exact split detection over the block graph of a large group. Nodes are page-local blocks,
+     * edges are cross-page A-A contacts (maintained per page and rebuilt lazily for dirty pages).
+     * A full split costs O(#blocks + #edges) block visits, not O(#cells); when it ends in
+     * {@code earlyStop} all seed blocks were proven connected and the group is unchanged.
+     */
+    private FloodOutcome floodBlockGraph(int g, LongList removed, BatchResult result) {
+        long floodT0 = System.nanoTime();
+        int token = beginFlood(result);
+        BlockDsu dsu = new BlockDsu();
+        LongList queue = new LongList(Math.max(16, gSize[g] / 64 + 8));
+        LongList visitedBlocks = new LongList(Math.max(16, gSize[g] / 256 + 8));
+        LongList visitedPages = new LongList(16);
+        int[] stamp = blockFloodStamp;
+        int[] cls = blockFloodClass;
+        // Multi-source seeds: surviving blocks adjacent to removed cells.
+        for (int k = 0; k < removed.size(); k++) {
+            long rp = removed.get(k);
             for (int d = 0; d < 6; d++) {
-                long n = neighbor(cell, d);
+                long n = neighbor(rp, d);
                 if (n < 0) {
                     continue;
                 }
                 long v = a.get(n, MISSING);
-                if (v == MISSING || infoGroup(v) != g) {
+                if (v == MISSING) {
                     continue;
                 }
-                if (deferring) {
-                    int np = a.pageOf(n);
-                    if (pageTopo[np] == null) {
-                        deferredCells.add(n);
-                        deferredClasses.add(cls);
-                        continue;
-                    }
-                }
-                long node = nodeForCell(n);
-                if (node == NO_NODE) {
+                int b = tagOf(v);
+                if (b < 0 || b >= blockNextId || blockOwner[b] != g || stamp[b] == token) {
                     continue;
                 }
-                visit(node, cls);
-                if (earlyStop) {
+                int c = dsu.newClass();
+                stamp[b] = token;
+                cls[b] = c;
+                queue.add(b);
+                visitedBlocks.add(((long) c << 32) | (b & 0xFFFFFFFFL));
+                noteVisitedBlock(b, token, visitedPages, result);
+            }
+        }
+        if (dsu.initialClasses == 0) {
+            // Defensive: no surviving neighbour was seeded (should not happen for a split of a
+            // connected group); seed every block so the traversal is still exact.
+            for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+                int c = dsu.newClass();
+                stamp[b] = token;
+                cls[b] = c;
+                queue.add(b);
+                visitedBlocks.add(((long) c << 32) | (b & 0xFFFFFFFFL));
+                noteVisitedBlock(b, token, visitedPages, result);
+            }
+        }
+        if (dsu.classes <= 1 && dsu.initialClasses >= 1) {
+            // All seeds lie in one local component: no split, no block expansion at all.
+            warmTopology(visitedPages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        int head = 0;
+        boolean earlyStop = false;
+        while (head < queue.size() && !earlyStop) {
+            int b = (int) queue.get(head++);
+            int bcls = dsu.find(cls[b]);
+            noteVisitedBlock(b, token, visitedPages, result);
+            result.floodBulkComponents++;
+            int page = blockPage[b];
+            PageBlocks pb = page < 0 ? null : pageBlocks[page];
+            if (pb != null && pb.compCount() == 1) {
+                result.floodBulkPages++;
+            }
+            result.floodVisitedCells += blockCells[b].size();
+            long adjT0 = System.nanoTime();
+            ensurePageAdjacency(page);
+            result.ownerAdjacencyNanos += System.nanoTime() - adjT0;
+            int[] adj = blockAdj[b];
+            if (adj == null) {
+                continue;
+            }
+            for (int nb : adj) {
+                if (nb < 0 || nb >= blockNextId || blockOwner[nb] != g) {
+                    continue;
+                }
+                if (stamp[nb] != token) {
+                    stamp[nb] = token;
+                    cls[nb] = bcls;
+                    queue.add(nb);
+                    visitedBlocks.add(((long) bcls << 32) | (nb & 0xFFFFFFFFL));
+                } else if (dsu.union(cls[nb], bcls) && dsu.classes <= 1) {
+                    earlyStop = true;
                     break;
                 }
             }
         }
+        if (earlyStop) {
+            warmTopology(visitedPages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        // Every survivor component contains a removed-cell neighbour, so a non-early-stop flood
+        // must have visited every block of g. If not, fall back to the exact cell-level DFS.
+        long covered = 0;
+        long[] vraw = visitedBlocks.raw();
+        int vn = visitedBlocks.size();
+        for (int i = 0; i < vn; i++) {
+            covered += blockCells[(int) vraw[i]].size();
+        }
+        if (covered != gSize[g]) {
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return floodTiny(g, result);
+        }
+        // Map DSU roots to dense component indices, sum block sizes, scatter block ids.
+        int[] classComp = new int[dsu.initialClasses];
+        Arrays.fill(classComp, -1);
+        int compN = 0;
+        for (int i = 0; i < vn; i++) {
+            long code = vraw[i];
+            int root = dsu.find((int) (code >>> 32));
+            int ci = classComp[root];
+            if (ci < 0) {
+                ci = compN++;
+                classComp[root] = ci;
+            }
+            vraw[i] = ((long) ci << 32) | (code & 0xFFFFFFFFL);
+        }
+        int[] sizes = new int[compN];
+        int[] counts = new int[compN];
+        for (int i = 0; i < vn; i++) {
+            int ci = (int) (vraw[i] >>> 32);
+            counts[ci]++;
+            sizes[ci] += blockCells[(int) vraw[i]].size();
+        }
+        int[][] compBlocks = new int[compN][];
+        for (int c = 0; c < compN; c++) {
+            compBlocks[c] = new int[counts[c]];
+        }
+        int[] cursor = new int[compN];
+        for (int i = 0; i < vn; i++) {
+            long code = vraw[i];
+            int ci = (int) (code >>> 32);
+            compBlocks[ci][cursor[ci]++] = (int) code;
+        }
+        warmTopology(visitedPages, result);
+        result.ownerFloodNanos += System.nanoTime() - floodT0;
+        return new FloodOutcome(false, compBlocks, sizes);
+    }
+
+    /**
+     * Exact cell-level component DFS for tiny groups (< {@code TINY_GROUP_CELLS}). Returns the
+     * partition as block lists, so the caller can still re-own whole blocks without relabelling
+     * cells. This is the 1.1 "fallbackFloods" path.
+     */
+    private FloodOutcome floodTiny(int g, BatchResult result) {
+        result.fallbackFloods++;
+        int token = beginFlood(result);
+        int n = gSize[g];
+        LongList all = new LongList(Math.max(16, n));
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, sz = m.size(); i < sz; i++) {
+                all.add(raw[i]);
+            }
+        }
+        int an = all.size();
+        LongSet member = new LongSet(Math.max(16, an * 2 + 8));
+        for (int i = 0; i < an; i++) {
+            member.add(all.get(i));
+        }
+        LongSet visited = new LongSet(Math.max(16, an * 2 + 8));
+        LongList queue = new LongList(64);
+        List<int[]> compList = new ArrayList<>();
+        int[] sizeList = new int[8];
+        int compN = 0;
+        int[] blockStamp = blockFloodStamp;
+        for (int si = 0; si < an; si++) {
+            long s = all.get(si);
+            if (visited.contains(s)) {
+                continue;
+            }
+            int[] compBuf = new int[32];
+            int bc = 0;
+            int compSize = 0;
+            visited.add(s);
+            queue.clear();
+            queue.add(s);
+            touchPage(token, a.pageOf(s), result);
+            result.floodVisitedCells++;
+            while (!queue.isEmpty()) {
+                long p = queue.removeLast();
+                compSize++;
+                long v = a.get(p, MISSING);
+                int b = tagOf(v);
+                if (blockStamp[b] != token) {
+                    blockStamp[b] = token;
+                    if (bc == compBuf.length) {
+                        compBuf = Arrays.copyOf(compBuf, bc * 2);
+                    }
+                    compBuf[bc++] = b;
+                }
+                for (int d = 0; d < 6; d++) {
+                    long q = neighbor(p, d);
+                    if (q < 0 || visited.contains(q) || !member.contains(q)) {
+                        continue;
+                    }
+                    visited.add(q);
+                    queue.add(q);
+                    touchPage(token, a.pageOf(q), result);
+                    result.floodVisitedCells++;
+                }
+            }
+            if (compN == sizeList.length) {
+                sizeList = Arrays.copyOf(sizeList, compN * 2);
+            }
+            sizeList[compN] = compSize;
+            compList.add(Arrays.copyOf(compBuf, bc));
+            compN++;
+        }
+        int[][] compBlocks = compList.toArray(new int[0][]);
+        return new FloodOutcome(false, compBlocks, Arrays.copyOf(sizeList, compN));
     }
 
     // ------------------------------------------------------------------
@@ -1874,11 +2892,12 @@ public final class SealEngine {
     private void addA(LongList plus, BatchResult result) {
         long addT0 = System.nanoTime();
         LongList newGroups = new LongList();
+        LongList tempBlocks = new LongList(8);
         int pn = plus.size();
         if (pn == 1) {
             LongList comp = new LongList(4);
             comp.add(plus.get(0));
-            int g = createGroup(comp);
+            int g = createGroupFromCells(comp, tempBlocks);
             newGroups.add(g);
         } else {
             LongSet plusSet = new LongSet(pn * 2 + 4);
@@ -1909,14 +2928,12 @@ public final class SealEngine {
                         queue.add(n);
                     }
                 }
-                int g = createGroup(comp);
+                int g = createGroupFromCells(comp, tempBlocks);
                 newGroups.add(g);
             }
         }
         int newN = newGroups.size();
-        if (newN == 0) {
-            return;
-        }
+        if (newN > 0) {
         boolean[] isNew = new boolean[nextGroupId];
         for (int i = 0; i < newN; i++) {
             isNew[(int) newGroups.get(i)] = true;
@@ -1960,9 +2977,6 @@ public final class SealEngine {
                 }
             }
         }
-        if (involved.size() <= 1) {
-            return;
-        }
         // Choose a base per DSU component: prefer an old (non-new) group; then largest; then smallest id.
         int bToken = ++mBaseToken;
         if (bToken == 0) {
@@ -1986,6 +3000,18 @@ public final class SealEngine {
             if (base != g) {
                 mergeGroups(base, g, result);
             }
+        }
+        }
+        // Fold the new cells into their pages' existing local blocks incrementally (append to one
+        // block, or union-by-size merge of the bridged old blocks); no whole-page rescan/rewrite.
+        // This also replaces the transient flat temp blocks with page-local blocks.
+        long reblockT0 = System.nanoTime();
+        incrementalPageAdd(plus, result);
+        result.ownerReblockNanos += System.nanoTime() - reblockT0;
+        // Every cell of a temp flat block lives in one of the touched pages, so its cells are now
+        // represented by page-local blocks; drop the temp block from its (possibly merged) group.
+        for (int i = 0; i < tempBlocks.size(); i++) {
+            freeBlock((int) tempBlocks.get(i));
         }
     }
 
@@ -2034,26 +3060,40 @@ public final class SealEngine {
         return r;
     }
 
-    /** Absorbs group {@code other} into {@code base}, updating AIndex member indices. */
+    /**
+     * Absorbs group {@code other} into {@code base} by splicing block lists and re-pointing each
+     * absorbed block's owner. O(#blocks of other); no cell value changes.
+     */
     private void mergeGroups(int base, int other, BatchResult result) {
         if (base == other || !live(base) || !live(other)) {
             return;
         }
-        LongList mb = gMembers[base];
-        LongList mo = gMembers[other];
-        long[] raw = mo.raw();
-        int n = mo.size();
-        int start = mb.size();
-        for (int i = 0; i < n; i++) {
-            long p = raw[i];
-            mb.add(p);
-            a.put(p, info(base, start + i));
+        int moved = 0;
+        for (int b = gBlockHead[other]; b >= 0; b = blockNext[b]) {
+            blockOwner[b] = base;
+            moved++;
         }
-        gSize[base] += n;
+        int oh = gBlockHead[other];
+        int ot = gBlockTail[other];
+        if (oh >= 0) {
+            int bt = gBlockTail[base];
+            if (bt >= 0) {
+                blockNext[bt] = oh;
+                blockPrev[oh] = bt;
+                gBlockTail[base] = ot;
+            } else {
+                gBlockHead[base] = oh;
+                gBlockTail[base] = ot;
+            }
+        }
+        gBlockHead[other] = -1;
+        gBlockTail[other] = -1;
+        gSize[base] += gSize[other];
         openValid[base] = false;
         openFlag[base] = false;
         freeGroup(other);
         result.merges++;
+        result.ownerBlockRelabels += moved;
     }
 
     // ------------------------------------------------------------------
@@ -2141,40 +3181,126 @@ public final class SealEngine {
     public synchronized Verification verify() {
         Verification v = new Verification();
         int counted = 0;
-        // Page-local visited bitsets: 512 B per touched page instead of a multi-hundred-MB
-        // LongSet for a 7.7M-cell group, so verify() stays cheap on 200^3 rooms.
-        long[][] seenBits = new long[pagesTotal][];
-        LongList seenPages = new LongList(64);
+        // --- ownership table: group -> block lists, block -> group, sizes ---
+        boolean[] seenBlock = new boolean[Math.max(1, blockNextId)];
         for (int g = 0; g < nextGroupId; g++) {
             if (gSize[g] == 0) {
-                if (gMembers[g] != null || openValid[g] || openFlag[g]) {
+                if (gBlockHead[g] != -1 || gBlockTail[g] != -1 || openValid[g] || openFlag[g]) {
                     v.fail("dead group " + g + " has residual state");
                 }
                 continue;
             }
             counted += gSize[g];
-            LongList m = gMembers[g];
-            if (m == null) {
-                v.fail("live group " + g + " has null member list");
+            int h = gBlockHead[g];
+            if (h < 0) {
+                v.fail("live group " + g + " has no blocks");
                 continue;
             }
-            if (m.size() != gSize[g]) {
-                v.fail("group " + g + " size=" + gSize[g] + " members=" + m.size());
-            }
-            for (int i = 0; i < m.size(); i++) {
-                long p = m.get(i);
-                long val = a.get(p, MISSING);
-                if (val == MISSING) {
-                    v.fail("group " + g + " member not in A: " + p);
-                    continue;
+            int prev = -1;
+            int b = h;
+            int sum = 0;
+            int steps = 0;
+            while (b >= 0) {
+                if (++steps > blockNextId + 1) {
+                    v.fail("group " + g + " block list has a cycle");
+                    break;
                 }
-                if (infoGroup(val) != g || infoIndex(val) != i) {
-                    v.fail("group " + g + " member index mismatch at " + i + " for " + p);
+                if (b >= blockNextId || blockCells[b] == null) {
+                    v.fail("group " + g + " references dead block " + b);
+                    break;
                 }
+                if (seenBlock[b]) {
+                    v.fail("block " + b + " is listed by more than one group (again in g" + g + ")");
+                }
+                seenBlock[b] = true;
+                if (blockOwner[b] != g) {
+                    v.fail("block " + b + " owner=" + blockOwner[b] + " but listed by group " + g);
+                }
+                if (blockPage[b] < 0 || pageBlocks[blockPage[b]] == null) {
+                    v.fail("block " + b + " has no page partition");
+                }
+                if (blockPrev[b] != prev) {
+                    v.fail("block " + b + " prev link broken in group " + g);
+                }
+                LongList m = blockCells[b];
+                if (m.size() <= 0) {
+                    v.fail("block " + b + " is empty");
+                }
+                sum += m.size();
+                for (int i = 0, n = m.size(); i < n; i++) {
+                    long p = m.get(i);
+                    long val = a.get(p, MISSING);
+                    if (val == MISSING) {
+                        v.fail("block " + b + " cell not in A: " + p);
+                        continue;
+                    }
+                    if (tagOf(val) != b || indexOf(val) != i) {
+                        v.fail("A index mismatch for " + p + ": block=" + tagOf(val) + " idx=" + indexOf(val)
+                                + " expected block=" + b + " idx=" + i);
+                    }
+                    if (ownerOfValue(val) != g) {
+                        v.fail("cell " + p + " owner resolves to " + ownerOfValue(val)
+                                + " but is in group " + g + "'s block " + b);
+                    }
+                }
+                prev = b;
+                b = blockNext[b];
             }
-            // Connectivity + no cross-group A-A adjacency.
-            LongList queue = new LongList(64);
-            long start = m.get(0);
+            if (prev != gBlockTail[g]) {
+                v.fail("group " + g + " block tail=" + gBlockTail[g] + " but walk ended at " + prev);
+            }
+            if (sum != gSize[g]) {
+                v.fail("group " + g + " size=" + gSize[g] + " but block sizes sum=" + sum);
+            }
+        }
+        for (int b = 0; b < blockNextId; b++) {
+            if (blockCells[b] == null) {
+                if (blockOwner[b] != -1 || blockAdj[b] != null) {
+                    v.fail("free block " + b + " has residual state");
+                }
+                continue;
+            }
+            if (blockOwner[b] < 0 || blockOwner[b] >= gSize.length || gSize[blockOwner[b]] == 0) {
+                v.fail("block " + b + " has invalid/dead owner " + blockOwner[b]);
+            }
+            if (!seenBlock[b]) {
+                v.fail("live block " + b + " is not listed by its owner " + blockOwner[b]);
+            }
+        }
+        if (counted != a.size()) {
+            v.fail("A index size=" + a.size() + " but group sizes sum=" + counted);
+        }
+        a.forEach((p, val) -> {
+            int b = tagOf(val);
+            if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+                v.fail("A index entry " + p + " references dead block " + b);
+                return true;
+            }
+            int g = blockOwner[b];
+            if (g < 0 || g >= gSize.length || gSize[g] == 0) {
+                v.fail("A index entry for dead group " + g + " at " + p);
+                return true;
+            }
+            int idx = indexOf(val);
+            LongList m = blockCells[b];
+            if (idx < 0 || idx >= m.size() || m.get(idx) != p) {
+                v.fail("A index entry " + p + " not at block " + b + " index " + idx);
+            }
+            return true;
+        });
+        // --- connectivity + no cross-group A-A adjacency (cell BFS per group) ---
+        long[][] seenBits = new long[pagesTotal][];
+        LongList seenPages = new LongList(64);
+        LongList queue = new LongList(64);
+        for (int g = 0; g < nextGroupId; g++) {
+            if (gSize[g] == 0) {
+                continue;
+            }
+            int h = gBlockHead[g];
+            if (h < 0) {
+                continue;
+            }
+            long start = blockCells[h].get(0);
             markSeenBit(seenBits, seenPages, a.pageOf(start), AIndex.localOf(start));
             queue.add(start);
             int reached = 0;
@@ -2190,7 +3316,7 @@ public final class SealEngine {
                     if (val == MISSING) {
                         continue;
                     }
-                    int ng = infoGroup(val);
+                    int ng = ownerOfValue(val);
                     if (ng != g) {
                         v.fail("cross-group A-A edge " + p + " (g" + g + ") - " + n + " (g" + ng + ")");
                         continue;
@@ -2203,8 +3329,8 @@ public final class SealEngine {
                     }
                 }
             }
-            if (reached != m.size()) {
-                v.fail("group " + g + " not connected: reached " + reached + " of " + m.size());
+            if (reached != gSize[g]) {
+                v.fail("group " + g + " not connected: reached " + reached + " of " + gSize[g]);
             }
             long[] touched = seenPages.raw();
             for (int i = 0, n = seenPages.size(); i < n; i++) {
@@ -2212,29 +3338,93 @@ public final class SealEngine {
             }
             seenPages.clear();
         }
-        if (counted != a.size()) {
-            v.fail("A index size=" + a.size() + " but group sizes sum=" + counted);
+        // --- page ownership partition must equal the canonical local-component partition ---
+        for (int page = 0; page < pagesTotal; page++) {
+            int cnt = a.pageCount(page);
+            PageBlocks pb = pageBlocks[page];
+            if (cnt == 0) {
+                if (pb != null) {
+                    v.fail("page " + page + " has ownership blocks but no A cells");
+                }
+                continue;
+            }
+            if (pb == null) {
+                v.fail("page " + page + " has A cells but no ownership partition");
+                continue;
+            }
+            if (pb.aCount != cnt || pb.blockIds.length == 0) {
+                v.fail("page " + page + " ownership aCount=" + pb.aCount + " blocks=" + pb.blockIds.length
+                        + " but A=" + cnt);
+                continue;
+            }
+            int k = computePagePartition(page);
+            if (k != pb.blockIds.length) {
+                v.fail("page " + page + " ownership has " + pb.blockIds.length
+                        + " blocks but current local components=" + k);
+                continue;
+            }
+            // Compare as a partition, not by component order: a fast-negated single-cell removal
+            // does not re-partition the page, and removing the minimal local-index cell of a block
+            // can change that block's rank in the canonical discovery order even though the block
+            // set is unchanged. Map each fresh local component -> the block of its first cell.
+            LongSet seenBlocks = new LongSet(k * 2 + 8);
+            for (int c = 0; c < k; c++) {
+                int from = reblockOffsets[c];
+                int to = reblockOffsets[c + 1];
+                long first = packLocal(page, reblockCells[from]);
+                long fv = a.get(first, MISSING);
+                if (fv == MISSING) {
+                    v.fail("page " + page + " local comp " + c + " first cell " + first + " not in A");
+                    continue;
+                }
+                int b = tagOf(fv);
+                if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+                    v.fail("page " + page + " local comp " + c + " references dead block " + b);
+                    continue;
+                }
+                if (blockPage[b] != page) {
+                    v.fail("block " + b + " page=" + blockPage[b] + " but listed in page " + page);
+                }
+                if (!seenBlocks.add(b)) {
+                    v.fail("page " + page + " block " + b + " covers more than one local component");
+                }
+                LongList m = blockCells[b];
+                if (m.size() != to - from) {
+                    v.fail("page " + page + " block " + b + " size=" + m.size()
+                            + " but local component size=" + (to - from));
+                }
+                for (int j = from; j < to; j++) {
+                    long p = packLocal(page, reblockCells[j]);
+                    long val = a.get(p, MISSING);
+                    if (val == MISSING) {
+                        v.fail("page " + page + " local cell " + p + " not in A");
+                        continue;
+                    }
+                    int lb = tagOf(val);
+                    int li = indexOf(val);
+                    if (lb != b || li < 0 || li >= m.size() || m.get(li) != p) {
+                        v.fail("page " + page + " local comp " + c + " cell " + p + " maps to block " + lb
+                                + " idx " + li + " (expected block " + b + ")");
+                    }
+                }
+            }
+            if (seenBlocks.size() != pb.blockIds.length) {
+                v.fail("page " + page + " ownership has " + pb.blockIds.length
+                        + " blocks but local components reference " + seenBlocks.size());
+            } else {
+                for (int b : pb.blockIds) {
+                    if (!seenBlocks.contains(b)) {
+                        v.fail("page " + page + " lists block " + b + " that owns no local component");
+                    }
+                }
+            }
         }
-        a.forEach((p, val) -> {
-            int g = infoGroup(val);
-            if (g < 0 || g >= gSize.length || gSize[g] == 0) {
-                v.fail("A index entry for dead group " + g + " at " + p);
-                return true;
-            }
-            LongList m = gMembers[g];
-            int idx = infoIndex(val);
-            if (m == null || idx < 0 || idx >= m.size() || m.get(idx) != p) {
-                v.fail("A index entry " + p + " not at group " + g + " index " + idx);
-            }
-            return true;
-        });
-        // Maintained page topology consistency (rebuild and compare as a partition).
+        // --- maintained page topology consistency (rebuild and compare as a partition) ---
         int[] locals = new int[PageTopology.PAGE_CELLS];
-        int[] queue = new int[PageTopology.PAGE_CELLS];
+        int[] topoQueue = new int[PageTopology.PAGE_CELLS];
         for (int page = 0; page < pagesTotal; page++) {
             PageTopology t = pageTopo[page];
             if (t == null) {
-                // A dirty (or never-built) page legitimately has no topology: rebuild is lazy.
                 continue;
             }
             if (pageDirty[page]) {
@@ -2248,7 +3438,7 @@ public final class SealEngine {
             if (cnt != t.aCount) {
                 v.fail("page " + page + " topology aCount=" + t.aCount + " but A has " + cnt);
             }
-            PageTopology built = buildPageTopology(a, page, locals, queue);
+            PageTopology built = buildPageTopology(a, page, locals, topoQueue);
             if (built == null) {
                 v.fail("page " + page + " topology exists but page is now empty");
                 continue;
@@ -2395,8 +3585,7 @@ public final class SealEngine {
             if (gSize[g] == 0) {
                 continue;
             }
-            LongList m = gMembers[g];
-            long[] ca = m.toArray();
+            long[] ca = groupMembers(g);
             Arrays.sort(ca);
             comps.add(ca);
             total += ca.length;
@@ -2415,11 +3604,29 @@ public final class SealEngine {
     public synchronized String statsLine() {
         return "rev=" + revision + " groups=" + activeGroups + " A=" + a.size()
                 + " " + a.statsLine()
+                + " owners[blocks=" + liveBlockCount + ",blockHigh=" + blockNextId
+                + ",adjDirty=" + dirtyAdjPages + "]"
                 + " topo[built=" + (topoSinglePages + topoMultiPages + topoComplexPages)
                 + ",single=" + topoSinglePages + ",multi=" + topoMultiPages
                 + ",complex=" + topoComplexPages + ",dirty=" + dirtyTopologyPages + "]"
                 + " map[" + map.pageStats() + "] batches=" + totalBatches
                 + " lastBatchMs=" + String.format(java.util.Locale.ROOT, "%.3f", lastBatchNanos / 1_000_000.0);
+    }
+
+    /** Number of live ownership blocks (page-local components; Path B diagnostic). */
+    public synchronized int ownerBlocks() {
+        return liveBlockCount;
+    }
+
+    /** Number of pages that currently have an ownership partition (Path B diagnostic). */
+    public synchronized int ownerPages() {
+        int n = 0;
+        for (PageBlocks pb : pageBlocks) {
+            if (pb != null) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /** Public read delegates (same snapshot rules as the other read methods). */
@@ -2553,18 +3760,21 @@ public final class SealEngine {
         for (int g : groupIds()) {
             GroupArchive.GroupRecord r = new GroupArchive.GroupRecord();
             r.id = g;
-            LongList m = gMembers[g];
-            long[] raw = m.raw();
-            int n = m.size();
-            r.size = n;
-            for (int i = 0; i < n; i++) {
-                long p = raw[i];
-                GroupArchive.AEntry e = new GroupArchive.AEntry();
-                e.x = BinaryStarMap.px(p);
-                e.y = BinaryStarMap.py(p);
-                e.z = BinaryStarMap.pz(p);
-                r.a.add(e);
+            int n = 0;
+            for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+                LongList m = blockCells[b];
+                long[] raw = m.raw();
+                for (int i = 0, sz = m.size(); i < sz; i++) {
+                    long p = raw[i];
+                    GroupArchive.AEntry e = new GroupArchive.AEntry();
+                    e.x = BinaryStarMap.px(p);
+                    e.y = BinaryStarMap.py(p);
+                    e.z = BinaryStarMap.pz(p);
+                    r.a.add(e);
+                    n++;
+                }
             }
+            r.size = n;
             if (types != null) {
                 Boundary b = boundaryOf(g);
                 for (long p : b.cells) {
@@ -2677,7 +3887,7 @@ public final class SealEngine {
                 }
                 int idx = m.size();
                 m.add(p);
-                tmp.put(p, info(gi, idx));
+                tmp.put(p, encode(gi, idx));
             }
             tmpMembers[gi] = m;
             tmpSizes[gi] = m.size();
@@ -2709,7 +3919,7 @@ public final class SealEngine {
                     if (v == MISSING) {
                         continue;
                     }
-                    int ng = infoGroup(v);
+                    int ng = tagOf(v);
                     if (ng != gi) {
                         throw new IllegalArgumentException("archive cross-group A-A edge between group " + gi
                                 + " and " + ng + " at " + p + " - " + nn);
@@ -2757,7 +3967,7 @@ public final class SealEngine {
                     long q = neighbor(p, d);
                     if (q >= 0) {
                         long v = tmp.get(q, MISSING);
-                        if (v != MISSING && infoGroup(v) == gi) {
+                        if (v != MISSING && tagOf(v) == gi) {
                             touches = true;
                         }
                     }
@@ -2830,7 +4040,7 @@ public final class SealEngine {
                         long p = packLocal(page, locals[i]);
                         long v = tmp.get(p, MISSING);
                         if (v != MISSING) {
-                            int g = infoGroup(v);
+                            int g = tagOf(v);
                             if (tmpSizes[g] >= TINY_GROUP_CELLS) {
                                 throw new IllegalArgumentException("archive page " + page + " is SKIPPED but contains a cell of non-tiny group " + g);
                             }
@@ -2887,15 +4097,13 @@ public final class SealEngine {
         clearAllTopology();
         this.a = tmp;
         tmp.setPageListener(this::pageChanged);
-        for (int g = 0; g < gMembers.length; g++) {
-            gMembers[g] = null;
+        for (int g = 0; g < gSize.length; g++) {
             gSize[g] = 0;
             openValid[g] = false;
             openFlag[g] = false;
         }
         for (int gi = 0; gi < groupCount; gi++) {
             ensureGroupCapacity(gi);
-            gMembers[gi] = tmpMembers[gi];
             gSize[gi] = tmpSizes[gi];
             openValid[gi] = false;
             openFlag[gi] = false;
@@ -2903,6 +4111,9 @@ public final class SealEngine {
         freeCount = 0;
         nextGroupId = groupCount;
         activeGroups = groupCount;
+        // Values currently carry raw group tags from validation; partition pages into page-local
+        // blocks and rewrite them to (block, index) so the loaded engine is on the two-level path.
+        reblockAllPagesFromRawGroups();
         System.arraycopy(newTopo, 0, pageTopo, 0, pagesTotal);
         recomputeTopoCounts();
         Arrays.fill(pageDirty, false);
@@ -3067,7 +4278,7 @@ public final class SealEngine {
             if (gSize[g] == 0) {
                 continue;
             }
-            long[] arr = gMembers[g].toArray();
+            long[] arr = groupMembers(g);
             Arrays.sort(arr);
             actual.add(arr);
         }

@@ -1,4 +1,4 @@
-package dev.starbeam.paper;
+package dev.starbeam.bridge;
 
 import org.junit.jupiter.api.Test;
 

@@ -1004,11 +1004,13 @@ public final class StarbeamService {
             String detail = "";
             if (s != null) {
                 state = s.ready() ? "LOADED" : s.runtime().status().name();
+                boolean q = s.quiescent() && !s.auditInProgress();
                 detail = " rev=" + s.runtime().appliedRevision() + " accepted=" + s.runtime().acceptedRevision()
                         + " queue=" + s.runtime().queueSize() + "/" + s.runtime().queueCapacity()
-                        + (s.quiescent() ? " quiescent=true" : " quiescent=false")
+                        + (q ? " quiescent=true" : " quiescent=false")
                         + " epoch=" + s.runtime().epoch()
-                        + " A=" + s.engine().aCount() + " groups=" + s.engine().activeGroups()
+                        + " A=" + (q ? s.engine().aCount() : s.lastASnapshot())
+                        + " groups=" + (q ? s.engine().activeGroups() : s.lastGroupsSnapshot())
                         + " status=" + s.runtime().status();
             }
             out.add(r.id + " " + state + " bounds=" + r.boundsString() + detail

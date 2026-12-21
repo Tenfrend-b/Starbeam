@@ -17,6 +17,8 @@
     <module>starbeam-seal</module>
     <module>starbeam-reference</module>
     <module>starbeam-engine</module>
+    <module>starbeam-bridge</module>
+    <module>starbeam-standalone</module>
     <module>starbeam-paper</module>
   </modules>
 
@@ -49,6 +51,11 @@
       <dependency>
         <groupId>dev.starbeam</groupId>
         <artifactId>starbeam-engine</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.starbeam</groupId>
+        <artifactId>starbeam-bridge</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

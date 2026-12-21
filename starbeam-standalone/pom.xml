@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.starbeam</groupId>
+    <artifactId>starbeam-parent</artifactId>
+    <version>1.1</version>
+  </parent>
+
+  <artifactId>starbeam-standalone</artifactId>
+  <name>Starbeam Standalone (Headless)</name>
+  <description>Headless, Minecraft-free host for the Starbeam 1.1 engine: virtual voxel world grid,
+    multi-region runtime, tick-simulated edit bridge with the shared coalescing/backpressure state
+    machine, archive save/load, CLI scenario runner and benchmarks. No Bukkit/Paper dependency.</description>
+
+  <dependencies>
+    <!-- Pure-Java engine + core only; no Bukkit/Paper, no Minecraft types. -->
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-engine</artifactId>
+    </dependency>
+    <!-- Same pending-ledger / flush-policy / world-key classes the Paper listener runs. -->
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-bridge</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <!-- Starbeam-1.1-standalone.jar: executable shaded jar (engine + core + bridge + standalone). -->
+    <finalName>Starbeam-${project.version}-standalone</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <includes>
+                  <include>dev.starbeam:starbeam-engine</include>
+                  <include>dev.starbeam:starbeam-core</include>
+                  <include>dev.starbeam:starbeam-bridge</include>
+                </includes>
+              </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <mainClass>dev.starbeam.standalone.StandaloneMain</mainClass>
+                  <manifestEntries>
+                    <Implementation-Title>Starbeam Standalone</Implementation-Title>
+                    <Implementation-Version>${project.version}</Implementation-Version>
+                  </manifestEntries>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

@@ -132,13 +132,25 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     }
                 }
                 case "audit" -> {
-                    SealEngine.Verification v = service.audit();
-                    send(sender, tr("cmd.audit", v, service.statusLine()));
+                    // Diagnostics can take seconds on a multi-million-cell group; never run them
+                    // on the Paper main thread (watchdog early warnings / stalled ticks).
+                    send(sender, tr("cmd.audit.started"));
+                    Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                        SealEngine.Verification v = service.audit();
+                        String line = tr("cmd.audit", v, service.statusLine());
+                        plugin.getLogger().info(line);
+                        Bukkit.getScheduler().runTask(plugin, () -> send(sender, line));
+                    });
                 }
                 case "auditdeep" -> {
-                    SealEngine.Verification v = service.audit();
-                    boolean deep = service.auditDeep();
-                    send(sender, tr("cmd.auditdeep", v, deep ? "MATCH" : "DIFF"));
+                    send(sender, tr("cmd.audit.started"));
+                    Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                        SealEngine.Verification v = service.audit();
+                        boolean deep = service.auditDeep();
+                        String line = tr("cmd.auditdeep", v, deep ? "MATCH" : "DIFF");
+                        plugin.getLogger().info(line);
+                        Bukkit.getScheduler().runTask(plugin, () -> send(sender, line));
+                    });
                 }
                 case "save" -> send(sender, service.saveArchive(args.length > 1 ? args[1] : null));
                 case "archivecheck" -> send(sender, service.checkArchive(args.length > 1 ? args[1] : null));
