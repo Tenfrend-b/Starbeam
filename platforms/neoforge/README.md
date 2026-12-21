@@ -12,7 +12,7 @@ forwarding + Brigadier command bridge; every feature lives in the shared, loader
 
 ## Artifact matrix (final build 2026-12-21 23:23 +08:00)
 
-Jars are in [`build/`](build/) (git-ignored; `build/BUILD-REPORT.txt` + `build/SHA256SUMS.txt`).
+Jars are in [`dist/platforms/neoforge/`](../../dist/platforms/neoforge/) (git-ignored; `build/BUILD-REPORT.txt` + `build/SHA256SUMS.txt`).
 Base artifacts: final shared `starbeam-platform-1.1.jar` (176,472 B, sha256
 `ec2c4d1e19151ca95195b67eb1e0f43d4b432a2b6a07f8a7f1ba6f951ca9f16b`, built 23:20:32 — includes
 `PlatformBundledLang` i18n and the self-test baseline fix), `starbeam-engine`,
