@@ -3,7 +3,7 @@
 版本 **1.1**（2026-12-21，第二轮最终；1.0 于 2026-12-20 发布，tag `v1.0`）。  
 面向维护者/贡献者；玩家与管理员先读 [GUIDE.md](GUIDE.md)，架构/不变量读 [docs/10](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)，实现/性能记录读 [IMPLEMENTATION.md](IMPLEMENTATION.md)，迁移/待实测登记读 [docs/11](docs/11-v1.1-migration-and-plan.md)。
 
-> **第二轮（2026-12-21 晚，最终，仍是 1.1）**：最终引擎是 **路径 B 两级归属 + 快否定**（`SealEngine.java` SHA256 `31E58568…D206`）；新增 `starbeam-bridge` 与 `starbeam-standalone`。**下面 §0 是第二轮新增/变化的部分；§1–§7 中第一轮的“AIndex=(group<<32)|memberIndex”“gMembers 成员表”“COMPLEX 逐格 leaf”“135 tests”“最终 SHA 8234971C”“dist jar 379,063 B”等表述已被 §0 取代**（历史细节仍可读）。算法细节：[docs/12](docs/12-round2-algorithms.md)；实测：[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[PATHB_REPORT.md](../benchmark-suite/results/v1.1/bench-round2/pathb/PATHB_REPORT.md)、[SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。
+> **第二轮（2026-12-21 晚，最终，仍是 1.1）**：最终引擎是 **路径 B 两级归属 + 快否定**（`SealEngine.java` SHA256 `31E58568…D206`）；新增 `starbeam-bridge` 与 `starbeam-standalone`。**下面 §0 是第二轮新增/变化的部分；§1–§7 中第一轮的“AIndex=(group<<32)|memberIndex”“gMembers 成员表”“COMPLEX 逐格 leaf”“135 tests”“最终 SHA 8234971C”“dist jar 379,063 B”等表述已被 §0 取代**（历史细节仍可读）。算法细节：[docs/12](docs/12-round2-algorithms.md)；实测：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[PATHB_REPORT.md](benchmark-suite/results/v1.1/bench-round2/pathb/PATHB_REPORT.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
 
 ## 0. 第二轮（最终）维护须知
 
@@ -44,7 +44,7 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar geometries --ou
 - 改引擎后：至少跑 `SealEngineFloodTest`、`SealEngineFastNegationTest`、`TwoLevelOwnershipTest`、`SealEngineRandomTest`、`VariableDomainTest`；重跑 A/B（`bench-round2/pathb/`，同 bench 纯 1.1 / flat+FN / 新引擎）与 `run-round2.ps1 -Profile new`；快否定开关对照用 `-Dstarbeam.engine.fastNegation=false`。**不要拿旧摆放和官方摆放的数字相减**；同轮同 bench 的相对值才可靠。
 - 改 `PageBlocks`/`reblockPages`/`floodBlockGraph`/`fastNegates`：先读 docs/12 §2–§3 与 `PATHB_REPORT.md` §2；`verify()`/oracle/随机对拍与 `SealEngineFastNegationTest` 的 F_in/F_out 边界用例必须全绿；不要为了少一次 miss 放松见证条件。
 - 改 bridge/standalone：`mvn -o -q test`（或 `-pl starbeam-bridge,starbeam-standalone -am`）并跑 `smoke` + `examples/scenario.txt`；Paper 侧 `Starbeam-1.1.jar` 重新打包后确认含 `dev/starbeam/bridge/*.class`。
-- 验收/实机：最终版 Paper 高负载压测见 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md)（含 17 形状、长墙逐块、pause+resume、auditdeep、无 watchdog）；模组最小上限全量见 [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md)。旧 `live-smoke/` 为第一轮记录。
+- 验收/实机：最终版 Paper 高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)（含 17 形状、长墙逐块、pause+resume、auditdeep、无 watchdog）；模组最小上限全量见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。旧 `live-smoke/` 为第一轮记录。
 
 ### 0.4 仍然要记住的坑（更新）
 

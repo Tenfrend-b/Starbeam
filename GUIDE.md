@@ -259,7 +259,7 @@ diagnostics:
 - 对目标玩家的每次 `BlockPlaceEvent` 与 `BlockBreakEvent` 记录：`op=PLACE/BREAK`、坐标、材质、`sync_ms`、`engine_ms`、`batchToggles`、A、groups、批次类型，以及引擎计数器 `splits`、`merges`、`floodRuns`、`floodVisitedCells`、`floodVisitedPages`、`pagesRebuilt`、`bDirtyGroups`、`fastNegated`、`fastNegationMisses`、`owner*`、`scanNanos`、`mutateNanos` 等。`sync_ms` 是主线程分类、比较与提交的时间，包含追踪与日志开销；`engine_ms` 是 worker 中 `BatchResult.nanos` 按本批 tracked 变更均摊后的时间。同类替换的引擎耗时为 0。
 - 命令：`/starbeam perf report` 显示滚动 p50/p90/p95/p99/max、均值、慢点计数与最慢 8 条；`/starbeam perf csv` 写 `plugins/Starbeam/perf/placements-<player>.csv`；另有 `reset`、`on|off`、`track <player>`。
 - 追踪与 `debug.log-batches` 都会增加主线程开销。评估线上性能时先关闭日志与追踪，或分别测量。
-- 实机记录：第一轮 smoke 见 [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。引擎侧数据见 [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。
+- 实机记录：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。引擎侧数据见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。
 
 ### 接管模式
 
@@ -279,7 +279,7 @@ diagnostics:
 - **队列与合并**：`runtime.queue-capacity` 默认 1024。持续大规模改动时，worker 会积压，事件桥保留并合并 pending 位置；watchdog 不被打断，但查询会按已发布 revision 回答。压测或监控用 `/starbeam runtime`，避免高频 `/starbeam status`。
 - **诊断开销**：生产环境可关闭 `debug.log-batches` 与 `diagnostics.track-player`，把 `debug.auto-audit` 保留给测试服或按需开启。`/starbeam audit`、`auditdeep`、`bench`、`glass` 是诊断工具，不在正常编辑路径上。
 - **分区**：多区域可并行；单个区域内部串行。超大建筑可拆为互不相连的区域，但跨区域边界的连通空间不会合并为同一群。
-- **无服务端测量**：算法的引擎内耗时与 Paper 实机不是同一口径。实机包含搭房、事件、调度、等待与 tick，多数小形状的端到端等待在数毫秒到数十毫秒。详见 [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md) §6 与 [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。
+- **无服务端测量**：算法的引擎内耗时与 Paper 实机不是同一口径。实机包含搭房、事件、调度、等待与 tick，多数小形状的端到端等待在数毫秒到数十毫秒。详见 [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md) §6 与 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
 
 ### 故障排查与 FAQ
 
@@ -471,17 +471,17 @@ java -jar dist\Starbeam-1.1-standalone.jar geometries
 java -jar dist\Starbeam-1.1-standalone.jar extreme
 ```
 
-- 最新速查：[ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)；完整报告：[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)；场景：[SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)；边界：[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。
-- 第一轮引擎数据保留在 [PERF.md](../benchmark-suite/results/v1.1/PERF.md)；其摆放与第二轮不同，两者绝对数不可直接相减。第二轮官方摆放为 `Geometry.java` 口径，`shell200` 使用 208³ 域、2,197 页。几何探针见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。
+- 最新速查：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)；完整报告：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)；场景：[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)；边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
+- 第一轮引擎数据保留在 [PERF.md](benchmark-suite/results/v1.1/PERF.md)；其摆放与第二轮不同，两者绝对数不可直接相减。第二轮官方摆放为 `Geometry.java` 口径，`shell200` 使用 208³ 域、2,197 页。几何探针见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。
 - 第二轮全量：247.9 s，21,066 行性能记录，517,100 个逐块步骤，3,753 个 checkpoint；`verify()` 833 次全部通过，引擎 oracle 138 次全部一致，独立 oracle 3,746 次全部一致，0 failure。
-- Paper 实机：第一轮 smoke 见 [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。
-- 模组最小上限矩阵见 [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md)。模组整房首扫与 Starbeam 单次编辑不是同一段程序，只作量级对照。
+- Paper 实机：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。
+- 模组最小上限矩阵见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。模组整房首扫与 Starbeam 单次编辑不是同一段程序，只作量级对照。
 
 ### 文档与维护入口
 
 | 想了解 | 读这里 |
 |---|---|
-| 当前版本速查、完整基准与边界 | [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)、[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) |
+| 当前版本速查、完整基准与边界 | [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)、[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) |
 | 当前架构与决策 | [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md) |
 | 第二轮算法：两级归属、块图洪水、快否定、A+ 增量更新 | [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md) |
 | 为什么快与成本边界 | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |

@@ -1,7 +1,7 @@
 # 多形状 / 逐格建造性能探测报告（1.0 历史）
 
 > **状态：1.0 树实现时期（2026-12-19/20）的历史报告；文中的 A 树/根/重连/fast path 叙述已被 1.1 无树页拓扑与洪水取代（[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)、[docs/10](docs/10-v1.1-architecture.md)）。**  
-> 本文与 `benchmarks/shape-bench.*` 的数字是 **1.0 baseline**，不是 1.1 结果。1.1 的几何统计见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)；**1.1 最终实测见 [PERF.md](../benchmark-suite/results/v1.1/PERF.md)**（2026-12-21；纯 Java 引擎探针，`perf.csv` 889 行、0 failures；同级 `benchmark-suite/` 工作区，仓库外）。`ShapeBench` 仍可用 1.1 代码复跑（19 形状 + 并群；输出/校验逻辑不变）。
+> 本文与 `benchmarks/shape-bench.*` 的数字是 **1.0 baseline**，不是 1.1 结果。1.1 的几何统计见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)；**1.1 最终实测见 [PERF.md](benchmark-suite/results/v1.1/PERF.md)**（2026-12-21；纯 Java 引擎探针，`perf.csv` 889 行、0 failures；同级 `benchmark-suite/` 工作区，仓库外）。`ShapeBench` 仍可用 1.1 代码复跑（19 形状 + 并群；输出/校验逻辑不变）。
 
 工具：`dev.starbeam.engine.bench.ShapeBench`（源码 [ShapeBench.java](starbeam-engine/src/main/java/dev/starbeam/engine/bench/ShapeBench.java)）  
 原始数据：[benchmarks/shape-bench.txt](benchmarks/shape-bench.txt)（逐阶段/最慢操作）、[benchmarks/shape-bench.csv](benchmarks/shape-bench.csv)（机器可读）  

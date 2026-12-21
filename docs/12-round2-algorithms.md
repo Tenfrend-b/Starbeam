@@ -1,7 +1,7 @@
 # 12 · Starbeam 1.1 第二轮：路径 A / 路径 B / 混合方案与快否定
 
 > 版本仍是 **1.1**。本文记录 2026-12-21 第二轮（Round 2）对 1.1 引擎的三条优化路线、最终取舍、动态策略与实测。
-> 配套：[`10-v1.1-architecture.md`](10-v1.1-architecture.md)（第一轮架构）、[`../benchmarks/README.md`](../benchmarks/README.md)、[`../../benchmark-suite/results/v1.1/ROUND2_BENCH.md`](../../benchmark-suite/results/v1.1/ROUND2_BENCH.md)（A/B 数字与全量分位）、[`../../benchmark-suite/results/v1.1/DEGRADATION.md`](../../benchmark-suite/results/v1.1/DEGRADATION.md)（剩余成本）。
+> 配套：[`10-v1.1-architecture.md`](10-v1.1-architecture.md)（第一轮架构）、[`../benchmarks/README.md`](../benchmarks/README.md)、[`../benchmark-suite/results/v1.1/ROUND2_BENCH.md`](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)（A/B 数字与全量分位）、[`../benchmark-suite/results/v1.1/DEGRADATION.md`](../benchmark-suite/results/v1.1/DEGRADATION.md)（剩余成本）。
 
 ## 0. 一页结论
 
@@ -55,7 +55,7 @@
 - `round2_ab_parallel_{perf,percentiles}.csv`
 - `round2_ab_auto_{perf,percentiles}.csv`
 
-**看 A/B 的正确方式**：四个策略在同一轮连续跑、同一批 `strategy` 场景；看同一个 shape/action 的相对差，不要跨窗口拿绝对值。结果汇总见 [`ROUND2_BENCH.md`](../../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §9。
+**看 A/B 的正确方式**：四个策略在同一轮连续跑、同一批 `strategy` 场景；看同一个 shape/action 的相对差，不要跨窗口拿绝对值。结果汇总见 [`ROUND2_BENCH.md`](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §9。
 
 ---
 
@@ -133,10 +133,10 @@ block (页内局部连通块) ── blockOwner[b] ──> 全局群 gid
 **结论**：
 
 - 路径 B 把“真分裂的逐格重写”变成“块归属重指”：200³ 门关 **1.76 ms**（同 bench 纯 1.1 690 ms；flat+快否定 59.5 ms）、单管切断 **0.591 ms**（flat 17.88 ms；纯 1.1 41.57 ms）、大群合并 **0.100 ms**（flat 52.0 ms；纯 1.1 130.4 ms）。
-- 整墙砌墙仍约 **439 ms**，其中约 **328 ms 是放置扫描**（39,204 个改动逐个判定、登记 A−），**路径 B 没有动这部分**；`flood` 只约 20 ms、重分区约 7 ms。这正是 [DEGRADATION.md](../../benchmark-suite/results/v1.1/DEGRADATION.md) 里“剩余成本”的第一项。
+- 整墙砌墙仍约 **439 ms**，其中约 **328 ms 是放置扫描**（39,204 个改动逐个判定、登记 A−），**路径 B 没有动这部分**；`flood` 只约 20 ms、重分区约 7 ms。这正是 [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) 里“剩余成本”的第一项。
 - **路径 B 的代价**：逐块墙里 9 次快否定 miss 每次约 1 ms（先页重分区再块图 flood），所以 48³ 逐块墙 20–32 ms 比 flat 的 10.6–15.3 ms 慢；`shell64` 基线 +2.7 ms、`manifold` 基线 +4.6 ms（每个非空页多一次页内分区）。**原型轮报告的“A+ 小恢复回退（shell64 restore 6.15 vs 3.24 ms）”在最终 clean A/B 没有复现**（shell64 restore 2.56 vs 2.53 ms、shell128 24.3 vs 30.0、200³ 30.7 vs 141.0）。没有再加启发式（正确性优先）。
 - **A+ 回退与修复（Path B 初版 `6B9F58F5` → A+ 增量 block 修复版 `31E58568`）**：`TwoLevelBench` 没测单格 A+1 与逐块拆墙；`Round2Bench` 全量显示 Path B 初版对“往已有 A 的大页逐批加 A”显著回退——单格 A+1 `shell200` 0.0087→**0.168 ms**（16×）、补回阴影 0.125→**1.87 ms**、逐块拆墙 `shell200` 111→**4,970 ms**（45×；`shell128` 29→2,473，84×）、随机 64 块一批拆 157→**5,591 ms**、逐块外壳搭 `shell64` 379→1,689 / `shell128` 1,478→13,036 ms。根因是 A+ 对每个新增 A 的页调用 `reblockPages` 整页重分区（≤4,096 格/页，0.1–0.3 ms/页）。**修复版**把 `addA` 改为 `incrementalPageAdd`（页内 DSU 只合并/扩展受影响的块，只重写被吸收块与新格的索引）：同 bench（`PATHB_REPORT_A_PLUS.md`）逐块拆墙 `shell200` **177.9–209 ms**（纯 1.1 129.4；初版 4,970）、`shell128` **46.8 ms**（纯 46.4）、`shell64` **14.9–28.3 ms**（纯 16.1）；随机批拆 `shell200` **85.5 ms**（纯 184.3）、`shell128` 32.1（纯 52.1）；单格 A+1 **0.005–0.08 ms**；`ownerCells` 200³ 逐块拆墙 **196,020**（初版 148,015,152；旧整页重写）。**剩余**：补回阴影 0.25–1.67 ms（纯 0.29/0.19/0.93，改进有限、噪声大）；逐块拆墙 shell64/shell200 仍约 1–1.6× 纯 1.1；`shell_perblock_destroy` 64³ 1,464 ms 是 A− 主导（3,843 次 flood），非 A+ 问题；A+ 整墙恢复/开门未单独重计时（ownerCells 200³ 627,264→196,020，测试全绿）。官方摆放全量重跑见 ROUND2_BENCH §9.5；修复前数据保留在 `SCENARIOS.md` §3.8 / `DEGRADATION.md` §二.9。
-- 官方摆放（208³/base2）下的全量数字见 [ROUND2_BENCH.md](../../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §9 与 `round2_new_percentiles.csv`；上表是旧摆放，量级一致、不可逐项相减。
+- 官方摆放（208³/base2）下的全量数字见 [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §9 与 `round2_new_percentiles.csv`；上表是旧摆放，量级一致、不可逐项相减。
 
 ---
 

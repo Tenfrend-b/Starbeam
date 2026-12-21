@@ -1,6 +1,6 @@
 # 玻璃房密封性后台审计与逐操作性能分析（Jupiter / Tenfrend_b）
 
-> **状态：1.0 实机历史数据（2026-12-20；树实现时期）。** 审计的 A/群/SEALED 语义在 1.1 未变，但 1.1 已移除树并改用 16³ 页分量图/洪水、群存档 v2、API root/anchor 移除；文中的树/根/锚/旧性能数字是 1.0 baseline，不是 1.1 结果。1.1 尚未在 Jupiter 全量复跑；1.1 证据见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) 与待出的 `benchmark-suite/results/v1.1/PERF.md`（仓库外同级工作区）。
+> **状态：1.0 实机历史数据（2026-12-20；树实现时期）。** 审计的 A/群/SEALED 语义在 1.1 未变，但 1.1 已移除树并改用 16³ 页分量图/洪水、群存档 v2、API root/anchor 移除；文中的树/根/锚/旧性能数字是 1.0 baseline，不是 1.1 结果。1.1 尚未在 Jupiter 全量复跑；1.1 证据见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) 与待出的 `benchmark-suite/results/v1.1/PERF.md`（仓库外同级工作区）。
 
 数据来源：Jupiter 实机，`bskyblock_world`，Tenfrend_b 岛；`regions.mode: islands`，192×256×192 区域 `[-96..95, -48..207, 704..895]`，`policy.mode: barrier-list`、`barrier-list: [GLASS]`。  
 审计时地图状态：`A=2243, groups=3`；玻璃方块 1693 个，玻璃包围盒 `[-37..4, 78..91, 773..793]`。  
