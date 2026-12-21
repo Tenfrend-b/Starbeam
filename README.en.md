@@ -85,7 +85,7 @@ Starbeam’s detection and maintenance flow:
 
 From the StarMap’s point of view, Starbeam’s ideal environment is a region where **almost every cell is `PASSABLE` and barriers and A cells are sparse**. Skyblock worlds, bases built in open air and space stations are the most direct form. A world with stable terrain works too: if the main surface blocks are classified as `PASSABLE` through `barrier-list`, `passable-list` or `BlockStateOracle`, the StarMap is still mostly empty and the same performance applies.
 
-What matters is the **distribution of the StarMap itself**. As long as most blocks are `PASSABLE` and barriers are few, it makes no difference whether the terrain is void, water or passable lunar rock. The geometry probe covers the 17 official benchmark shapes: 3,137 non-empty pages, of which 3,136 are single-cavity pages – 99.968% of pages and 99.994% of A cells. Partial and edge pages, which are also single-cavity, contribute 30.73% of A cells. In the old 1024³/base0 placement, a cube-shaped shell with an edge length of 200 blocks compressed 7,762,392 A cells into 2,197 page-level component nodes and 6,084 cross-page edges. See [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md).
+What matters is the **distribution of the StarMap itself**. As long as most blocks are `PASSABLE` and barriers are few, it makes no difference whether the terrain is void, water or passable lunar rock. The geometry probe covers the 17 official benchmark shapes: 3,137 non-empty pages, of which 3,136 are single-cavity pages – 99.968% of pages and 99.994% of A cells. Partial and edge pages, which are also single-cavity, contribute 30.73% of A cells. In the old 1024³/base0 placement, a cube-shaped shell with an edge length of 200 blocks compressed 7,762,392 A cells into 2,197 page-level component nodes and 6,084 cross-page edges. See [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md).
 
 If most surface blocks are classified as `BARRIER`, or a large part of the StarMap is dense barrier and mixed pages, the same detection still works, but its performance profile changes:
 
@@ -197,7 +197,7 @@ policy:
 
 ## Large-span and high-performance measurements
 
-> Quick reference: [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md). Full reports: [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) and [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md). Boundaries: [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md). Algorithms: [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md).
+> Quick reference: [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md). Full reports: [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) and [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md). Boundaries: [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md). Algorithms: [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md).
 
 **How to read the tables**: **p50 / p95 / p99 are the time of a single player placement or break** in milliseconds; **total time is the cumulative flow time of n operations, not one stall**. For block-by-block flows, the per-operation mean equals total time divided by n. Whole-batch operations are labelled separately, one row per complete batch; total time corresponds to n batches or n steps. Figures below are pure-Java engine probe measurements of the final engine, `SealEngine.java` SHA256 `31E58568…D206`, with the official 17-shape placement. `shell200` is a cube-shaped shell with an edge length of 200 blocks, using a 208³ domain, 2,197 pages and about 2,366 local blocks, A=7,762,392, one group. Runs were on a shared machine; see the reports for sample counts and load. `verify` and oracle checks are excluded from timings.
 
@@ -249,7 +249,7 @@ Notes: whole-wall batch build/dismantle and wall restore use the 200-block shell
 | Batch teardown: remove all 235,224 barrier blocks of the shell in one call | 3 | 22,135.64 / 24,236.59 / 24,236.59 ms | 64,200.54 ms | A=0, 0 groups; `verify` and oracle both pass; 0 floods |
 | Block-by-block teardown: remove the shell’s 235,224 barrier blocks one at a time | 235,224 | **0.0280 / 1.9958 / 3.0795 ms** | 111,875.11 ms | A=0, 0 groups; `verify` and oracle both pass; 115,285 floods, 590,941 pages rebuilt |
 
-Notes: total time is the sum of per-step or per-run `applyChanges` times; p50/p95/p99 is what a player feels per single operation. One-shot initial creation measures building the index from an existing complete map; block-by-block initial creation measures building the shell one cell at a time from an empty map. Batch teardown is one large operation and should not be read as a per-block latency. Creation and teardown use pure-engine `applyChanges` wall time and exclude `verify`, oracle, `map_fill` and preparing the complete room; this differs from a full Paper live flow. Detailed source: [SHELL200_LIFECYCLE.md](../benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md).
+Notes: total time is the sum of per-step or per-run `applyChanges` times; p50/p95/p99 is what a player feels per single operation. One-shot initial creation measures building the index from an existing complete map; block-by-block initial creation measures building the shell one cell at a time from an empty map. Batch teardown is one large operation and should not be read as a per-block latency. Creation and teardown use pure-engine `applyChanges` wall time and exclude `verify`, oracle, `map_fill` and preparing the complete room; this differs from a full Paper live flow. Detailed source: [SHELL200_LIFECYCLE.md](benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md).
 
 - The main one-shot initial creation row uses the Round 2 final canonical value with n=2. The idle retest in this round with n=3 gives p50 520.88 ms and total 1,540.76 ms; the difference comes from machine load. Both pass `verify` and the oracle.
 - Block-by-block initial creation has a mean of 23.77 µs per step, minimum 0.0007 ms and maximum 7.3858 ms. A at 25% / 50% / 75% is 778,159 / 2,252,889 / 4,171,825. The 5,590.00 ms is the pure `applyChanges` wall sum; `BatchResult.nanos` totals 5,545.42 ms. The loop wall clock of 6,851.87 ms, including per-step CSV and `aCount` probe overhead, is not treated as engine time.
@@ -276,15 +276,15 @@ Notes: total time is the sum of per-step or per-run `applyChanges` times; p50/p9
 - **Building a whole partition wall in one batch** is one batch operation: it registers and star-closure-checks 39,204 edits one by one. A same-bench decomposition from another round with the 1024³ placement shows that the 438.9 ms whole-wall split consists of about 328 ms placement scanning, 38 ms state mutation and 20 ms block-graph flood; **placement scanning dominates the whole-wall path**. In the current official-placement full run, one-batch whole partition wall build has a p50 of 1,227 ms, while block-by-block building of the same wall takes 1,579 ms cumulative with a per-step p50 of 0.026 ms.
 - **A+ paths** are cheap for merges and whole-wall restores: doorway open 0.108 ms, wall restore 30.2 ms, single-cell A+1 0.011 ms. In cumulative time, `shell200` block-by-block wall dismantle totals 526.6 ms and is dominated by a few large-group-split steps; its per-step p50 is only 0.0079 ms. `shell128` single-cell A+1 and outer-shell breach repair still carry residuals in the sub-millisecond to millisecond range.
 - **Placing blocks at random inside the group**: 32³ box 1,500 steps total 7.28 ms with per-step p50 0.0036 ms; 64³ shell 600 steps total 6.19 ms with per-step p50 0.0083 ms.
-- **Cost scales with structure**: small groups, fragmented pages, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels and dispersed multi-hole layouts have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md).
-- **Paper live numbers** are a different measurement: they include building, events, scheduling and waiting. The final high-load stress report is [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md): all 17 shapes passed; full build and clear of the 200-block cube shell took about 24.4 s and 19.4 s; during 180 s of every-tick high-frequency edits, pending peaked at 39,203, the queue stayed at 0/1024, accepted revisions grew by only 25 batches, there were 0 watchdog events, and every oracle check passed. First-round live smoke is in [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md).
+- **Cost scales with structure**: small groups, fragmented pages, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels and dispersed multi-hole layouts have no formal measurement yet. See [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md).
+- **Paper live numbers** are a different measurement: they include building, events, scheduling and waiting. The final high-load stress report is [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md): all 17 shapes passed; full build and clear of the 200-block cube shell took about 24.4 s and 19.4 s; during 180 s of every-tick high-frequency edits, pending peaked at 39,203, the queue stayed at 0/1024, accepted revisions grew by only 25 batches, there were 0 watchdog events, and every oracle check passed. First-round live smoke is in [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md).
 - **Independent checks**: the final engine full run took 247.9 s and produced 21,066 performance rows, 517,100 per-block steps and 3,753 checkpoints. `verify()` passed all 833 calls; the engine oracle matched all 138 comparisons, the independent oracle matched all 3,746 comparisons, with 0 failures.
 
 ---
 
 ## Comparison with space-mod airtightness and oxygen algorithms
 
-Full mod data and the minimal-cap matrix are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
+Full mod data and the minimal-cap matrix are in [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md).
 
 ### How the working principle differs
 
@@ -307,7 +307,7 @@ Starbeam’s working principle differs from other plugins: it first **finds regi
 - **Programmable and extensible**: Paper plugin API, platform-host API, multiple regions, archives, takeover oracle, visualisation, audits and per-edit tracking; not limited to oxygen machines.
 - **Idle cost**: no periodic scans when nothing changes, so there is no ongoing CPU cost; however, the StarMap, group index and page structures stay resident in memory, which increases memory usage.
 
-Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
+Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md).
 
 ### Where mods are more direct, and Starbeam’s boundaries
 
@@ -344,7 +344,7 @@ The table distinguishes built-in integrations in the code from gameplay connecta
 
 ## Structural characteristics and difficult cases
 
-The table lists the main difficulties, handling and evidence for different structures in 1.1. Geometry probe: [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md). Measurements: [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md), [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) and [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md).
+The table lists the main difficulties, handling and evidence for different structures in 1.1. Geometry probe: [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md). Measurements: [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md), [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) and [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md).
 
 | Structure | Difficulty | Handling and evidence |
 |---|---|---|
@@ -372,8 +372,8 @@ The table lists the main difficulties, handling and evidence for different struc
 - 1024³ is the single-map limit. Dense pages have a theoretical memory cost around 9 GiB plus block-structure overhead; actual A density depends on the JVM heap and shape.
 - One writer worker per region; multiple regions run in parallel, work inside one region is serial.
 - Connected space across region boundaries is not merged into one group.
-- **Remaining performance costs**: whole-wall batch builds are dominated by placement scanning; `shell200` block-by-block wall dismantle totals 526.6 ms with a few large-group-split heavy-tail steps; `shell128` single-cell A+1, outer-shell breach repair and block-by-block shell build carry residuals; whole-wall, row and random-batch builds showed high absolute times under concurrent load; fragmented pages, small groups, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels, dispersed multi-hole layouts and 2 GB whole-wall large-group-split memory have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) and [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11.
-- **Verification scope**: all 172 automated tests pass; standalone smoke 38/38, 17 geometries and R512 were rerun on the final engine; first-round Paper live smoke passed selftest 8/8, auditdeep and pause+notify coalescing; the second-round high-load stress run is complete – see [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md), which also verifies the audit and status diagnostic fixes of the final release jar `F910CD9E…`.
+- **Remaining performance costs**: whole-wall batch builds are dominated by placement scanning; `shell200` block-by-block wall dismantle totals 526.6 ms with a few large-group-split heavy-tail steps; `shell128` single-cell A+1, outer-shell breach repair and block-by-block shell build carry residuals; whole-wall, row and random-batch builds showed high absolute times under concurrent load; fragmented pages, small groups, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels, dispersed multi-hole layouts and 2 GB whole-wall large-group-split memory have no formal measurement yet. See [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) and [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11.
+- **Verification scope**: all 172 automated tests pass; standalone smoke 38/38, 17 geometries and R512 were rerun on the final engine; first-round Paper live smoke passed selftest 8/8, auditdeep and pause+notify coalescing; the second-round high-load stress run is complete – see [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md), which also verifies the audit and status diagnostic fixes of the final release jar `F910CD9E…`.
 - **Not yet covered**: no offline v1→v2 group-archive migration tool; `TOPOLOGY_PENDING` and `BOUNDARY_PENDING` are not enabled; 1×1 tube-array timing only has page statistics; mod-side interior single-cell, whole-wall and door scenarios have no harness.
 - **Localisation**: `zh-CN`, `zh-TW` and `en` presets; low-level debug, benchmark, `selftest`, `audit` and `glass` technical output stays in English fields.
 - `PENDING` reasons remain the existing set such as `STALE_REVISION`; world edits pending in the plugin’s event bridge are not part of the accepted revision; queries answer for the published revision.
@@ -422,7 +422,7 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 - **Release artifacts**: `dist/Starbeam-1.1.jar`, 395,288 B, SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`; headless host [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar), 381,733 B, SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`. Build outputs live in each module’s `target/`; `dist/SHA256SUMS.txt` lists checksums. `dist/Starbeam-1.0.jar` is kept as a historical artifact.
 - **Seven modules**: `starbeam-core`, `starbeam-seal`, `starbeam-reference`, `starbeam-engine`, `starbeam-bridge`, `starbeam-standalone`, `starbeam-paper`.
 - **Headless host**: `java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`. `serve` provides interactive scenario commands, `run` executes a script, and `extreme` runs the R512 torus, available only in standalone. See [starbeam-standalone/README.md](starbeam-standalone/README.md).
-- **Benchmark entry points**: `dev.starbeam.engine.bench.EngineBench` and `ShapeBench`; Round 2 benchmark sources and scripts are under `benchmark-suite/results/v1.1/bench-round2/`. Quick results: [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md); per-shape percentiles: `bench-round2/ROUND2_NEW_TABLES.md`.
+- **Benchmark entry points**: `dev.starbeam.engine.bench.EngineBench` and `ShapeBench`; Round 2 benchmark sources and scripts are under `benchmark-suite/results/v1.1/bench-round2/`. Quick results: [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md); per-shape percentiles: `bench-round2/ROUND2_NEW_TABLES.md`.
 - Release and version flow: [MAINTAINING.md](MAINTAINING.md); changes: [CHANGELOG.en.md](CHANGELOG.en.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md); security: [SECURITY.md](SECURITY.md). CI runs `mvn -B test` on push/PR and uploads the plugin jar.
 
 ---
@@ -431,8 +431,8 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 
 | Topic | Read |
 |---|---|
-| Current quick reference and large-span performance data | [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) |
-| Round 2 full benchmarks, A/B, per-block percentiles and limits | [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md), [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md), [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) |
+| Current quick reference and large-span performance data | [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) |
+| Round 2 full benchmarks, A/B, per-block percentiles and limits | [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md), [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md), [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) |
 | Player, server-owner and developer guide | [GUIDE.md](GUIDE.md) |
 | Why large-span structures are fast and where costs remain | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
 | 1.1 architecture and decisions | [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md), [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md) |
@@ -440,9 +440,9 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 | Migration, compatibility and pending measurements | [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md) |
 | Implementation, invariants and maintenance | [IMPLEMENTATION.md](IMPLEMENTATION.md), [MAINTAINING.md](MAINTAINING.md) |
 | Headless host, R512 and scenario commands | [starbeam-standalone/README.md](starbeam-standalone/README.md), `starbeam-standalone/results/` |
-| Mod minimal-cap matrix 17×4 | [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md) |
-| Geometry probe and page-topology statistics | [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
-| Paper live records | [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md), [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) |
+| Mod minimal-cap matrix 17×4 | [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md) |
+| Geometry probe and page-topology statistics | [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
+| Paper live records | [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md), [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md) |
 | Version history and upgrade notes | [CHANGELOG.en.md](CHANGELOG.en.md) |
 | Audit record for the space-mod comparison | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
 | 1.0-era historical records | [SHAPE_BENCH.md](SHAPE_BENCH.md), [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md), [benchmarks/](benchmarks/README.md) |
