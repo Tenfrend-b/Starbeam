@@ -58,7 +58,7 @@ Second implementation round on top of 1.1 (still **1.1**; public A/B/SEALED sema
 
 ## 1.0 — 2026-12-20
 
-First production release. Validated on Paper 1.20.1 / Jupiter with BentoBox (BSkyBlock), CoreProtect CE, LuckPerms and the AirRide plugin.
+First production release. Validated on Paper 1.20.1 / Jupiter with BentoBox (BSkyBlock), CoreProtect CE and LuckPerms.
 
 ### Seal engine
 - Binary 1024³-maximum fully resident StarMap; adjustable X/Y/Z extents (16–1024, 16-block page granularity, X/Y/Z independent).

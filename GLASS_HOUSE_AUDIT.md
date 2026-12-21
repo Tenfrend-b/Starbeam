@@ -39,7 +39,7 @@
 /starbeam viz stop
 ```
 
-- 对每个在线且拥有 `starbeam.admin` 权限的管理员，收集其 **radius 内、已加载区域所有群的全部 A 格**，**每 3 秒（60 tick）**在 **方块中心 `(x+0.5, y+0.5, z+0.5)`** 生成 **白色稳定 `END_ROD`** 粒子（每个 A 格 1 个、count=1/offset=0/speed=0，与 AirRide 玻璃回弹的 `SlopeService` 粒子一致；直接只发给该管理员）。
+- 对每个在线且拥有 `starbeam.admin` 权限的管理员，收集其 **radius 内、已加载区域所有群的全部 A 格**，**每 3 秒（60 tick）**在 **方块中心 `(x+0.5, y+0.5, z+0.5)`** 生成 **白色稳定 `END_ROD`** 粒子（每个 A 格 1 个、count=1/offset=0/speed=0；直接只发给该管理员）。
 - `ghost` 模式额外在“物理封闭内部但非 A”的幽灵空气位置生成 **红色 `REDSTONE` 尘**；本次审计为 0 个，因此这栋房子不会有红点。OPEN 的开放 A 仍显示为白点（例如 g2 的 16 格）；用 `/starbeam groups`/`/starbeam at` 可确认它属于 OPEN 群。
 - 命令只对附近管理员可见；默认半径 24，最大 32（按客户端可视范围限制），粒子列表上限 20,000 格；管理员会收到 A 样本坐标与总数提示。
 - 另提供 `/starbeam glass [radius]`（默认以区域中心、即岛中心为圆心，半径 48）或 `/starbeam glass <x> <y> <z> [radius]` 做上述独立 flood fill 审计，输出与本节相同。

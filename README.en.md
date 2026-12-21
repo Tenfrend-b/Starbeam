@@ -7,27 +7,29 @@
 [![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://adoptium.net/)
 [![Version](https://img.shields.io/badge/version-1.1-2f855a.svg)](CHANGELOG.md)
 
+**A real-time maintenance and verdict engine for ultra-large-span airtight structures**
+
 ---
 
 ## A note from the author
 
 > Back in 2020, the Minecraft server I played on most was one called “Diamond Planet”. It combined RPG, Diamond Continent, skyblock and tempering gameplay, and it was a lot of fun. It has since shut down. One of its sub-modes was called the Space Station: a skyblock world re-themed around outer space. Every room on the station had to be sealed, or you took vacuum damage. That was the first time I understood the word “airtightness”.
 >
-> The Space Station had a flaw I have never been able to forget: a sealed compartment could hold at most 100 blocks. One hundred blocks. That is a very small home. I understand the choice the server owner had to make: in an age before AI, it was extremely hard to step outside the flood-fill mindset when computing building airtightness, and a large volume limit would have hurt server performance badly. But I was not willing to accept it. Since then I have kept thinking about airtightness and about how to build a high-performance airtightness algorithm that could support compartments of hundreds, thousands or even millions of blocks.
+> The Space Station had a flaw I have never been able to forget: a sealed compartment could hold at most 100 blocks. One hundred blocks. That is a very small home. I understand the choice the server owner had to make: in an age before AI, it was extremely hard to step outside the flood-fill mindset when computing building airtightness, and a large volume limit would have hurt server performance badly. But I was not willing to accept it. Since then I have kept thinking about airtightness and about how to build a large-span, high-performance airtightness algorithm that could support compartments of hundreds, thousands or even millions of blocks.
 >
-> I thank AI for letting five years of intuition finally crystallise into a workable high-performance algorithm. I thank DeepSeek 4.1 flash 1214 for letting me see my own intellectual work take shape before my eyes. I thank the Qwen open platform for the free credit it offers students. I stand on the shoulders of giants, and the current of the times gave me the chance to realise this dream.
+> I thank AI for letting five years of intuition finally crystallise into a workable large-span, high-performance algorithm. I thank DeepSeek 4.1 flash 1214 for letting me see my own intellectual work take shape before my eyes. I thank the Qwen open platform for the free credit it offers students. I stand on the shoulders of giants, and the current of the times gave me the chance to realise this dream.
 >
-> You can read [How Starbeam achieves high performance](docs/starbeam-performance-origins.md) to learn how this high-performance algorithm works. The concepts of “star-closed air” and “groups” came from me originally. The first implementation based on my raw idea did not perform nearly as well; with remarkable intuition and speed, AI explored the potential of the prototype and pushed its performance to the limit. I thank DeepSeek once more: without DeepSeek, this level of accessible intelligence would not exist, and Starbeam would not exist.
+> You can read [How Starbeam achieves large-span airtight structures](docs/starbeam-performance-origins.md) to learn how this large-span, high-performance algorithm works. The concepts of “star-closed air” and “groups” came from me originally. The first implementation based on my raw idea did not perform nearly as well; with remarkable intuition and speed, AI explored the potential of the prototype and pushed its performance to the limit. I thank DeepSeek once more: without DeepSeek, this level of accessible intelligence would not exist, and Starbeam would not exist.
 >
 > I will always be a faithful Minecraft player. Server owners are welcome to use this airtightness engine to support advanced space gameplay. If you are preparing to launch a server with such gameplay, please let me know; I will be its most loyal player.
 
 ---
 
-Starbeam is a real-time airtightness engine for Paper 1.20.1. It combines a **resident StarMap with dynamic air groups** to maintain an entire world region through single-block incremental updates, answer **whether the air at any coordinate is fully enclosed**, and give other plugins query, region management, takeover classification, visualisation, audit and performance-tracking capabilities.
+Starbeam is a real-time maintenance and verdict engine for **ultra-large-span airtight structures** on Paper 1.20.1. It combines a **resident StarMap with dynamic air groups** to maintain an entire world region through single-block incremental updates, answer **whether the air at any coordinate is fully enclosed**, and give other plugins query, region management, takeover classification, visualisation, audit and performance-tracking capabilities. It pursues both large span and high performance: a cube-shaped shell with an edge length of 200 blocks holds 7,762,392 A cells and needs only 2,197 16³ pages and about 2,366 ownership blocks to maintain; ordinary single-cell edits inside the room have a p50 of about 0.01 to 0.05 ms, and closing a doorway to split the large group takes about 2.85 ms.
 
 The question it answers is “**which air in this region belongs to which sealed group, and is that group airtight right now?**” Buildings can be added block by block, opened, blown up, demolished or redecorated; Starbeam keeps the index current and returns answers with explicit freshness semantics.
 
-The current 1.1 engine maintains groups through 16³ pages, two-level ownership blocks and a block-graph flood. Fast negation skips exact work for single-cell non-splitting deletions. Incremental block updates handle A+ additions and merges. The B boundary is materialised on demand. Heavy work runs on one single-writer worker per region, while the event bridge coalesces positions during backlog and submits one final diff once the region is quiescent. See [How Starbeam achieves high performance](docs/starbeam-performance-origins.md) for the design reasoning and cost analysis.
+Starbeam’s core idea is to **maintain an airtightness structure**: first find regions that can become airtight structures, then verify and maintain them over time. The cost of a verdict is spread across every modification of the structure, so results from earlier computations are reused and inherited by later edits. The current 1.1 engine maintains groups through 16³ pages, two-level ownership blocks and a block-graph flood. Fast negation handles single-cell non-splitting deletions. Incremental block updates handle A+ additions and merges. The B boundary is materialised on demand. Heavy work runs on one single-writer worker per region, while the event bridge coalesces positions during backlog and submits one final diff once the region is quiescent.
 
 ## Contents
 
@@ -36,7 +38,7 @@ The current 1.1 engine maintains groups through 16³ pages, two-level ownership 
 - [Where Starbeam fits best: worlds whose StarMap is mostly empty](#where-starbeam-fits-best-worlds-whose-starmap-is-mostly-empty)
 - [Features](#features)
 - [Quick start](#quick-start)
-- [Typical performance data](#typical-performance-data)
+- [Large-span and high-performance measurements](#large-span-and-high-performance-measurements)
 - [Comparison with space-mod airtightness and oxygen algorithms](#comparison-with-space-mod-airtightness-and-oxygen-algorithms)
 - [Complementary Paper-ecosystem gameplay](#complementary-paper-ecosystem-gameplay)
 - [Structural characteristics and difficult cases](#structural-characteristics-and-difficult-cases)
@@ -53,12 +55,18 @@ The current 1.1 engine maintains groups through 16³ pages, two-level ownership 
 
 In skyblock, space-station and submarine gameplay, “is this room sealed?” is a global connectivity question that keeps changing. Players edit blocks one at a time, and every edit can change which air belongs to which region. A region can contain many disconnected rooms, ducts and cavities, and the server needs an answer at any position at any time.
 
+Starbeam’s core idea is to **maintain an airtightness structure**. It first finds regions that can become airtight structures, then verifies and maintains them over time. The cost of a verdict is spread across every modification of the structure, and results from earlier computations are reused and inherited by later edits.
+
+### Why large span
+
+A cube-shaped shell with an edge length of 200 blocks contains 7,762,392 A cells. Organised into 16³ pages, it takes only 2,197 pages and about 2,366 ownership blocks: each page-local connected component is an ownership unit, a block points at its group, and a group owns a list of blocks. Placing or removing one block inside the room has a single-operation p50 of 0.043 ms and 0.011 ms; closing a doorway to split the large group has a p50 of 2.85 ms. A large-span structure can therefore stay resident in memory and update incrementally with each edit, publishing answers for the whole region with each revision.
+
 Starbeam’s detection and maintenance flow:
 
 1. **Classification**: every block is `PASSABLE` or `BARRIER`. The server policy decides, or an external `BlockStateOracle` takes over.
 2. **Star closure and groups**: a passable cell with a barrier in all six directions **±X, ±Y, ±Z** is an **A cell**. Six-connected components of A form **groups**. A group with no passable boundary cell is **SEALED**; otherwise it is **OPEN**.
 3. **16³ pages and ownership blocks**: each region is split into 16³ pages aligned with the StarMap and `AIndex`. The A cells of every non-empty page are partitioned into **ownership blocks**, its 6-connected local components. An A cell points at its block, a block points at its group, and a group owns a list of blocks. Groups with fewer than 512 A cells use an exact cell-level BFS.
-4. **A− splits**: remove the deleted cell. For a single-cell deletion with a non-empty remaining group, a 26-neighbour 3×3×3 shell witness – **fast negation** – is checked first. If the witness holds, page re-partitioning and the block-graph flood are skipped. Otherwise only pages that lost A cells are re-partitioned, then a **block-graph flood** starts from surviving blocks adjacent to the removed cells. If all seeds connect in the block graph, the flood stops early; otherwise visited blocks are bucketed by component and their owners are re-pointed. `-Dstarbeam.engine.fastNegation=false` disables fast negation; it is on by default.
+4. **A−: large-group splits**: remove the deleted cell. For a single-cell deletion with a non-empty remaining group, a 26-neighbour 3×3×3 shell witness – **fast negation** – is checked first. If the witness holds, page re-partitioning and the block-graph flood are skipped. Otherwise only pages that lost A cells are re-partitioned, then a **block-graph flood** starts from surviving blocks adjacent to the removed cells. If all seeds connect in the block graph, the flood stops early; otherwise visited blocks are bucketed by component and their owners are re-pointed. `-Dstarbeam.engine.fastNegation=false` disables fast negation; it is on by default.
 5. **A+ additions and merges**: new A cells extend or merge page-local ownership blocks through an incremental page union-find; new blocks create groups or join adjacent groups. A merge splices block lists and re-points absorbed blocks. A mixed batch runs all A− first and all A+ second inside one synchronous `apply`; the final partition equals the 6-connected components of the final A and is cross-checked against a cell-level BFS oracle.
 6. **Lazy exact B**: neither A− nor A+ scans B or builds boundaries. The verdict comes from each A cell’s contribution `c(p)` to the open boundary and per-group `openValid/openFlag` caches. `apply` only invalidates affected caches and returns `bDirtyGroups`. The full B is materialised only by `boundaryOf(g)`, archives or audits.
 7. **Single writer and deferred coalescing**: each region has one single-writer worker and a bounded queue. Events, CoreProtect and external notifications all follow the path “read the real world on the next tick, compare with the StarMap, submit only classification flips”. While a region is backlogged or rebuilding, the bridge keeps affected positions in `SyncCoalescer` and merges repeated coordinates. Once the region is quiescent again, it reads the final world once and submits one final diff. Queries pass revision and epoch freshness checks, so `PENDING` is never treated as `SEALED`.
@@ -70,11 +78,11 @@ Starbeam’s detection and maintenance flow:
 
 From the StarMap’s point of view, Starbeam’s ideal environment is a region where **almost every cell is `PASSABLE` and barriers and A cells are sparse**. Skyblock worlds, bases built in open air and space stations are the most direct form. A world with stable terrain works too: if the main surface blocks are classified as `PASSABLE` through `barrier-list`, `passable-list` or `BlockStateOracle`, the StarMap is still mostly empty and the same performance applies.
 
-What matters is the **distribution of the StarMap itself**. As long as most blocks are `PASSABLE` and barriers are few, it makes no difference whether the terrain is void, water or passable lunar rock. The geometry probe covers the 17 official benchmark shapes: 3,137 non-empty pages, of which 3,136 are single-cavity pages – 99.968% of pages and 99.994% of A cells. Partial and edge pages, which are also single-cavity, contribute 30.73% of A cells. In the old 1024³/base0 placement, the 200³ shell compressed 7,762,392 A cells into 2,197 page-level component nodes and 6,084 cross-page edges. See [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md).
+What matters is the **distribution of the StarMap itself**. As long as most blocks are `PASSABLE` and barriers are few, it makes no difference whether the terrain is void, water or passable lunar rock. The geometry probe covers the 17 official benchmark shapes: 3,137 non-empty pages, of which 3,136 are single-cavity pages – 99.968% of pages and 99.994% of A cells. Partial and edge pages, which are also single-cavity, contribute 30.73% of A cells. In the old 1024³/base0 placement, a cube-shaped shell with an edge length of 200 blocks compressed 7,762,392 A cells into 2,197 page-level component nodes and 6,084 cross-page edges. See [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md).
 
 If most surface blocks are classified as `BARRIER`, or a large part of the StarMap is dense barrier and mixed pages, the same detection still works, and its performance profile changes:
 
-- The initial map is no longer nearly empty; baseline scans need to process existing terrain, mixed pages and barrier extremes, raising cold-start, `.sbm` size, memory and chunk-loading costs.
+- The initial map is no longer nearly empty; the initial scan needs to process existing terrain, mixed pages and barrier extremes, raising cold-start, `.sbm` size, memory and chunk-loading costs.
 - Terrain can form many pre-existing barriers, passable structures, caves, overhangs and cavities; A cells, groups and candidate rays come from terrain as well as buildings, and group counts and invalidation patterns change.
 - Candidate ray pruning, page fast paths and locality assumptions become less profitable on dense barrier terrain. Pages with more than eight local components push the block graph towards cell count, and per-edit cost depends more on pre-existing star closure and connectivity.
 - Current project data comes from skyblock-like worlds and geometry benchmarks; dense barrier terrain has no dedicated benchmark yet.
@@ -87,6 +95,7 @@ Before using Starbeam on dense barrier terrain, measure real cost with `/starbea
 
 ### For servers and players
 
+- **Ultra-large-span structures**: each region axis spans 16–1024; a single group can contain millions of A cells. A cube-shaped shell with an edge length of 200 blocks holds 7,762,392 A cells and is maintained incrementally through 16³ pages, ownership blocks and the block graph. Block-by-block building, edits, openings and whole-batch changes all use the same maintenance path.
 - **Query states**: `SEALED` / `OPEN` / `PENDING` / `UNAVAILABLE`. `PENDING` means data is not ready and is not a safety verdict. It is a runtime lifecycle state; the engine’s `isOpen` is always exactly SEALED or OPEN.
 - **Independent maps per island**: `regions.mode: islands` creates a region for each live BentoBox island; `multi` and `regions.list` define explicit regions. Blocks route by world coordinate; `owner` and `islandId` are metadata for binding, queries and load policy, and the algorithm never reads who caused an edit.
 - **Adjustable extents**: each region’s X/Y/Z can shrink independently to multiples of 16, up to 1024. `auto-size` covers the BentoBox protection range; a region closer to the real build area means less scanning and memory.
@@ -94,7 +103,7 @@ Before using Starbeam on dense barrier terrain, measure real cost with `/starbea
 - **Load and unload on demand**: `preload` loads everything; `preload-owners` loads specified island owners at startup when `preload:false`; the rest stay UNLOADED until a command or API needs them. `unload` saves `.sbm` and the group archive, then releases map, engine, groups and worker. UNLOADED regions skip events and rebuild from the real world when loaded.
 - **Policy modes**: `passable-list` treats air and `extra-passable` as passable and everything else as barrier; `barrier-list` treats only listed materials as barrier and everything else as passable. For example, `[GLASS]` recognises only full colourless glass as barrier.
 - **Same-class replacement**: PASSABLE→PASSABLE or BARRIER→BARRIER submits no runtime batch and touches no group. Per-edit tracking records `same-class` with zero engine time.
-- **Takeover mode**: once a `BlockStateOracle` is registered, Starbeam asks the oracle for every world coordinate and material on event sync, command/API edits and baseline rescans. A same-class answer means zero engine update; registration or unregistration triggers a rescan of loaded regions.
+- **Takeover mode**: once a `BlockStateOracle` is registered, Starbeam asks the oracle for every world coordinate and material on event sync, command/API edits and full rescans. A same-class answer means zero engine update; registration or unregistration triggers a rescan of loaded regions.
 - **Deferred coalescing and consistency**: while the worker is backlogged or not ready, the bridge keeps affected positions in `SyncCoalescer` and merges later events for the same coordinate. Once the region is quiescent again, it reads the final world once and submits one final diff. `runtime.coalesce-window-ms`, default 250 ms, is a soft diagnostic window: it never drops positions or forces a stale diff. Pending positions are discarded only on region unload or terminal failure, and rejected submissions are retried on the next tick. Deferred flushes are scheduled by `FlushPolicy` with at least a 1-tick delay and back off 1→2→5→10 ticks.
 - **Safe diagnostics**: `/starbeam status` and `/starbeam regions` do not grab the engine lock while the worker is busy; they return snapshots and defer engine statistics. `/starbeam audit` and `auditdeep` run asynchronously and never block the main thread. Use `/starbeam runtime` for high-frequency monitoring.
 - **Group visualisation**: `/starbeam viz [radius] [seconds] [ghost]` places one stable white `END_ROD` particle at each A cell’s **block centre**, refreshed every 3 seconds and sent only to nearby players with `starbeam.admin`. The `ghost` mode marks physically enclosed non-A ghost air with red `REDSTONE`.
@@ -163,7 +172,7 @@ policy:
 /starbeam api [x y z] | island | bench [side] [cycles] | help
 ```
 
-`selftest` assumes the test area is inside a loaded region and starts with baseline `A=0, groups=0`; running it in a region that already has a glass house fails because the baseline is non-zero. `status` and `regions` are safe to call at any time; `audit` and `auditdeep` answer asynchronously. `set`, `break`, `build` and `clear` are admin test tools. For on-site acceptance, use `/starbeam glass`, `/starbeam viz`, `/starbeam at` and `/starbeam groups`.
+`selftest` assumes the test area is inside a loaded region and starts with `A=0, groups=0`; running it in a region that already has a glass house fails because the initial A count is non-zero. `status` and `regions` are safe to call at any time; `audit` and `auditdeep` answer asynchronously. `set`, `break`, `build` and `clear` are admin test tools. For on-site acceptance, use `/starbeam glass`, `/starbeam viz`, `/starbeam at` and `/starbeam groups`.
 
 ### Requirements and compatibility
 
@@ -174,87 +183,119 @@ policy:
 
 ---
 
-## Typical performance data
+## Large-span and high-performance measurements
 
 > Quick reference: [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md). Full reports: [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) and [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md). Boundaries: [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md). Algorithms: [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md).
->
-> Figures below are pure-Java engine probe measurements of the final engine, `SealEngine.java` SHA256 `31E58568…D206`, with the official 17-shape placement. `shell200` uses a 208³ domain with 2,197 pages, A=7,762,392, one group. Runs were on a shared machine; see the reports for sample counts and load. `verify` and oracle checks are excluded from timings.
 
-### 200³ shell: final engine
+**How to read the tables**: **p50 / p95 / p99 are the time of a single player placement or break** in milliseconds; **total time is the cumulative flow time of n operations, not one stall**. For block-by-block flows, the per-operation mean equals total time divided by n. Whole-batch operations are labelled separately, one row per complete batch; total time corresponds to n batches or n steps. Figures below are pure-Java engine probe measurements of the final engine, `SealEngine.java` SHA256 `31E58568…D206`, with the official 17-shape placement. `shell200` is a cube-shaped shell with an edge length of 200 blocks, using a 208³ domain, 2,197 pages and about 2,366 local blocks, A=7,762,392, one group. Runs were on a shared machine; see the reports for sample counts and load. `verify` and oracle checks are excluded from timings.
 
-| Operation | Result |
-|---|---|
-| Baseline rebuild `rebuildIndexFromMap` | p50 **662.4 ms**; total 1,388 ms, n=2 |
-| Single interior placement, A−1 | p50 **0.043 ms** |
-| Single interior removal, A+1 | p50 **0.011 ms** |
-| Face-centre shell shadow-column break | p50 **1.61 ms** |
-| Shadow-column repair, A+198 | p50 **0.198 ms** |
-| Door close, single-cell A− true split | p50 **2.85 ms**; 10× stress p50 1.35 ms |
-| Door open, single-cell A+ merge of two huge groups | p50 **0.108 ms** |
-| Whole wall built block by block, 39,204 steps | total **1,579 ms**; p50 **0.026 ms**; 39,035/39,204 fast-negation hits, 169 floods |
-| Whole wall destroyed block by block | total **526.6 ms**; p50 0.0079 ms |
-| Whole wall built in one batch | total **5,641 ms**; p50 1,227 ms |
-| Whole wall destroyed in one batch | total **448.3 ms**; p50 68.4 ms |
-| Whole wall restored, A+39,204 merge | p50 **30.2 ms** |
-| Single-pipe cut `manifold_cut3` | p50 **0.184 ms**; 40× stress p50 0.116 ms |
-| Pipe-grid full-face cut ×100 | p50 **2.71 ms** |
-| Incremental per-block shell destroy `shell64`, 23,064 steps | total **4,089 ms**; p50 0.020 ms |
-| Long run, 32³ random single cells ×1500 / 64³ ×600 | total **7.28 / 6.19 ms**; p50 0.0036 / 0.0083 ms |
+### Scale and single-operation costs
+
+A cube-shaped shell with an edge length of 200 blocks holds 7,762,392 A cells. Starbeam maintains it with 2,197 16³ pages and about 2,366 ownership blocks: each page-local connected component is an ownership unit, a block points at its group, and a group owns a list of blocks. Ordinary single-cell edits inside the room have a single-operation p50 of 0.043 ms and 0.011 ms; closing a doorway to split the large group has a single-operation p50 of 2.85 ms; a single-pipe cross-section cut has a single-operation p50 of 0.184 ms. A large-span structure stays resident in memory, each edit updates only local pages and blocks, and previous results are reused and inherited by later operations.
+
+### Per-player operations
+
+Each row below is the time of one player placement or break; for block-by-block flows, n is the number of steps, p50/p95/p99 are per-step times, and total time is the cumulative time of the whole flow.
+
+| Operation | n | Single-operation p50 / p95 / p99 | Total |
+|---|---:|---|---:|
+| Place one block inside the room, A−1 | 3 | **0.043 / 0.085 / 0.085 ms** | 0.146 ms |
+| Remove one block inside the room, A+1 | 3 | **0.011 / 0.028 / 0.028 ms** | 0.042 ms |
+| Break one block in the outer shell | 3 | **1.61 / 2.45 / 2.45 ms** | 5.55 ms |
+| Put the removed block back | 3 | **0.198 / 0.214 / 0.214 ms** | 0.60 ms |
+| Close a doorway, one A− causing a large-group split | 9 | **2.85 / 3.57 / 3.57 ms** | 23.88 ms |
+| Open a doorway, one A+ causing two large groups to merge | 9 | **0.108 / 1.09 / 1.09 ms** | 1.97 ms |
+| Build a whole partition wall block by block, 39,204 steps | 39,204 | **0.0259 / 0.0524 / 0.1112 ms** | 1,579 ms |
+| Dismantle a whole partition wall block by block, 39,204 steps | 39,204 | **0.0079 / 0.0144 / 0.0527 ms** | 526.6 ms |
+| Place blocks at random inside the group: 32³ box, 1,500 steps | 1,500 | **0.0036 / 0.0124 / 0.0207 ms** | 7.28 ms |
+| Place blocks at random inside the group: 64³ shell, 600 steps | 600 | **0.0083 / 0.0168 / 0.0279 ms** | 6.19 ms |
+| Build a shell block by block `shell64`, 23,064 steps | 23,064 | **0.0032 / 0.0232 / 0.0343 ms** | 135.8 ms |
+| Dismantle a shell block by block `shell64`, 23,064 steps | 23,064 | **0.0016 / 0.2267 / 0.3340 ms** | 748.4 ms |
+
+Notes: the 39,204 steps of the block-by-block partition wall correspond to one partition wall in the cube-shaped shell with an edge length of 200 blocks. Fast negation hit 39,035/39,204 steps in the ordered build and triggered 169 block-graph floods. “Place blocks at random inside the group” means repeatedly placing and removing single cells at random within an already formed group. `shell64` block-by-block shell build/dismantle uses existing data; block-by-block creation and teardown of the 200-block shell are in the next section.
+
+### Whole-batch operations
+
+Each row is one complete batch operation; p50/p95/p99 are per-batch times, and total time is the cumulative time of n batches.
+
+| Operation | n | Single-batch p50 / p95 / p99 | Total |
+|---|---:|---|---:|
+| Build a whole partition wall in one batch, 39,204 cells | 5 | 1,227 / 1,330 / 1,330 ms | 5,641 ms |
+| Dismantle a whole partition wall in one batch, 39,204 cells | 6 | 68.4 / 106.2 / 106.2 ms | 448.3 ms |
+| Restore a whole wall, A+39,204 merge | 6 | 30.2 / 37.1 / 37.1 ms | 190.1 ms |
+| Cut one pipe cross-section `manifold_cut3` | 40 | **0.116 / 0.223 / 1.16 ms** | 6.04 ms |
+| Cut a whole pipe-grid face ×100 | 100 | **2.71 / 5.28 / 6.06 ms** | 321.8 ms |
+
+Notes: whole-wall batch build/dismantle and wall restore use the 200-block shell. During the official-placement full run, other benchmarks ran concurrently on the same machine, so the 1,227 ms p50 for a one-batch whole partition wall is high; see `bench-round2/ROUND2_NEW_TABLES.md` for per-shape percentiles and methodology. The pipe cross-section and pipe-grid rows are repeated stress measurements on `manifold_cut3` and `pipegrid`.
+
+### Creation and teardown
+
+| Flow | n | Single-operation p50 / p95 / p99 | Total | Result and checks |
+|---|---:|---|---:|---|
+| One-shot initial creation: build the full index from the complete world or map, `rebuildIndexFromMap` | 2 | **662.40 / 725.34 / 725.34 ms** | 1,387.74 ms | A=7,762,392, 1 group; `verify` and oracle both pass |
+| Block-by-block initial creation: place 235,224 barrier blocks one at a time from an all-PASSABLE empty map | 235,224 | **0.0119 / 0.0720 / 0.1144 ms** | 5,590.00 ms | A=7,762,392, 1 group; `verify` and oracle both pass; 0 floods, 0 splits, 117,018 merges |
+| Batch teardown: remove all 235,224 barrier blocks of the shell in one call | 3 | 22,135.64 / 24,236.59 / 24,236.59 ms | 64,200.54 ms | A=0, 0 groups; `verify` and oracle both pass; 0 floods |
+| Block-by-block teardown: remove the shell’s 235,224 barrier blocks one at a time | 235,224 | **0.0280 / 1.9958 / 3.0795 ms** | 111,875.11 ms | A=0, 0 groups; `verify` and oracle both pass; 115,285 floods, 590,941 pages rebuilt |
+
+Notes: total time is the sum of per-step or per-run `applyChanges` times; p50/p95/p99 is what a player feels per single operation. One-shot initial creation measures building the index from an existing complete map; block-by-block initial creation measures building the shell one cell at a time from an empty map. Batch teardown is one large operation and should not be read as a per-block latency. Creation and teardown use pure-engine `applyChanges` wall time and exclude `verify`, oracle, `map_fill` and preparing the complete room; this differs from a full Paper live flow. Detailed source: [SHELL200_LIFECYCLE.md](../benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md).
+
+- The main one-shot initial creation row uses the Round 2 final canonical value with n=2. The idle retest in this round with n=3 gives p50 520.88 ms and total 1,540.76 ms; the difference comes from machine load. Both pass `verify` and the oracle.
+- Block-by-block initial creation has a mean of 23.77 µs per step, minimum 0.0007 ms and maximum 7.3858 ms. A at 25% / 50% / 75% is 778,159 / 2,252,889 / 4,171,825. The 5,590.00 ms is the pure `applyChanges` wall sum; `BatchResult.nanos` totals 5,545.42 ms. The loop wall clock of 6,851.87 ms, including per-step CSV and `aCount` probe overhead, is not treated as engine time.
+- Batch teardown ran three times: 17,828.31 / 22,135.64 / 24,236.59 ms. Each run starts from a complete room and excludes preparing that complete room, about 1.85–2.30 s. It is an expensive whole-batch operation, clearly faster than block-by-block teardown, but still far slower than initial creation.
+- Block-by-block teardown has a mean of 0.4756 ms per step, minimum 0.0028 ms and maximum 21.5238 ms. Every step is one player block removal; the heavy tail comes from 115,285 floods, about 834 million cell visits and 590,941 rebuilt pages. The 111,875.11 ms is the pure `applyChanges` wall sum and `BatchResult.nanos` totals 111,601.37 ms; the loop wall clock of 116,960.00 ms including probe overhead is not used. The total is high because all 7,762,392 A cells are emptied block by block.
+- Supplementary: batch initial creation places all 235,224 barrier blocks from an all-PASSABLE empty map in one `applyChanges`. With n=2 the runs took 11,406.43 / 25,046.05 ms, total 36,452.49 ms and 2.2× variation. It is far slower than block-by-block creation and is not recommended, so the primary creation figures are one-shot initial creation and block-by-block initial creation.
 
 ### Other shapes and the headless host
 
 | Scenario | Result |
 |---|---|
-| Baseline rebuild `shell64` / `shell128` | p50 **14.05 / 120.4 ms** |
+| One-shot initial creation `shell64` / `shell128` | p50 **14.05 / 120.4 ms**; total 28.5 / 246.2 ms, n=2 |
 | `sphere200` block-by-block build | total **619.3 ms** |
 | `torus_200_r32` block-by-block build | total **136.8 ms** |
 | `sqring_200_r32` block-by-block build | total **86.9 ms** |
 | `grape_medium` per-block neck cut | total **12.37 ms** |
-| standalone R512 torus, open-world thin-shell baseline | end-to-end **1,216 ms** |
+| standalone R512 torus, open-world thin-shell one-shot initial creation | end-to-end **1,216 ms** |
 | standalone R512 two-section cut / restore | engine **269.2 / 28.4 ms** |
 | standalone 17-shape `build_batch`: `shell64 / 128 / 200` | end-to-end **1,268 / 3,550 / 13,483 ms** |
 
 ### Reading the numbers
 
-- **A−-dominated operations** sit in the millisecond to sub-millisecond range: door close 1–3 ms, single-pipe cut 0.18 ms, per-block wall build median 0.026 ms. Fast negation covers 99.57% of per-block wall-build steps; the remaining steps go through the exact block-graph flood.
-- **Whole-wall batches** remain heavy. A 200³ whole-wall batch build turns 39,204 edits into registered candidates and star-closure checks. In a same-bench decomposition, the 438.9 ms total for a Path B whole-wall split consists of about 328 ms placement scanning, 38 ms state mutation and 20 ms block-graph flood; **placement scanning dominates the whole-wall path**. In the official-placement full run, other benchmarks ran concurrently on the same machine, so batch and row figures are high.
-- **A+ paths** are cheap for merges and whole-wall restores. After the incremental-block fix, per-block wall destroy and single-cell A+ are back to their earlier order of magnitude, but `shell200` per-block wall destroy at 526.6 ms remains a heavy-tailed operation, and `shell128` single-cell A+1 and shadow repair still carry multi-fold residuals. The wall-destroy median is only 0.0079 ms; total time is dominated by a few true-split steps.
-- **Cost scales with structure**: small groups, fragmented pages, long thin channels and random per-block shell destruction are more expensive. `shell200` per-block shell destroy, long 1×1 channels and dispersed multi-hole layouts have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md).
-- **Paper live numbers** are a different measurement: they include building, events, scheduling and waiting. First-round live smoke is in [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md); the second-round high-load record is [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md); until the final matrix completes, use the status notes in that report.
+- **Single player operations** sit in the millisecond to sub-millisecond range: interior single-cell placement p50 0.043 ms, removal 0.011 ms, single-pipe cut 0.184 ms, doorway close 2.85 ms, and per-step block-by-block partition wall build 0.026 ms. Fast negation covers 99.57% of ordered block-by-block wall-build steps; the remaining steps go through the exact block-graph flood.
+- **Building a whole partition wall in one batch** is one batch operation: it registers and star-closure-checks 39,204 edits one by one. A same-bench decomposition from another round with the 1024³ placement shows that the 438.9 ms whole-wall split consists of about 328 ms placement scanning, 38 ms state mutation and 20 ms block-graph flood; **placement scanning dominates the whole-wall path**. In the current official-placement full run, one-batch whole partition wall build has a p50 of 1,227 ms, while block-by-block building of the same wall takes 1,579 ms cumulative with a per-step p50 of 0.026 ms.
+- **A+ paths** are cheap for merges and whole-wall restores: doorway open 0.108 ms, wall restore 30.2 ms, single-cell A+1 0.011 ms. In cumulative time, `shell200` block-by-block wall dismantle totals 526.6 ms and is dominated by a few large-group-split steps; its per-step p50 is only 0.0079 ms. `shell128` single-cell A+1 and outer-shell breach repair still carry residuals in the sub-millisecond to millisecond range.
+- **Placing blocks at random inside the group**: 32³ box 1,500 steps total 7.28 ms with per-step p50 0.0036 ms; 64³ shell 600 steps total 6.19 ms with per-step p50 0.0083 ms.
+- **Cost scales with structure**: small groups, fragmented pages, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels and dispersed multi-hole layouts have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md).
+- **Paper live numbers** are a different measurement: they include building, events, scheduling and waiting. The final high-load stress report is [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md): all 17 shapes passed; full build and clear of the 200-block cube shell took about 24.4 s and 19.4 s; during 180 s of every-tick high-frequency edits, pending peaked at 39,203, the queue stayed at 0/1024, accepted revisions grew by only 25 batches, there were 0 watchdog events, and every oracle check passed. First-round live smoke is in [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md).
 - **Independent checks**: the final engine full run took 247.9 s and produced 21,066 performance rows, 517,100 per-block steps and 3,753 checkpoints. `verify()` passed all 833 calls; the engine oracle matched all 138 comparisons, the independent oracle matched all 3,746 comparisons, with 0 failures.
 
 ---
 
 ## Comparison with space-mod airtightness and oxygen algorithms
 
-Basis: [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md), a static source and architecture audit of Galacticraft GTNH, Ad Astra, Create: Northstar Redux and Starbeam. Star closure, A, groups and SEALED semantics are unchanged in 1.1. The audit did not run a mod-vs-Starbeam benchmark inside one server; mod-side numbers come from source-level limits and design and are not same-condition measured speed ratios. A second-round minimal-cap matrix covers 17 shapes × 4 mods in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
+Full mod data and the minimal-cap matrix are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
 
-### Problem definition
+### How the working principle differs
 
-| | Space mods | Starbeam |
+| | Most space mods | Starbeam |
 |---|---|---|
-| Core question | Starting from an oxygen generator or vent, which breathable cells can be filled with oxygen | Anywhere in the whole domain, which sealed group does a position belong to and is that group airtight |
+| Core question | Starting from an oxygen generator or vent, which breathable cells can be filled with oxygen | First find regions that can become airtight structures, then verify and maintain each sealed group and the airtightness of any coordinate over time |
+| Starting point | A machine or gas source; flood outward from the source | Star-closed candidate A cells and groups; verify and incrementally maintain the candidate region |
 | Trigger | Periodic or per-tick rescan of a room by a machine | Event-driven incremental maintenance; worker publishes a new revision; backlog coalesces pending positions and diffs the final world once |
-| Scope limits | Ad Astra default 6,000 cells; Northstar 16×RPM and 4,096 for moving contraptions; Galacticraft about 1,250 checks per round | 16–1024 per axis per region; multiple regions and islands; one region can hold many groups and millions of A cells |
+| Scope | Set by the machine and mod configuration; usually a service-volume cap | 16–1024 per axis per region; multiple regions and islands; one region can hold many groups and millions of A cells |
 | Geometry | Per block face or collision shape; slabs, stairs, doors, fences, leaves and mod tags can be judged per face | Binary `PASSABLE` / `BARRIER` per block; six-direction star closure + group boundary |
 | Gameplay | Oxygen production and consumption, temperature, gravity, spacesuits, breach airflow and more | Sealed geometry and index/API only; produces and consumes no oxygen |
 
-### Source-level notes on the three mods
-
-| Project | Approach | Characteristics |
-|---|---|---|
-| Galacticraft (GTNH) `ThreadFindSeal` | After a sealer cooldown, BFS from the vent layer by layer; about 1,250 checks per sealer, pooling budget with co-located sealers; replaces air with breathable blocks once sealed | Fine per-face checks; mature space gameplay; rescans from scratch each time; no global index; `Thread` is currently a synchronous `check()` |
-| Ad Astra `FloodFill3D` | Floods from the machine every 100 ticks with `maxDistributionBlocks=6000`; writes `PlanetHandler`’s `HashMap<BlockPos, PlanetData>` and `lastDistributedBlocks` | Simple; periodic rescan sees the latest world; by current source, even at the cap it calls `setOxygen(true)`, so it yields a reachable service volume rather than a strict SEALED proof; multiple objects per cell |
-| Create: Northstar Redux `ProgressiveBlockSealer` | Incremental BFS per tick, default 128 cells/tick, max 4,096/tick; records parent pointers to draw the leak path; `hasLeak = !queue.isEmpty() \|\| visited.size() > max`; stores `sealedBlocks` on success; supports Create contraptions | Strict “sealed only after a complete traversal within the cap”; smooth over time; moving contraption support; each sealer stores its own sealed set, so multiple sealers or large areas duplicate scans and storage |
+Starbeam’s working principle differs from other plugins: it first **finds regions that can become airtight structures**, then verifies airtightness on those regions and maintains them over time. Most space mods flood directly from a machine or gas source. In some cases Starbeam also uses a flood algorithm similar to mods; because the regions where airtightness can exist are determined in advance, the flood always runs within a stable, predictable budget, and flood merging is performed over candidate regions – **advanced flooding** – which greatly improves detection efficiency.
 
 ### Where Starbeam has an advantage
 
-- **Incremental maintenance instead of periodic full BFS**: a single-block edit processes only affected candidates, page-local ownership blocks and the local block graph. On the 200³ shell, interior A−1 p50 is 0.043 ms, single-pipe cut 0.18 ms, door close 2.85 ms. Mods rescan their service volume on the next cycle.
-- **Whole region, any position, many groups**: no oxygen machine is required; one region can contain any number of disconnected rooms, ducts and cavities; `groups()` lists them all. Mods usually need a machine, and each machine covers only its own service volume.
-- **Large volumes**: the 200³ shell has A=7.76M, maintained through ownership blocks in 16³ pages and the block graph. A 39,204-step block-by-block wall build takes 1.58 s in total, with 99.57% fast-negation hits. Mod service volumes usually top out in the thousands of cells. In the minimal-cap matrix, whole-room first-scan `shell200` times are GC5 43,317 ms, Northstar 4,511 ms, AdAstra 22,177 ms and beyond-oxygen 39,027 ms; that is a whole-room first scan, not the same program as Starbeam’s incremental edit, and is an order-of-magnitude reference only.
-- **Freshness and explicit state**: revision/epoch freshness gates; `PENDING` explicitly means the answer has not caught up; backlog coalesces to the final state and never diffs a stale StarMap. A mod editing a hole within its cycle may lag by one refresh period.
+- **Built for ultra-large-span structures**: a cube-shaped shell with an edge length of 200 blocks has 7.76M A cells, maintained through ownership blocks in 16³ pages and the block graph. A 39,204-step block-by-block partition wall build takes 1.58 s in total with a 99.57% fast-negation hit rate; interior A−1 p50 0.043 ms, doorway close 2.85 ms, single-pipe cross-section cut 0.184 ms.
+- **Whole region, any position, many groups**: no oxygen machine is required; one region can contain any number of disconnected rooms, ducts and cavities; `groups()` lists them all.
+- **Freshness and explicit state**: revision/epoch freshness gates; `PENDING` explicitly means the answer has not caught up; backlog coalesces to the final state and never diffs a stale StarMap.
 - **Programmable and extensible**: Paper plugin API, multiple regions, archives, takeover oracle, visualisation, audits and per-edit tracking; not limited to oxygen machines.
 - **Idle cost**: no periodic scans when nothing changes.
+
+Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
 
 ### Where mods are more direct, and Starbeam’s boundaries
 
@@ -280,7 +321,6 @@ The table distinguishes built-in integrations in the code from gameplay connecta
 | **CoreProtect (CE)** | Built-in optional | Uses `CoreProtectPreLogEvent` as a supplementary trigger: the async event provides coordinates only, and the next tick reads the real world; idempotent with Bukkit events. |
 | **FastAsyncWorldEdit / WorldEdit** | API level | After batch paste, replace or delete, call `notifyBlocksChanged(affected coordinates)`; large batches can be split or trigger a rescan. |
 | **Oxygen System / Cosmonautics and similar space gameplay** | API level | Such plugins handle oxygen production, storage, consumption, temperature, gravity and breach damage; use `query`/`awaitCurrent` for airtightness and `groups()` for per-compartment billing or oxygen allocation. |
-| **AirRide (same author)** | Author’s own plugin, not bundled | Can call `StarbeamAPI` to query the airtightness of a compartment; `/starbeam viz` uses the same stable single `END_ROD` particle as AirRide’s glass bounce effect. |
 | **PlaceholderAPI** | API level | An expansion can expose airtightness, group size and region state to scoreboards, Tab or chat through `StarbeamAPI`; no expansion is built in. |
 | **LuckPerms / Vault** | Permissions / economy | Use `query`/`awaitCurrent` as a condition for permissions, passage or billing; `starbeam.admin` controls admin commands. |
 | **Towny / GriefPrevention / Lands / Residence** | API level | These plugins manage land or regions. Starbeam regions are pure world-coordinate boxes and can be created, loaded or unloaded through `regions.list` or an external plugin according to claim boundaries. Automatic binding currently covers BentoBox only. |
@@ -297,13 +337,13 @@ The table lists the main difficulties, handling and evidence for different struc
 | Structure | Difficulty | Handling and evidence |
 |---|---|---|
 | Curved and irregular spaces: spheres, ellipsoids, eggs, islands, polyhedra | Sparse A in boundary pages; after a breach a 16³ page can split into several local components | Page-local 6-connected ownership blocks; single-cavity pages enter the graph as one block; complex-page local blocks are also block-graph nodes. Official 17-shape probe: single-cavity 99.968% of pages and 99.994% of A; partial and edge pages contribute 30.73% of A. `sphere200` per-block build 619.3 ms, `torus_200_r32` 136.8 ms. |
-| Giant whole shell: 200³, A=7.76M | Resealing or splitting a large area cell by cell is expensive | Two-level ownership: a true split re-points ownership-block owners. Door close single-cell split p50 2.85 ms; per-block wall build 1,579 ms with 99.57% fast-negation hits; wall restore p50 30.2 ms. Remaining big items are whole-wall placement scanning and the 526.6 ms heavy tail of per-block wall destroy. |
-| Continuously growing large groups: glass house A≈2,280 | Capping a roof or attaching new A merges groups; cost grows with A | A+ incremental page-block updates; new blocks join or merge adjacent groups by splicing block lists; wall restore p50 30.2 ms, door open p50 0.108 ms, single A+1 p50 0.011 ms. `shell128` single A+1 and shadow repair still carry residuals. |
+| Ultra-large-span whole shell: a cube-shaped shell with an edge length of 200 blocks, A=7.76M | Resealing or splitting a large area cell by cell is expensive | Two-level ownership: a large-group split only re-points ownership-block owners. Doorway close, one A− causing a large-group split, p50 2.85 ms; block-by-block wall build 1,579 ms with 99.57% fast-negation hits; wall restore p50 30.2 ms. Remaining big items are whole-wall placement scanning and the 526.6 ms cumulative heavy tail of block-by-block wall dismantle. |
+| Continuously growing large groups: glass house A≈2,280 | Capping a roof or attaching new A merges groups; cost grows with A | A+ incremental page-block updates; new blocks join or merge adjacent groups by splicing block lists; wall restore p50 30.2 ms, doorway open p50 0.108 ms, single A+1 p50 0.011 ms. `shell128` single-cell A+1 and outer-shell breach repair still carry residuals. |
 | Many small groups and fragmentation: flower peak 110 groups, dumbbell 64, pipes 66 | Frequent group creation and merging; fragmented pages push block count towards cell count | Group threshold `TINY_GROUP_CELLS=512`, overridable with `-Dstarbeam.engine.tinyGroupCells`; groups under 512 cells use exact cell-level BFS. Local blocks of 2–8-component and complex pages all enter the block graph. `dumbbell`, `pipegrid` and `manifold` all match the oracle. |
 | Thin shells, curved channels, multiple cavities: pipe grids, serpentine pipes, flowers, twin rooms | Star closure follows six sight lines; curved paths can escape; pipe walls naturally enclose small extra pockets; OPEN and SEALED groups mix | SEALED/OPEN from group boundary; `groups()` lists all groups; `/starbeam glass` runs an independent flood audit. `manifold` single-pipe cut p50 0.184 ms; pipe-grid full-face cut ×100 p50 2.71 ms; `thinwall` per-block 3.07 ms. |
 | Open and semi-open structures; star closure vs physical enclosure | Six-direction closure does not guarantee flood enclosure; binary blocks cannot express per-face rules | `/starbeam glass` reports physical interior, ghost air and A-not-enclosed; `/starbeam viz ghost` marks ghost air in red; OPEN A still renders white. Per-face geometry belongs to the gameplay layer. |
-| Cold start and large regions | Baseline scanning loads chunks and walks the region on the main thread; large regions cause start-up pauses | `preload:false`, `preload-owners`, smaller regions, `.sbm` warm-load and unload to free memory. 200³ shell baseline rebuild p50 is 662 ms, but a real server cold scan includes chunk loading and main-thread overhead; measure per region. |
-| Memory and the 1024³ ceiling | Dense pages need high theoretical memory; block structures add fixed overhead | Sparse per-page storage; ownership blocks and `PageTopology` built on demand; 200³ shell heap after `System.gc()` about 161 MB, an order-of-magnitude reference and not a footprint measure; regions can shrink and unload. |
+| Cold start and large regions | The initial scan loads chunks and walks the region on the main thread; large regions cause start-up pauses | `preload:false`, `preload-owners`, smaller regions, `.sbm` warm-load and unload to free memory. One-shot initial creation of the 200-block cube shell has a p50 of 662.4 ms, and 520.9 ms in the idle retest; both vary with machine load. A real server initial scan also includes chunk loading and main-thread overhead; measure per region. |
+| Memory and the 1024³ ceiling | Dense pages need high theoretical memory; block structures add fixed overhead | Sparse per-page storage; ownership blocks and `PageTopology` built on demand; heap after `System.gc()` on the 200-block cube shell is about 161 MB, an order-of-magnitude reference and not a footprint measure; regions can shrink and unload. |
 | Main-thread sync and backlog | Event classification, world reads, comparisons and submission happen on the main thread; stale diffs during backlog can lose place-then-break edits | Candidate pruning; same-class zero submission; `SyncCoalescer` + `FlushPolicy` diff only quiescent regions, keep and merge pending positions during backlog, and submit one final diff once quiescent. `/starbeam status` and `regions` do not grab the engine lock while the worker is busy; `audit` and `auditdeep` run asynchronously. |
 | Event coverage and consistency | Relies on Bukkit events, CoreProtect or notifications; FAWE, async edits and direct file edits may bypass; multi-block and duplicate events occur | `notifyBlockChanged(s)` is idempotent; events read the real world on the next tick; UNLOADED regions skip events and scan on load; takeover requires a fresh world scan; no stale diff during backlog. |
 | Archive compatibility | Group archive v2 stores members, page-topology records and canonical edges; older v1 has a different structure | Current builds read `#STARBEAM-GROUP-ARCHIVE v2` only; older v1 is rejected explicitly; `.sbm` still loads and groups and page topology are rebuilt from A. Back up before upgrading; see [GUIDE.md](GUIDE.md). |
@@ -320,13 +360,13 @@ The table lists the main difficulties, handling and evidence for different struc
 - 1024³ is the single-map limit. Dense pages have a theoretical memory cost around 9 GiB plus block-structure overhead; actual A density depends on the JVM heap and shape.
 - One writer worker per region; multiple regions run in parallel, work inside one region is serial.
 - Connected space across region boundaries is not merged into one group.
-- **Remaining performance costs**: whole-wall batch builds are dominated by placement scanning; `shell200` per-block wall destroy totals 526.6 ms with a few true-split heavy-tail steps; `shell128` single-cell A+1, shadow repair and per-block shell build carry residuals; whole-wall, row and random-batch builds showed high absolute times under concurrent load this round; fragmented pages, small groups, long thin channels and random per-block shell destruction are more expensive. `shell200` per-block shell destroy, long 1×1 channels, dispersed multi-hole layouts and 2 GB whole-wall true-split memory have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) and [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11.
-- **Verification scope**: all 172 automated tests pass; standalone smoke 38/38, 17 geometries and R512 were rerun on the final engine; first-round Paper live smoke passed selftest 8/8, auditdeep and pause+notify coalescing; the final matrix of the second-round high-load stress run is still being completed, and [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) is authoritative.
+- **Remaining performance costs**: whole-wall batch builds are dominated by placement scanning; `shell200` block-by-block wall dismantle totals 526.6 ms with a few large-group-split heavy-tail steps; `shell128` single-cell A+1, outer-shell breach repair and block-by-block shell build carry residuals; whole-wall, row and random-batch builds showed high absolute times under concurrent load; fragmented pages, small groups, long thin channels and random block-by-block shell destruction are more expensive. `shell200` block-by-block shell dismantle, long 1×1 channels, dispersed multi-hole layouts and 2 GB whole-wall large-group-split memory have no formal measurement yet. See [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) and [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11.
+- **Verification scope**: all 172 automated tests pass; standalone smoke 38/38, 17 geometries and R512 were rerun on the final engine; first-round Paper live smoke passed selftest 8/8, auditdeep and pause+notify coalescing; the second-round high-load stress run is complete – see [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md), which also verifies the audit and status diagnostic fixes of the final release jar `F910CD9E…`.
 - **Not yet covered**: no offline v1→v2 group-archive migration tool; `TOPOLOGY_PENDING` and `BOUNDARY_PENDING` are not enabled; 1×1 tube-array timing only has page statistics; mod-side interior single-cell, whole-wall and door scenarios have no harness.
 - **Localisation**: `zh-CN`, `zh-TW` and `en` presets; low-level debug, benchmark, `selftest`, `audit` and `glass` technical output stays in English fields.
 - `PENDING` reasons remain the existing set such as `STALE_REVISION`; world edits pending in the plugin’s event bridge are not part of the accepted revision; queries answer for the published revision.
 - The complex-page threshold is fixed at `k≥9`, from `MAX_MULTI_COMPONENTS=8`; 9–16-component pages are handled as complex pages. Threshold and hysteresis changes are left for measurement.
-- `selftest` relies on a zero baseline; it does not apply in regions with A groups or when the test area is outside a loaded region.
+- `selftest` relies on an initial A count of zero; it does not apply in regions with A groups or when the test area is outside a loaded region.
 - Under takeover mode, `sbm-load` and `archiveload` are disabled and a fresh world scan is required; this follows from binding policy to archives.
 - `starbeam-core`, `starbeam-seal` and `starbeam-reference` are early contracts and reference implementations; the current engine lives in `starbeam-engine`.
 
@@ -377,10 +417,10 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 
 | Topic | Read |
 |---|---|
-| Current quick reference and performance data | [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) |
+| Current quick reference and large-span performance data | [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) |
 | Round 2 full benchmarks, A/B, per-block percentiles and limits | [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md), [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md), [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md) |
 | Player, server-owner and developer guide | [GUIDE.md](GUIDE.md) |
-| Why it is fast and where costs remain | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
+| Why large-span structures are fast and where costs remain | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
 | 1.1 architecture and decisions | [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md), [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md) |
 | Round 2 algorithms: Path B, fast negation, A+ incremental updates | [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md) |
 | Migration, compatibility and pending measurements | [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md) |
@@ -390,7 +430,7 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 | Geometry probe and page-topology statistics | [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
 | Paper live records | [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md), [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) |
 | Version history and upgrade notes | [CHANGELOG.md](CHANGELOG.md) |
-| Space-mod source audit | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
+| Audit record for the space-mod comparison | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
 | 1.0-era historical records | [SHAPE_BENCH.md](SHAPE_BENCH.md), [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md), [benchmarks/](benchmarks/README.md) |
 
 ---
@@ -400,7 +440,7 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 - Starbeam source and documentation are licensed under **GNU GPL v3.0 or later**, `GPL-3.0-or-later`; see [LICENSE](LICENSE). Copyright (C) 2026 Tenfrend_b and Starbeam contributors.
 - Rationale: Paper and the Paper API are GPL-3.0; CoreProtect is Artistic-2.0 and BentoBox is EPL-2.0. The latter two are optional integrations compiled as `provided`, not bundled and not modified, which is compatible with GPL-3.0-or-later.
 - The repository does not bundle third-party jars. Maven resolves dependencies from [PaperMC](https://repo.papermc.io/repository/maven-public/), [CodeMC BentoBox](https://repo.codemc.io/repository/bentoboxworld/) and [PlayPro CoreProtect](https://maven.playpro.com).
-- Full third-party components, licence links, the AirRide particle convention and space-mod audit references are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). BentoBox, BSkyBlock, CoreProtect, Paper, FAWE, WorldEdit, PlaceholderAPI, LuckPerms, Vault, EssentialsX, Chunky, spark, Oxygen System, Cosmonautics, Towny, GriefPrevention, Lands, Residence, Slimefun and AirRide belong to their respective authors or projects; Starbeam is not affiliated with or endorsed by them.
+- Full third-party components, licence links and space-mod audit references are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). BentoBox, BSkyBlock, CoreProtect, Paper, FAWE, WorldEdit, PlaceholderAPI, LuckPerms, Vault, EssentialsX, Chunky, spark, Oxygen System, Cosmonautics, Towny, GriefPrevention, Lands, Residence and Slimefun belong to their respective authors or projects; Starbeam is not affiliated with or endorsed by them.
 - The space-mod comparison is based on a static audit of public source; no mod code is copied or relicensed. Fixed commits and source references are in [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md).
 
 ---
