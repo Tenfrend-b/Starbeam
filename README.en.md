@@ -293,7 +293,7 @@ Starbeam’s working principle differs from other plugins: it first **finds regi
 - **Whole region, any position, many groups**: no oxygen machine is required; one region can contain any number of disconnected rooms, ducts and cavities; `groups()` lists them all.
 - **Freshness and explicit state**: revision/epoch freshness gates; `PENDING` explicitly means the answer has not caught up; backlog coalesces to the final state and never diffs a stale StarMap.
 - **Programmable and extensible**: Paper plugin API, multiple regions, archives, takeover oracle, visualisation, audits and per-edit tracking; not limited to oxygen machines.
-- **Idle cost**: no periodic scans when nothing changes.
+- **Idle cost**: no periodic scans when nothing changes, so there is no ongoing CPU cost; however, the StarMap, group index and page structures stay resident in memory, so memory usage remains.
 
 Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
 
