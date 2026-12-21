@@ -10,12 +10,12 @@
 - **主报告**：[`results/v1.1/ROUND2_BENCH.md`](results/v1.1/ROUND2_BENCH.md)（17 形状全动作、逐块分位、快速批、压力、A/B、局限）。
 - **场景说明**：[`results/v1.1/SCENARIOS.md`](results/v1.1/SCENARIOS.md)（群 vs 空气团术语；17 形状 + 葡萄形/方环/圆环/球/R512；逐块施工/拆除全分位；模组最小上限 17×4 全量；Paper 压测；standalone vs coupled）。
 - **退化分析**：[`results/v1.1/DEGRADATION.md`](results/v1.1/DEGRADATION.md)（Path B 后真分裂的剩余成本：放置扫描、miss 路径、复杂/稀疏/小群、冷页、随机逐块拆外壳）。
-- **算法**：[`../starbeam/docs/12-round2-algorithms.md`](../starbeam/docs/12-round2-algorithms.md)（Path A vs Path B vs 混合、快否定规则、动态策略、计数器）。
+- **算法**：[`../docs/12-round2-algorithms.md`](../docs/12-round2-algorithms.md)（Path A vs Path B vs 混合、快否定规则、动态策略、计数器）。
 - **第二轮原始数据/源码/冻结 jar/全量表**：[`results/v1.1/bench-round2/`](results/v1.1/bench-round2/)（`Round2Bench.java`、`run-round2.ps1`、`analyze-round2.py`、`ROUND2_TABLES.md`、`lib/`）；Path B 同 bench A/B 与独立复核：[`bench-round2/pathb/`](results/v1.1/bench-round2/pathb/)（`PATHB_REPORT.md`、`pathb-bench-new.txt`、`pathb-bench-old.txt`、`pathb-bench-old-pure11.txt`）。
 - **新引擎/旧基线 CSV**：`results/v1.1/round2_{perf,steps,percentiles}.csv`（旧 1.1-final 基线，517,100 步）、`round2_new_*`（最终引擎同场景）、`round2_new_fn_off_*`（快否定开/关）、`round2_ab_{legacy,stream,parallel,auto}_*`（路径 A 策略 A/B）；落盘状态以 `bench-round2/` 与 ROUND2_BENCH §9 为准。
 - **模组最小上限全量（17 形状 × 4 模组 + edit 场景）**：[`results/kernel-mincap-all/REPORT.md`](results/kernel-mincap-all/REPORT.md)（`mincap_all.csv`、`mincap_all_runs.csv`、`tables/`）。**仍有诚实缺口**：模组 harness 没有室内单格编辑、整墙、门洞负载；`batch_wall` 是“最近 K 个 top-skin 格”而**不是连续 16×16**；部分 shells `rate_sweep`/beyond `toggle_1` 因时间盒跳过（REPORT §5.1）。
 - **Paper 最终版高负载压测**：[`results/v1.1/stress-live/REPORT.md`](results/v1.1/stress-live/REPORT.md)（backlog/pending/queue、长墙逐块、pause+resume、oracle/audit、无 watchdog；standalone vs coupled CSV）。
-- **无服务端 standalone**：[`../starbeam/starbeam-standalone/README.md`](../starbeam/starbeam-standalone/README.md) 与 `starbeam-standalone/results/`（17 形状 `geometries`、`bench`、R512 圆环）。
+- **无服务端 standalone**：[`../starbeam-standalone/README.md`](../starbeam-standalone/README.md) 与 `starbeam-standalone/results/`（17 形状 `geometries`、`bench`、R512 圆环）。
 
 **关键 A/B（同 bench，旧 1024³/base0 摆放；纯 1.1 → flat+快否定 → 路径 B+快否定）**：200³ 门关 690.2 → 59.5 → **1.76 ms**（历史 PERF 216–264）；开门合并 130.4 → 52.0 → **0.100 ms**；整墙恢复 192.7 → 141.0 → **30.7 ms**；整墙分裂 1,506.4 → 757.4 → **438.9 ms**（其中约 328 ms 是放置扫描）；`manifold` 单管切断 41.57 → 17.88 → **0.591 ms**；200³ 逐块砌墙 **441.8 ms** vs 纯 1.1 3,771.4 ms（39,035/39,204 快否定命中；关快否定 18.5 s）。**放置扫描是当前最大剩余项。** 路径 A（STREAM/PARALLEL/AUTO）未进最终，只作对照。
 
@@ -106,7 +106,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File harness\run.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File harness\run.ps1 -Engines starbeam -SkipMerge
 ```
 
-- 需要 JDK 17+（agent 用 Java 21.0.4）；`-Xmx4g -XX:+UseSerialGC`、每 run 后计时外 GC；两个 Starbeam jar 在 `../starbeam/starbeam-{core,engine}/target/`；fastutil 在 `harness/lib/`。  
+- 需要 JDK 17+（agent 用 Java 21.0.4）；`-Xmx4g -XX:+UseSerialGC`、每 run 后计时外 GC；两个 Starbeam jar 在 `../starbeam-{core,engine}/target/`；fastutil 在 `harness/lib/`。  
 - `results/kernel/summary.md` 可用 `bench.Main --mode merge --parts-dir results\kernel\parts` 从分片重建。  
 - Windows PowerShell 5.1 需 `-ExecutionPolicy Bypass`；详细参数/runner 语义/近似见 [`harness/README.md`](harness/README.md)。
 

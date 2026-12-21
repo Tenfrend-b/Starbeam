@@ -84,7 +84,7 @@
 | 单格 A− / 补回单格 | 8.12 / 0.21 | 20.95 / 0.56 | 非分裂 |
 | 全量 resync | 2,623 | 2,657.7 | 含世界重扫+重建 |
 
-> R512 完整阶段、验证（60,148 检查/阶段，0 mismatch）与 solid-rock 对照见 [`../../../starbeam/starbeam-standalone/results/r512-extreme.md`](../../../starbeam/starbeam-standalone/results/r512-extreme.md) 与 [`../../../starbeam/starbeam-standalone/README.md`](../../../starbeam/starbeam-standalone/README.md)。
+> R512 完整阶段、验证（60,148 检查/阶段，0 mismatch）与 solid-rock 对照见 [`../../../starbeam-standalone/results/r512-extreme.md`](../../../starbeam-standalone/results/r512-extreme.md) 与 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)。
 
 ## 4. 合成 / 极端形状（5 个）
 
@@ -124,8 +124,8 @@
 
 ## 6. 入口与脚注
 
-- 完整报告：[`ROUND2_BENCH.md`](ROUND2_BENCH.md)（§9.5 为最终 A+ 修复版全量；§9.3/§9.4 为初版 6B 对照）· 场景说明：[`SCENARIOS.md`](SCENARIOS.md) · 优势边界：[`DEGRADATION.md`](DEGRADATION.md) · 算法：[`../../../starbeam/docs/12-round2-algorithms.md`](../../../starbeam/docs/12-round2-algorithms.md) · 原始数据：[`bench-round2/`](bench-round2/)（`round2_new_*`、`round2_shapes_new_*`、`round2_new_6b9f58f5_*` 初版留档）、`round2_*`（旧 1.1-final 基线）。
+- 完整报告：[`ROUND2_BENCH.md`](ROUND2_BENCH.md)（§9.5 为最终 A+ 修复版全量；§9.3/§9.4 为初版 6B 对照）· 场景说明：[`SCENARIOS.md`](SCENARIOS.md) · 优势边界：[`DEGRADATION.md`](DEGRADATION.md) · 算法：[`../../../docs/12-round2-algorithms.md`](../../../docs/12-round2-algorithms.md) · 原始数据：[`bench-round2/`](bench-round2/)（`round2_new_*`、`round2_shapes_new_*`、`round2_new_6b9f58f5_*` 初版留档）、`round2_*`（旧 1.1-final 基线）。
 - **脚注（残余与旧→新对照）**：旧 1.1-final 与最终引擎的逐项对照见 [`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5、[`ROUND2_TABLES.md`](bench-round2/ROUND2_TABLES.md)；初版 Path B（`6B9F58F5`）的 A+ 回退（如 `shell200` 逐块拆墙 4,970 ms）已由 A+ 增量 block 修复版（`31E58568`）修掉大部分，**不在主表**（初版对照见 ROUND2_BENCH §9.3、[`DEGRADATION.md`](DEGRADATION.md) §二.9）。最终仍存的较慢项：`shell200` 逐块拆墙 527 ms（旧 111 ms，约 4.7×）、`shell128` 单格 A+1 0.43 ms（旧 0.038 ms，约 11×）、`shadow_repair/shell128` 1.37 ms（旧 0.29 ms，约 4.7×）、`shell_perblock_build/shell128` 2,324 ms（旧 1,478 ms，1.57×）；`shell200` 整行批砌 7,692 ms、随机批砌 18,707 ms、整面砌 p50 1,227 ms（本轮同机并发高，稳态可参考 ROUND2_BENCH §9.5 的说明）。
-- standalone 17 形状 `build_batch`（最终版）：`shell200` 13,483 ms、`shell128` 3,550 ms、`shell64` 1,268 ms；`toggle_baseline` p50 1.02–2.44 ms；桥 baseline p50 1.44（小）/1.24 ms（大），coalesced 201/601 events→2 batches 2.77/1.37 ms。见 [`../../../starbeam/starbeam-standalone/README.md`](../../../starbeam/starbeam-standalone/README.md)。
+- standalone 17 形状 `build_batch`（最终版）：`shell200` 13,483 ms、`shell128` 3,550 ms、`shell64` 1,268 ms；`toggle_baseline` p50 1.02–2.44 ms；桥 baseline p50 1.44（小）/1.24 ms（大），coalesced 201/601 events→2 batches 2.77/1.37 ms。见 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)。
 - Paper 最终版高负载压测（[`stress-live/REPORT.md`](stress-live/REPORT.md)，20:08 定稿）：A 版长矩阵 28 个 case 完成（17/17 bench-all、step 17、kbatch、heavy、180 s flood、pauseflood、repair/clear；shell64 62×62 长墙 3,844 块完成，shell128 126×126 跑到 1,154/15,876 块主动停止记为未完成）；B 版 `F910CD9E…` 仅诊断差异，验证 auditdeep ack 4.5 ms、280 次 status 轮询 max 5.9 ms、0 watchdog。核心：`shell200` 基线 24.4 s、flood 3,617 ops / 1,851,904 edits / drain 18.4 s / oracle OK / 0 watchdog；`shell128` 基线 5.54 s、`shell64` 0.77 s；详见 [`SCENARIOS.md`](SCENARIOS.md) §6.1。
 

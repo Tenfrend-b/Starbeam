@@ -2,7 +2,7 @@
 
 Starbeam 是 Paper 1.20.1 上面向超大跨度气密结构的实时维护与判定引擎。当前 1.1 的大跨度能力与高性能来自一组相互配合的设计：把气密判定写成适合增量维护的数据结构，把改动限制在受影响的 16³ 页与 ownership block 内，用局部见证跳过大多数单格删除的精确计算，把新增与合并做成页内块更新，并让群的边界与较重计算离开查询和编辑的关键路径。
 
-以下按判定逻辑、数据组织、一次改动的更新路径、性能来源、规模数据与成本边界说明。文中数字来自纯 Java 引擎探针与最终基准，口径见 [ROUND2_PERF_SUMMARY.md](../../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) 与 [ROUND2_BENCH.md](../../benchmark-suite/results/v1.1/ROUND2_BENCH.md)。
+以下按判定逻辑、数据组织、一次改动的更新路径、性能来源、规模数据与成本边界说明。文中数字来自纯 Java 引擎探针与最终基准，口径见 [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) 与 [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)。
 
 ## 1. 气密判定的主要逻辑
 
@@ -226,7 +226,7 @@ A+ 增量 block 修复解决了初版 Path B 的最大回退：新增 A 格只�
 - **冷启动**：首次加载区域需要完整世界扫描并在主线程加载 chunk；`.sbm` warm-load 与懒加载可以缓解，首次建立仍有成本。
 - **内存**：A 集驻留内存，块结构与页拓扑增加开销。1024³ 稠密页的理论上限约 9 GiB，实际承载取决于堆与形状。
 - **单写者**：每区域串行；多区域可以并行，单区域内部不并行执行批次。
-- **未覆盖与未测量**：`shell200` 逐块外壳拆、长细 1 格通道、分散多洞、2 GB 堆下整墙真分裂内存尚无正式测量；R512 仅在 standalone 运行；Paper 实机高负载压测的最终矩阵仍在完成中，以 [stress-live/REPORT.md](../../benchmark-suite/results/v1.1/stress-live/REPORT.md) 为准。
+- **未覆盖与未测量**：`shell200` 逐块外壳拆、长细 1 格通道、分散多洞、2 GB 堆下整墙真分裂内存尚无正式测量；R512 仅在 standalone 运行；Paper 实机高负载压测的最终矩阵仍在完成中，以 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) 为准。
 - **口径**：探针在共享机器上运行，样本数与负载见报告；`verify`、oracle、`boundaryOf` 是诊断，不是生产路径。Paper 实机包含搭房、事件、调度与等待，不能与引擎内单次调用直接相减或相除。
 
 ## 6. 延伸阅读
@@ -234,9 +234,9 @@ A+ 增量 block 修复解决了初版 Path B 的最大回退：新增 A 格只�
 - [GUIDE.md](../GUIDE.md)：玩家、服主与开发者使用说明。
 - [docs/12-round2-algorithms.md](12-round2-algorithms.md)：路径 B、快否定、A+ 增量块更新与 A/B 口径。
 - [docs/10-v1.1-architecture.md](10-v1.1-architecture.md) 与 [ADR-010](adr/ADR-010-tree-free-flood-v1.1.md)：1.1 架构与决策。
-- [ROUND2_PERF_SUMMARY.md](../../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)：最终引擎性能速查。
-- [ROUND2_BENCH.md](../../benchmark-suite/results/v1.1/ROUND2_BENCH.md)：完整基准、A/B、逐块分位与限制。
-- [DEGRADATION.md](../../benchmark-suite/results/v1.1/DEGRADATION.md)：优势边界与剩余成本。
+- [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)：最终引擎性能速查。
+- [ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)：完整基准、A/B、逐块分位与限制。
+- [DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)：优势边界与剩余成本。
 - [IMPLEMENTATION.md](../IMPLEMENTATION.md)：实现结构与性能工程记录。
 - [MAINTAINING.md](../MAINTAINING.md)：不变量、模块地图与发版流程。
 - [SealEngine.java](../starbeam-engine/src/main/java/dev/starbeam/engine/SealEngine.java) 与 [PageBlocks.java](../starbeam-engine/src/main/java/dev/starbeam/engine/PageBlocks.java)：块图洪水、快否定与页内块结构。

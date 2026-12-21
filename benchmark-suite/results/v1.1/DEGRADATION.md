@@ -4,7 +4,7 @@
 > 本文分析这套做法在哪些情况下会退化到和原始逐格洪水同一个量级，甚至更慢；并说明第二轮（路径 B 两级归属 + 快否定）把哪些成本降下来了、哪些还没有。  
 > 这里的“原始洪水”指：不建页内关系，直接从种子出发逐格检查六个相邻格，直到走完需要的范围。它是精确算法；1.1 也是精确算法。差别在**每次要做多少工作**。
 >
-> 配套：[SCENARIOS.md](SCENARIOS.md)（形状、动作与受影响范围）、[ROUND2_BENCH.md](ROUND2_BENCH.md)（第二轮全部数字与 A/B）、[PERF.md](PERF.md)（第一轮 200³ / shell 详细实测）、[12-round2-algorithms.md](../../../starbeam/docs/12-round2-algorithms.md)（路径 A/B、快否定与动态策略）、`round2_percentiles.csv` / `round2_steps.csv`（基线）、`round2_new_*`（最终引擎）、代码：`../../../starbeam-twolevel/starbeam-engine/src/main/java/dev/starbeam/engine/SealEngine.java`（最终合入 `starbeam/` 后路径相同）。
+> 配套：[SCENARIOS.md](SCENARIOS.md)（形状、动作与受影响范围）、[ROUND2_BENCH.md](ROUND2_BENCH.md)（第二轮全部数字与 A/B）、[PERF.md](PERF.md)（第一轮 200³ / shell 详细实测）、[12-round2-algorithms.md](../../../docs/12-round2-algorithms.md)（路径 A/B、快否定与动态策略）、`round2_percentiles.csv` / `round2_steps.csv`（基线）、`round2_new_*`（最终引擎）、代码：`../../../starbeam-twolevel/starbeam-engine/src/main/java/dev/starbeam/engine/SealEngine.java`（最终合入 `starbeam/` 后路径相同）。
 >
 > **两轮口径**：第一轮数字来自 1.1-final（`V11Bench` 的旧摆放：`shell200` 1024³/base0）；第二轮 Path B 的绝对值来自 `TwoLevelBench`（同旧摆放）与 `Round2Bench`（官方摆放：`shell200` 208³/base2）。摆放/页对齐不同，跨表只比量级与相对关系；**同表同轮**的对照才可靠。
 

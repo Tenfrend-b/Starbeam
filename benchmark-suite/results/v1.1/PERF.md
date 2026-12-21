@@ -5,7 +5,7 @@
 > - [`ROUND2_BENCH.md`](ROUND2_BENCH.md)（第二轮主报告：17 形状全动作、逐块分位、快速批、压力、优化引擎 A/B；全部数字的入口）
 > - [`SCENARIOS.md`](SCENARIOS.md)（场景说明：17 形状 + 葡萄形/方环/圆环/球/R512 + 模组最小上限全量 + Paper 压测 + standalone）
 > - [`DEGRADATION.md`](DEGRADATION.md)（第二轮更新：路径 B 后真分裂的剩余成本、放置扫描、复杂页/小群边界）
-> - [`../../../starbeam/docs/12-round2-algorithms.md`](../../../starbeam/docs/12-round2-algorithms.md)（路径 A/B/混合、快否定规则与动态策略）
+> - [`../../../docs/12-round2-algorithms.md`](../../../docs/12-round2-algorithms.md)（路径 A/B/混合、快否定规则与动态策略）
 > - 数据：`round2_perf.csv` / `round2_steps.csv` / `round2_percentiles.csv`（旧 1.1-final 基线）、`round2_new_*`（最终引擎同场景）、`round2_new_fn_off_*`（快否定开/关）、`round2_ab_*`（split 策略 A/B）；全部在 `bench-round2/` 生成。
 > **两轮摆放不同，绝对数字不能直接相减**；本文第一轮的 200³ 数字（2.68 ms 拆壳、596–827 ms 整墙、216–264 ms 门关等）与新一版数字只作量级/机制对照。第一轮结论与文件保持不变，文末只追加了第二轮索引与关键变化。
 
@@ -411,6 +411,6 @@
 2. **快否定（fast negation）**：单格 A− 先用 26 邻域 3×3×3 壳证明“不分裂”，成功则跳过 split flood 与页重分区；`shell200` 室内放 1 格 **0.014 ms**、`shell64` **0.010 ms**（第一轮约 0.10–0.20 ms）。逐块砌墙 48³ 2,116 步中 2,107 命中 / 9 未命中（99.57%）；但关门块/最后一块仍是真分裂（`max` 长尾不消失）。
 3. **逐块砌墙/拆墙、快速批、门与压力全部补齐**：17 形状逐块隔墙有序+随机、逐块外壳、快速整行/随机批/整批、门开/关、重复开关门/整墙、长跑随机单格；每步 `min/p50/p70/p80/p95/p99/max` 见 SCENARIOS §3 与 `round2_percentiles.csv`。
 4. **口径提醒**：本文第一轮是旧摆放；第二轮是官方摆放（`shell200` 208³/base2、2,197 非空页）。**两轮绝对值不能直接相减**；同轮旧/新、FN 开/关、策略之间的相对差才可靠。
-5. **新形状**：葡萄形、方环/圆环/球（直径 16–200）、R512 圆环（standalone 独立）见 [`SCENARIOS.md`](SCENARIOS.md) §1.2；Paper 最终版高负载压测见 [`stress-live/REPORT.md`](stress-live/REPORT.md)；无服务端 standalone 见 [`../../../starbeam/starbeam-standalone/README.md`](../../../starbeam/starbeam-standalone/README.md)。
+5. **新形状**：葡萄形、方环/圆环/球（直径 16–200）、R512 圆环（standalone 独立）见 [`SCENARIOS.md`](SCENARIOS.md) §1.2；Paper 最终版高负载压测见 [`stress-live/REPORT.md`](stress-live/REPORT.md)；无服务端 standalone 见 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)。
 
 > **最终状态（19:31:24）**：`SealEngine` `31E58568…D206`（Path B + 快否定 + **A+ 增量 block 修复**），172 tests；官方摆放全量 `round2_new_*` 与旧→最终对照见 [`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5；只列数字的速查表见 [`ROUND2_PERF_SUMMARY.md`](ROUND2_PERF_SUMMARY.md)。上面第 2–4 条的“TwoLevelBench / 初版”数字是 A+ 修复前的同 bench 结果；A+ 修复后逐块拆墙等已回到旧量级（`shell200` 逐块拆墙 526.6 ms、单格 A+1 0.011 ms；详见 §9.5）。
