@@ -1,0 +1,1275 @@
+{
+  "generated_by": "bench.Main --mode export-geometries",
+  "preset": "full",
+  "tick_protocol": "Each tick: preTick (beyond-oxygen deferred bake) -> apply edits to shared world -> onEdits (Starbeam applyChanges; beyond-oxygen dirty) -> tick (GC5 every 20, AdAstra every 100, Northstar processSeal every tick, naive on edit ticks). Before a non-baseline scenario every runner runs unrecorded setup to align its schedule so main tick 0 is a work/schedule tick; see README.",
+  "workloads": [
+    {
+      "geometry": "box5",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 25,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 25,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 25,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "box8",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 64,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 64,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 64,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "box10",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=100"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=100"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=16",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 320,
+          "edits_per_tick": "16",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "r=16 distinct top skin cells toggled per tick; 20 ticks; topSkin=100"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=64",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 1280,
+          "edits_per_tick": "64",
+          "effective_k": 0,
+          "top_skin_cells": 100,
+          "note": "r=64 distinct top skin cells toggled per tick; 20 ticks; topSkin=100"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=1",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 6,
+          "edits_per_tick": "1",
+          "effective_k": 1,
+          "top_skin_cells": 100,
+          "note": "K=1 (effective 1 of 100 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=8",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 48,
+          "edits_per_tick": "8",
+          "effective_k": 8,
+          "top_skin_cells": 100,
+          "note": "K=8 (effective 8 of 100 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 100,
+          "note": "K=64 (effective 64 of 100 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 600,
+          "edits_per_tick": "100",
+          "effective_k": 100,
+          "top_skin_cells": 100,
+          "note": "K=256 (effective 100 of 100 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 100,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=1024",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 1024,
+          "edits_per_tick": "1024",
+          "effective_k": 1024,
+          "top_skin_cells": 100,
+          "note": "K=1024 same-class edits in one tick: 512 PASSABLE->PASSABLE + 512 BARRIER->BARRIER (effective 1024); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "box12",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 144,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 144,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 144,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "box16",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=256"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=256"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=16",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 320,
+          "edits_per_tick": "16",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "r=16 distinct top skin cells toggled per tick; 20 ticks; topSkin=256"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=64",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 1280,
+          "edits_per_tick": "64",
+          "effective_k": 0,
+          "top_skin_cells": 256,
+          "note": "r=64 distinct top skin cells toggled per tick; 20 ticks; topSkin=256"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=1",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 6,
+          "edits_per_tick": "1",
+          "effective_k": 1,
+          "top_skin_cells": 256,
+          "note": "K=1 (effective 1 of 256 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=8",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 48,
+          "edits_per_tick": "8",
+          "effective_k": 8,
+          "top_skin_cells": 256,
+          "note": "K=8 (effective 8 of 256 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 256,
+          "note": "K=64 (effective 64 of 256 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 1536,
+          "edits_per_tick": "256",
+          "effective_k": 256,
+          "top_skin_cells": 256,
+          "note": "K=256 (effective 256 of 256 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 256,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=1024",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 1024,
+          "edits_per_tick": "1024",
+          "effective_k": 1024,
+          "top_skin_cells": 256,
+          "note": "K=1024 same-class edits in one tick: 512 PASSABLE->PASSABLE + 512 BARRIER->BARRIER (effective 1024); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "box18",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 324,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 324,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 324,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "box32",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 1024,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 1024,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 1024,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 20 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "shell64",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 3844,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 3844,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 3844,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 20 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 3844,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=3844"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 3844,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=3844"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 3844,
+          "note": "K=64 (effective 64 of 3844 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 3844,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "shell128",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 15876,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 15876,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 15876,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 20 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 15876,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=15876"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 15876,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=15876"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 15876,
+          "note": "K=64 (effective 64 of 15876 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 1536,
+          "edits_per_tick": "256",
+          "effective_k": 256,
+          "top_skin_cells": 15876,
+          "note": "K=256 (effective 256 of 15876 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 15876,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "shell200",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 39204,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 39204,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 39204,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 20 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 39204,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=39204"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 39204,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=39204"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 39204,
+          "note": "K=64 (effective 64 of 39204 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 1536,
+          "edits_per_tick": "256",
+          "effective_k": 256,
+          "top_skin_cells": 39204,
+          "note": "K=256 (effective 256 of 39204 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 39204,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "hall_x",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "hall_y",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 49,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 49,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 49,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "hall_z",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 441,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "sphere9",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 253,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 253,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 253,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "utube",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 153,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 153,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 153,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        }
+      ]
+    },
+    {
+      "geometry": "net4",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=504"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=504"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=16",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 320,
+          "edits_per_tick": "16",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "r=16 distinct top skin cells toggled per tick; 20 ticks; topSkin=504"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=64",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 1280,
+          "edits_per_tick": "64",
+          "effective_k": 0,
+          "top_skin_cells": 504,
+          "note": "r=64 distinct top skin cells toggled per tick; 20 ticks; topSkin=504"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=1",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 6,
+          "edits_per_tick": "1",
+          "effective_k": 1,
+          "top_skin_cells": 504,
+          "note": "K=1 (effective 1 of 504 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=8",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 48,
+          "edits_per_tick": "8",
+          "effective_k": 8,
+          "top_skin_cells": 504,
+          "note": "K=8 (effective 8 of 504 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 504,
+          "note": "K=64 (effective 64 of 504 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 1536,
+          "edits_per_tick": "256",
+          "effective_k": 256,
+          "top_skin_cells": 504,
+          "note": "K=256 (effective 256 of 504 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 504,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=1024",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 1024,
+          "edits_per_tick": "1024",
+          "effective_k": 1024,
+          "top_skin_cells": 504,
+          "note": "K=1024 same-class edits in one tick: 512 PASSABLE->PASSABLE + 512 BARRIER->BARRIER (effective 1024); barrier bitmap unchanged"
+        }
+      ]
+    },
+    {
+      "geometry": "dumbbell",
+      "preset": "full",
+      "workloads": [
+        {
+          "scenario": "baseline",
+          "param": "",
+          "main_ticks": -1,
+          "baseline_ticks": "until first Northstar scan completes (cap 40; actually dynamic)",
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "initial index build / first full scan"
+        },
+        {
+          "scenario": "idle_1s",
+          "param": "",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 0,
+          "edits_per_tick": "0",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "20 idle ticks, no edits"
+        },
+        {
+          "scenario": "toggle_1",
+          "param": "",
+          "main_ticks": 100,
+          "baseline_ticks": 0,
+          "edits_total": 100,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "top-centre skin cell: remove on even ticks, restore on odd ticks; 100 ticks"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=1",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 20,
+          "edits_per_tick": "1",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "r=1 distinct top skin cells toggled per tick; 20 ticks; topSkin=275"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=4",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 80,
+          "edits_per_tick": "4",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "r=4 distinct top skin cells toggled per tick; 20 ticks; topSkin=275"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=16",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 320,
+          "edits_per_tick": "16",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "r=16 distinct top skin cells toggled per tick; 20 ticks; topSkin=275"
+        },
+        {
+          "scenario": "rate_sweep",
+          "param": "r=64",
+          "main_ticks": 20,
+          "baseline_ticks": 0,
+          "edits_total": 1280,
+          "edits_per_tick": "64",
+          "effective_k": 0,
+          "top_skin_cells": 275,
+          "note": "r=64 distinct top skin cells toggled per tick; 20 ticks; topSkin=275"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=1",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 6,
+          "edits_per_tick": "1",
+          "effective_k": 1,
+          "top_skin_cells": 275,
+          "note": "K=1 (effective 1 of 275 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=8",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 48,
+          "edits_per_tick": "8",
+          "effective_k": 8,
+          "top_skin_cells": 275,
+          "note": "K=8 (effective 8 of 275 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=64",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 384,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 275,
+          "note": "K=64 (effective 64 of 275 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_wall",
+          "param": "K=256",
+          "main_ticks": 6,
+          "baseline_ticks": 0,
+          "edits_total": 1536,
+          "edits_per_tick": "256",
+          "effective_k": 256,
+          "top_skin_cells": 275,
+          "note": "K=256 (effective 256 of 275 top skin cells): remove batch on even ticks, restore on odd ticks, 3 cycles (6 ticks)"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=64",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 64,
+          "edits_per_tick": "64",
+          "effective_k": 64,
+          "top_skin_cells": 275,
+          "note": "K=64 same-class edits in one tick: 32 PASSABLE->PASSABLE + 32 BARRIER->BARRIER (effective 64); barrier bitmap unchanged"
+        },
+        {
+          "scenario": "batch_same_class",
+          "param": "K=1024",
+          "main_ticks": 1,
+          "baseline_ticks": 0,
+          "edits_total": 1024,
+          "edits_per_tick": "1024",
+          "effective_k": 1024,
+          "top_skin_cells": 275,
+          "note": "K=1024 same-class edits in one tick: 512 PASSABLE->PASSABLE + 512 BARRIER->BARRIER (effective 1024); barrier bitmap unchanged"
+        },
+        {
+          "scenario": "dumbbell_plug",
+          "param": "20cycles",
+          "main_ticks": 40,
+          "baseline_ticks": 0,
+          "edits_total": 360,
+          "edits_per_tick": "9",
+          "effective_k": 9,
+          "top_skin_cells": 275,
+          "note": "all 9 plug cells removed on even ticks, restored on odd ticks; 20 cycles (40 ticks)"
+        }
+      ]
+    }
+  ]
+}
