@@ -1,5 +1,6 @@
 # 协作简报（内部基线，已归档）
 
+> **1.1 状态（2026-12-21）：历史文件。** 1.1 已改为无树 16³ 小群分量图 + 群内多源洪水；现行设计见 [docs/10](10-v1.1-architecture.md)、[ADR-010](adr/ADR-010-tree-free-flood-v1.1.md)，实现见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)。  
 > **历史文件 / 非最终设计。** 这是第一轮并行设计启动时的内部共同基线，用于保留最初的假设与任务分工；**不要按它实现**。  
 > 最终结论以 [README](../README.md)、[00 需求与决策](00-requirements-and-decisions.md)、[01 形式化规格](01-formal-spec.md) 为准。  
 > 本简报中的以下初始表述已在审查后**勘误**：  

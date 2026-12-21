@@ -1,5 +1,7 @@
 # 07 · 问题答复记录与剩余待确认（2026-12-19 用户答复）
 
+> **1.1 状态（2026-12-21）— 历史文档：** Q-08（树方案）已由用户 1.1 方向推翻并 **被 [ADR-010](adr/ADR-010-tree-free-flood-v1.1.md) 取代**；本文其余答复（Q-01…Q-07、Q-09…Q-13）仍有效。1.1 待实测/待决项见 [docs/11](11-v1.1-migration-and-plan.md) §6。
+
 > 状态：2026-12-19 用户已逐项回答 Q-01 至 Q-13；**Q-08 的树方案已于同日晚些时候详细论述并确认**（[ADR-009](adr/ADR-009-tree-driven-split.md)）。本文件记录答复、已落实的决策与仍需后续实现确认的少数事项。  
 > 用法：新的问题若出现，继续按编号追加；已答复项不再重复询问。  
 > 关联：[00 需求与决策](00-requirements-and-decisions.md) · [01 形式化规格](01-formal-spec.md) · [02 存储](02-starmap-and-column.md) · [03 气密群](03-seal-groups.md) · [04 并发与集成](04-concurrency-and-integration.md) · [05 性能与验证](05-performance-and-validation.md) · [06 技术调研](06-technology-research.md) · [ADR-006](adr/ADR-006-binary-whole-set.md) · [ADR-007](adr/ADR-007-group-archive.md) · [ADR-008](adr/ADR-008-resident-domain.md) · [ADR-009](adr/ADR-009-tree-driven-split.md)

@@ -1,5 +1,7 @@
 # ADR-005 · 合并双路径：分裂验证用临时群 `B∩A`，增量/批量/重建用 `ΔA+` 并集，装配期按实测路由
 
+> **1.1 状态（2026-12-21）— 已被取代（1.0 历史）：** 本文的双合并路径（`provisional-contact` / `normalized-delta-union`、`MergeRouteProfile`、`SPLIT_GATE`/`ADDITION` 路由）在 1.1 已退役；1.1 合并/创建 = A+ 新格连通块 + 邻接旧群并查集，分裂 = 页内分量图 + 群内多源高级洪水（无树、B 不进入分裂/合并路径）。见 [ADR-010](ADR-010-tree-free-flood-v1.1.md)、[docs/10](../10-v1.1-architecture.md)。保留为 1.0 历史。
+
 > 状态：**方向已采纳（第三轮，2026-12-19）；第四轮由 [ADR-006](ADR-006-binary-whole-set.md) 修订；Q-08 由 [ADR-009](ADR-009-tree-driven-split.md) 修订**——删除 UNKNOWN；B 改为整组生成；路径 A 改为整组跨标签邻接接触验证，**不再逐块构造 B**；**树方案为主：`SPLIT_GATE`/`ADDITION` 初始默认均为 A（provisional-contact；树切/新树 + B∩A 合并），路径 B 为替代/批量/重建；旧 R0 BFS 为兜底/校验**。本 ADR 的“逐块完整 B / 逐块 B 重算 / split gate 按块 B”段落仅作历史；本 ADR 中与 ADR-009 冲突的“初始默认 ADDITION→B / 树仅候选”等段落以 ADR-009 为准；双路径、每合并操作两路径、装配期路由机制保留。两条路径的代码、性能与最终路由【未实现】【待实测】。  
 > 相关：[01 §4.2/§4.4](../01-formal-spec.md)、[03 §5.8](../03-seal-groups.md)、[05 §5.12、§8](../05-performance-and-validation.md)、[ADR-002](ADR-002-a-b-semantics.md)、[ADR-004](ADR-004-dynamic-connectivity-mvp.md)、[ADR-006](ADR-006-binary-whole-set.md)、[ADR-009](ADR-009-tree-driven-split.md)  
 > 关系：补充并细化 [ADR-004](ADR-004-dynamic-connectivity-mvp.md) 决策 3，不改变 A/B/群/SEALED 语义。用户第三轮明确了场景分工与装配期路由，本 ADR 把“两者都可行、等价”落实为两条有明确职责的代码路径。

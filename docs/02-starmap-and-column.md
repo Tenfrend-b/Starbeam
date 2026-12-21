@@ -1,5 +1,7 @@
 # 02 · 星芒地图与 Column 存储设计（StarMap，二值修订版）
 
+> **1.1 状态（2026-12-21）— 历史文档：** `.sbm` v2 与 StarMap/Column 存储**不变**；文中 A 朝向/`armDir`/`A_set`/`A_tree`/ADR-009/群存档 v1 的边界说明已被 [ADR-010](adr/ADR-010-tree-free-flood-v1.1.md) 取代——1.1 无树、群存档为 v2（页拓扑+可选 B 段）。现行见 [docs/10](10-v1.1-architecture.md)、[IMPLEMENTATION.md](../IMPLEMENTATION.md) §2.6。
+
 > **实现现状（2026-12-19 深夜，第二轮性能优化后）：** `BinaryStarMap` + `.sbm` v2（47 测试）已落地；引擎侧新增 `AIndex` 页局部 dense/稀疏混合索引与 c 缓存（详见 [IMPLEMENTATION.md](../IMPLEMENTATION.md) §2），`.sbm` 格式本身不变；A_set/A_tree 不在 `.sbm`。
 
 

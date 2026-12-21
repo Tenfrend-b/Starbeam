@@ -6,7 +6,7 @@
 
   <groupId>dev.starbeam</groupId>
   <artifactId>starbeam-parent</artifactId>
-  <version>1.0</version>
+  <version>1.1</version>
   <packaging>pom</packaging>
 
   <name>Starbeam / 星芒气密引擎</name>
@@ -17,7 +17,10 @@
     <module>starbeam-seal</module>
     <module>starbeam-reference</module>
     <module>starbeam-engine</module>
+    <module>starbeam-bridge</module>
+    <module>starbeam-standalone</module>
     <module>starbeam-paper</module>
+    <module>starbeam-platform</module>
   </modules>
 
   <properties>
@@ -49,6 +52,11 @@
       <dependency>
         <groupId>dev.starbeam</groupId>
         <artifactId>starbeam-engine</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.starbeam</groupId>
+        <artifactId>starbeam-bridge</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

@@ -15,7 +15,6 @@ Starbeam is a Paper plugin. Paper/Paper API is GPL-3.0, so a GPL-3.0-or-later pl
 | CoreProtect 25.0 (`net.coreprotect:coreprotect`) | Optional compile-time `provided`; loaded only when CoreProtect is installed | Artistic-2.0 | <https://modrinth.com/plugin/coreprotect> · <https://github.com/PlayPro/CoreProtect> |
 | JUnit Jupiter 5.12.2 | Test only (`test` scope); not distributed | EPL-2.0 | <https://github.com/junit-team/junit5> |
 | Maven plugins (compiler/surefire/shade/jar/resources) | Build-time only; not distributed | Apache-2.0 (mostly) | <https://maven.apache.org/> |
-| AirRide | Separate plugin by the same author; **not bundled**. Starbeam's `/starbeam viz` uses the same stable single `END_ROD` particle convention as AirRide's `SlopeService$ParticleBatch` (`count=1, offset=0, speed=0`), by the author's direction | Author's own plugin | Not included in this repository |
 
 No third-party jar files are redistributed in this repository. The previous local `libs/` directory (BentoBox/CoreProtect jars used for an offline build) has been removed from the public tree; Maven resolves these artifacts from the repositories declared in [`starbeam-paper/pom.xml`](starbeam-paper/pom.xml):
 

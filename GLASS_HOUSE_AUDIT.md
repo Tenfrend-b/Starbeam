@@ -1,5 +1,7 @@
 # 玻璃房密封性后台审计与逐操作性能分析（Jupiter / Tenfrend_b）
 
+> **状态：1.0 实机历史数据（2026-12-20；树实现时期）。** 审计的 A/群/SEALED 语义在 1.1 未变，但 1.1 已移除树并改用 16³ 页分量图/洪水、群存档 v2、API root/anchor 移除；文中的树/根/锚/旧性能数字是 1.0 baseline，不是 1.1 结果。1.1 尚未在 Jupiter 全量复跑；1.1 证据见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) 与待出的 `benchmark-suite/results/v1.1/PERF.md`（仓库外同级工作区）。
+
 数据来源：Jupiter 实机，`bskyblock_world`，Tenfrend_b 岛；`regions.mode: islands`，192×256×192 区域 `[-96..95, -48..207, 704..895]`，`policy.mode: barrier-list`、`barrier-list: [GLASS]`。  
 审计时地图状态：`A=2243, groups=3`；玻璃方块 1693 个，玻璃包围盒 `[-37..4, 78..91, 773..793]`。  
 性能原始数据：[glass-house-placements.csv](benchmarks/glass-house-placements.csv)、[glass-house-batches.csv](benchmarks/glass-house-batches.csv)。测试完成时共计 **2116 次放置事件**（最后 2048 条在 CSV 环形缓冲内）、**2474 个产生 barrier/passable 迁移的事件批次**（含拆除等）。
@@ -37,7 +39,7 @@
 /starbeam viz stop
 ```
 
-- 对每个在线且拥有 `starbeam.admin` 权限的管理员，收集其 **radius 内、已加载区域所有群的全部 A 格**，**每 3 秒（60 tick）**在 **方块中心 `(x+0.5, y+0.5, z+0.5)`** 生成 **白色稳定 `END_ROD`** 粒子（每个 A 格 1 个、count=1/offset=0/speed=0，与 AirRide 玻璃回弹的 `SlopeService` 粒子一致；直接只发给该管理员）。
+- 对每个在线且拥有 `starbeam.admin` 权限的管理员，收集其 **radius 内、已加载区域所有群的全部 A 格**，**每 3 秒（60 tick）**在 **方块中心 `(x+0.5, y+0.5, z+0.5)`** 生成 **白色稳定 `END_ROD`** 粒子（每个 A 格 1 个、count=1/offset=0/speed=0；直接只发给该管理员）。
 - `ghost` 模式额外在“物理封闭内部但非 A”的幽灵空气位置生成 **红色 `REDSTONE` 尘**；本次审计为 0 个，因此这栋房子不会有红点。OPEN 的开放 A 仍显示为白点（例如 g2 的 16 格）；用 `/starbeam groups`/`/starbeam at` 可确认它属于 OPEN 群。
 - 命令只对附近管理员可见；默认半径 24，最大 32（按客户端可视范围限制），粒子列表上限 20,000 格；管理员会收到 A 样本坐标与总数提示。
 - 另提供 `/starbeam glass [radius]`（默认以区域中心、即岛中心为圆心，半径 48）或 `/starbeam glass <x> <y> <z> [radius]` 做上述独立 flood fill 审计，输出与本节相同。

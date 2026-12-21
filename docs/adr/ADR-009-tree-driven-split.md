@@ -1,5 +1,7 @@
 # ADR-009 · 树驱动分裂：带活塞臂朝向的 A 树、B∩A 合并与 A 双视图
 
+> **1.1 状态（2026-12-21）— 已被取代（1.0 历史）：** 用户 1.1 方向已删除全部树概念（`A_tree`/`armDir`/根/锚/父子树/树切/reroot/`B∩A` 合并），改以 16³ 小群分量图 + 群内多源高级洪水；本文仅作 1.0 历史保留。现行见 [ADR-010](ADR-010-tree-free-flood-v1.1.md)、[docs/10](../10-v1.1-architecture.md)、[IMPLEMENTATION.md](../../IMPLEMENTATION.md)。
+
 > 状态：**已采纳（用户 Q-08 详细论述，2026-12-19；本轮仅设计，没有实现/基准）**。  
 > 本 ADR 落实用户提出的树方案，并取代与之冲突的旧条款：树仅作可选索引、分裂必须以 R0 多源 BFS 为主、树切候选只能被 split gate 否决、`ADDITION` 初始默认路径 B 等。  
 > 相关：[00 D-20/D-21/D-28/D-29](../00-requirements-and-decisions.md)、[ADR-005](ADR-005-dual-merge-paths.md)、[ADR-006](ADR-006-binary-whole-set.md)、[ADR-007](ADR-007-group-archive.md)、[01 §4](../01-formal-spec.md)、[03 §5/§6](../03-seal-groups.md)、[04](../04-concurrency-and-integration.md)、[05](../05-performance-and-validation.md)、[07 Q-08](../07-open-questions.md)

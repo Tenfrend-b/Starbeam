@@ -1,5 +1,7 @@
 # 00 · 需求提炼、术语与设计决策
 
+> **1.1 状态（2026-12-21）— 历史文档：** 本文中与树相关的决策（D-06/D-28/D-29、Q-08 树方案、ADR-009 等）已被 [ADR-010](adr/ADR-010-tree-free-flood-v1.1.md) 与 [docs/10](10-v1.1-architecture.md) **取代**，仅作 1.0 历史保留；现行实现见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)。A/B/SEALED 语义与 Q-01…Q-07、Q-09…Q-13 仍有效。1.1 新术语：小群（16³ 页）、小群分量、`SINGLE`/`MULTI`/`COMPLEX`/`UNBUILT`、单腔页（含部分/边缘页）、高级洪水、群存档 v2（不兼容 v1）。
+
 > 项目：**Starbeam / 星芒气密引擎**  
 > 文档状态：第一轮设计基线（v0.1，2026-12-18）；第二/三轮澄清；**第四轮（2026-12-19）二值修订 + 用户 Q-01…Q-13 答复 + Q-08 树驱动分裂方案**（[ADR-006](adr/ADR-006-binary-whole-set.md)、[ADR-007](adr/ADR-007-group-archive.md)、[ADR-008](adr/ADR-008-resident-domain.md)、[ADR-009](adr/ADR-009-tree-driven-split.md)）。凡旧文提及 UNKNOWN/三值/LEAK-UNRESOLVED/逐块 B，均以第四轮为准；**树/分裂以 Q-08/ADR-009 为准，旧 R0 多源 BFS 降为兜底/校验**；用户答复详见 [07](07-open-questions.md)。**实现现状（2026-12-19 晚）：MVP 已落地并通过 Jupiter 实机自测，见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)；本文/其他设计文档中“无实现/无实测”的表述为写作时点状态。**  
 > 范围：需求归纳、术语、架构决策、对原始设想的保留与修正。**本轮不包含生产实现，也不包含任何已测得的性能结论。**  
