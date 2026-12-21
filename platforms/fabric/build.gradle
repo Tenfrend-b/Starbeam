@@ -1,0 +1,183 @@
+// Starbeam 1.1 — Fabric adapter build.
+//
+// Six Loom subprojects, one per supported Minecraft version, all compiling the SAME shared source
+// tree against official Mojang names.
+//
+//   1.20.x  -> Loom remapping plugin (`fabric-loom`), officialMojangMappings(), `remapJar`.
+//              The produced jar is remapped to that version's intermediary namespace.
+//   26.x    -> Loom NON-remapping plugin (`net.fabricmc.fabric-loom`), NO mappings line, plain
+//              `implementation` deps, plain `jar`: Minecraft 26.x ships unobfuscated with Mojang
+//              names and has no Yarn / Intermediary / mapping files, so nothing is remapped.
+//              (Verified: 26.x version JSON has only client/server downloads; Yarn stops at 1.21.11.)
+//
+//   v1_20_1  MC 1.20.1  Fabric API 0.92.13+1.20.1  loader 0.16.14  Java 17  (remap)
+//   v1_20_4  MC 1.20.4  Fabric API 0.97.3+1.20.4   loader 0.16.14  Java 17  (remap)
+//   v1_20_6  MC 1.20.6  Fabric API 0.100.8+1.20.6  loader 0.16.14  Java 21  (remap)
+//   v26_1_2  MC 26.1.2  Fabric API 0.155.5+26.1.2  loader 0.20.1   Java 25  (no-remap)
+//   v26_2    MC 26.2    Fabric API 0.161.2+26.2    loader 0.20.1   Java 25  (no-remap)
+//   v26_3    MC 26.3    Fabric API 0.170.0+26.3    loader 0.20.1   Java 25  (no-remap)
+//
+// Toolchain: Loom 1.20.2 + Gradle 9.9.2 + JDK 25 (JBR 25.0.4.1; see scripts/build-*.ps1). All
+// targets compile with javac 25 using `options.release` = 17 / 21 / 25.
+//
+// Output jars: platforms/fabric/build/Starbeam-1.1-fabric-mc<mc>.jar (engine + platform shaded in).
+// See README.md / BUILD-REPORT.md for exact commands and evidence.
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+}
+
+ext.targets = [
+    v1_20_1: [mc: '1.20.1', api: '0.92.13+1.20.1', loader: '0.16.14', java: 17, remap: true],
+    v1_20_4: [mc: '1.20.4', api: '0.97.3+1.20.4', loader: '0.16.14', java: 17, remap: true],
+    v1_20_6: [mc: '1.20.6', api: '0.100.8+1.20.6', loader: '0.16.14', java: 21, remap: true],
+    v26_1_2: [mc: '26.1.2', api: '0.155.5+26.1.2', loader: '0.20.1', java: 25, remap: false],
+    v26_2: [mc: '26.2', api: '0.161.2+26.2', loader: '0.20.1', java: 25, remap: false],
+    v26_3: [mc: '26.3', api: '0.170.0+26.3', loader: '0.20.1', java: 25, remap: false],
+]
+
+// The pure-Java modules shaded into every mod jar. Rebuild them first from the repo root with:
+//   mvn -o -q -pl starbeam-platform -am package -DskipTests
+ext.shadedJars = [
+    rootProject.file('../../starbeam-core/target/starbeam-core-1.1.jar'),
+    rootProject.file('../../starbeam-engine/target/starbeam-engine-1.1.jar'),
+    rootProject.file('../../starbeam-bridge/target/starbeam-bridge-1.1.jar'),
+    rootProject.file('../../starbeam-platform/target/starbeam-platform-1.1.jar'),
+]
+
+subprojects {
+    def t = rootProject.ext.targets[project.name]
+    if (t == null) {
+        throw new GradleException("No target definition for subproject ${project.name}")
+    }
+    if (t.remap) {
+        apply plugin: 'fabric-loom'
+    } else {
+        apply plugin: 'net.fabricmc.fabric-loom'
+    }
+    apply plugin: 'java'
+
+    group = 'dev.starbeam'
+    version = '1.1.0'
+
+    repositories {
+        maven { url = new File(rootProject.rootDir, '.maven').toURI() }
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://libraries.minecraft.net/' }
+        mavenCentral()
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${t.mc}"
+        if (t.remap) {
+            // 1.20.x: Mojang publishes client/server mapping files; remap to intermediary at build.
+            mappings loom.officialMojangMappings()
+            modImplementation "net.fabricmc:fabric-loader:${t.loader}"
+            modImplementation "net.fabricmc.fabric-api:fabric-api:${t.api}"
+        } else {
+            // 26.x: unobfuscated Minecraft; no mappings, no remapping, plain dependencies.
+            implementation "net.fabricmc:fabric-loader:${t.loader}"
+            implementation "net.fabricmc.fabric-api:fabric-api:${t.api}"
+        }
+        // Pure-Java Starbeam modules, shaded into the mod jar below.
+        implementation files(rootProject.ext.shadedJars)
+    }
+
+    sourceSets {
+        main {
+            // Shared sources + the per-namespace variant:
+            //   src/legacy  -> 1.20.x (Mojmap remapped to intermediary): LevelChunkMixin(boolean), FabricCompat (ResourceLocation, hasPermission(int))
+            //   src/modern  -> 26.x (unobfuscated Mojang names):          LevelChunkMixin(int), FabricCompat (Identifier, PermissionSet)
+            java.srcDirs = ['../src/main/java', t.remap ? '../src/legacy/java' : '../src/modern/java']
+            resources.srcDirs = ['../src/main/resources']
+        }
+    }
+    // Loom 1.20.2 statically remaps Mixin annotations (target class, @Shadow and @Inject descriptor)
+    // during remapJar, so no loom.mixin / refmap configuration is needed (Loom warns if present).
+    // Verified in the remapped 1.20.1 jar: @Mixin -> net/minecraft/class_2818 (LevelChunk),
+    // @Inject -> method_12010(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_2680;.
+
+    java {
+        toolchain {
+            // javac 25 for all targets; per-target bytecode via options.release below.
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = t.java
+        options.compilerArgs += ['-Xlint:deprecation']
+    }
+
+    def apiDep = t.api.tokenize('+')[0]
+    tasks.named('processResources', ProcessResources) {
+        inputs.property 'version', project.version
+        inputs.property 'mc', t.mc
+        inputs.property 'api', t.api
+        inputs.property 'loader', t.loader
+        inputs.property 'java', t.java
+        filesMatching(['fabric.mod.json', 'starbeam.mixins.json']) {
+            expand(
+                version: project.version,
+                mc_version: t.mc,
+                mc_dep: t.mc,
+                loader_version: t.loader,
+                loader_dep: t.loader,
+                java_dep: t.java,
+                fabric_api_version: t.api,
+                fabric_api_dep: apiDep
+            )
+        }
+    }
+
+    // Shade starbeam-core + starbeam-engine + starbeam-platform into the mod jar.
+    tasks.named('jar', Jar) {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        from(rootProject.ext.shadedJars.collect { zipTree(it) }) {
+            exclude 'META-INF/MANIFEST.MF'
+            exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+            exclude 'META-INF/maven/**'
+            exclude 'module-info.class'
+        }
+        manifest {
+            attributes(
+                'Implementation-Title': 'Starbeam Fabric adapter',
+                'Implementation-Version': project.version,
+                'Starbeam-Target-Minecraft': t.mc,
+                'Starbeam-Target-FabricApi': t.api,
+                'Starbeam-Target-FabricLoader': t.loader
+            )
+        }
+    }
+
+    if (project.name == 'v1_20_1') {
+        // Dev-server smoke config: Loom's runServer runs Minecraft 1.20.1 on the Java 17 toolchain
+        // (all compilation uses JDK 25) with a small region + the loopback bridge enabled. Run:
+        //   gradle :v1_20_1:runServer --no-daemon --configure-on-demand
+        // then scripts/runtime-smoke.ps1. See BUILD-REPORT.md.
+        tasks.matching { it.name == 'runServer' }.configureEach { task ->
+            if (task instanceof JavaExec) {
+                task.javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
+                task.jvmArgs '-Dstarbeam.fabric.size=64',
+                        '-Dstarbeam.fabric.region.overworld.size=64',
+                        '-Dstarbeam.fabric.bridgePort=25680',
+                        '-Dstarbeam.fabric.language=en'
+            }
+        }
+    }
+
+    if (t.remap) {
+        // 1.20.x: remapJar remaps to intermediary and writes the deliverable.
+        tasks.named('remapJar') {
+            archiveFileName = "Starbeam-1.1-fabric-mc${t.mc}.jar"
+            destinationDirectory = rootProject.layout.projectDirectory.dir('build')
+        }
+    } else {
+        // 26.x: unobfuscated, the plain jar is the deliverable.
+        tasks.named('jar', Jar) {
+            archiveFileName = "Starbeam-1.1-fabric-mc${t.mc}.jar"
+            destinationDirectory = rootProject.layout.projectDirectory.dir('build')
+        }
+    }
+}

@@ -1,0 +1,23 @@
+# Starbeam 1.1 - NeoForge adapter metadata for Minecraft 1.20.1 (legacy NeoForge 47.1.106).
+# NeoForge 1.20.1 is the Forge-47 fork: it reads META-INF/mods.toml and uses the "forge" mod id.
+modLoader="javafml"
+loaderVersion="[24,)"
+license="GPL-3.0-only"
+issueTrackerURL="https://github.com/StarbeamProject/starbeam/issues"
+
+[[mods]]
+    modId="starbeam"
+    version="1.1"
+    displayName="Starbeam"
+    authors="Starbeam Project"
+    description='''
+    Starbeam 1.1 sealed-volume queries for NeoForge. Embeds the host-neutral Starbeam engine and
+    PlatformHost; exposes StarbeamPlatformAPI and takeover oracles to other mods.
+    '''
+
+[[dependencies.starbeam]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47.1.106,)"
+    ordering="NONE"
+    side="BOTH"

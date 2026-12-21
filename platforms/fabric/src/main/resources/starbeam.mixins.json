@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.starbeam.fabric.mixin",
+  "compatibilityLevel": "JAVA_${java_dep}",
+  "server": [
+    "LevelChunkMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
