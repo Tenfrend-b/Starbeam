@@ -52,6 +52,7 @@
 ### Fabric
 
 - 6 个版本全部构建；1.20.1 在真实 Fabric dev server 上 30/30 smoke 通过：启动扫描、Mixin 对 `LevelChunk.setBlockState` 的全服务端写入监听（RCON `setblock` 3ms 内被查询到，无需玩家事件）、完整 `/starbeam` 命令、多区域、oracle demo、群存档、`.sbm` 367B、perf、glass、viz、audit、stop。
+- 星图与屏障类型均可用 `config/starbeam-fabric.properties` 设置：`starbeam.fabric.regions` / `region.<id>.*` 声明独立星图；`starbeam.fabric.policy.mode` 为 `passable-list`（默认，空气 + `extra-passable` 可通行，其余屏障）或 `barrier-list`（仅 `barrier-list` 中列出的方块是屏障），两个名单均为逗号分隔的注册名，对全部区域生效。8 项策略/配置单测通过；1.20.1 实机 `barrier-list=glass,white_stained_glass,tinted_glass,glass_pane` 下玻璃壳内 SEALED、石头壳内 OPEN，`oracle demo on/off` 可覆盖并恢复。
 - 1.20.x 重映射为 intermediary；26.x 使用官方 Mojang 映射、Loom 非 remap 插件（MC 26.x 已去混淆）。完整共享服务层内嵌。
 - 实机：1.20.1；其余 5 版本编译+jar 静态校验。无真实玩家客户端/粒子目视验证；玩家事件覆盖依赖 Mixin + 事件 + watcher 组合。
 

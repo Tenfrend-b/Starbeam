@@ -35,6 +35,13 @@ import java.util.Set;
  * (the single-region legacy keys keep working). Region extents are rounded up to multiples of 16
  * by {@code RegionSpec}.
  *
+ * <p><b>Barrier classification.</b> {@code starbeam.fabric.policy.mode} is either
+ * {@code passable-list} (default: air plus {@code policy.extra-passable} are PASSABLE, everything
+ * else is a barrier) or {@code barrier-list} (only {@code policy.barrier-list} blocks are
+ * barriers; everything else is PASSABLE). The two block lists are comma-separated registry ids
+ * (namespaced or bare paths such as {@code GLASS}). The policy applies to every region, and
+ * registered {@code BlockStateOracle}s still override it in takeover mode.
+ *
  * <p>All region coordinates are <b>host world coordinates</b>; region-local coordinates are
  * {@code world - origin}. The first enabled region is the primary/default region.
  */
@@ -54,6 +61,9 @@ public final class FabricAdapterConfig {
 
     /** Configured regions (enabled only), in declaration order; never empty when enabled. */
     public final List<RegionConfig> regions;
+
+    /** Global world-default passability policy (barrier-list / passable-list), shared by all regions. */
+    final FabricBlockPolicy policy;
 
     /** Chunks re-checked per server tick per region by the fallback watcher; 0 disables it. */
     public final int chunkScanPerTick;
@@ -156,6 +166,20 @@ public final class FabricAdapterConfig {
             this.sizeZ = gz;
         }
 
+        String policyMode = value("starbeam.fabric.policy.mode", file, FabricBlockPolicy.MODE_PASSABLE_LIST);
+        List<String> extraPassable = list("starbeam.fabric.policy.extra-passable", file);
+        List<String> barrierList = list("starbeam.fabric.policy.barrier-list", file);
+        FabricBlockPolicy parsedPolicy;
+        try {
+            parsedPolicy = FabricBlockPolicy.fromConfig(policyMode, extraPassable, barrierList);
+        } catch (IllegalArgumentException e) {
+            // A typo must not silently change classification: report it and keep the safe air-only
+            // default, so every non-air block stays a barrier until the config is corrected.
+            System.err.println("[starbeam] " + e.getMessage() + "; using passable-list (air-only)");
+            parsedPolicy = FabricBlockPolicy.fromConfig(FabricBlockPolicy.MODE_PASSABLE_LIST, extraPassable, barrierList);
+        }
+        this.policy = parsedPolicy;
+
         this.chunkScanPerTick = intValue("starbeam.fabric.chunkScanPerTick", file, 1, 0, 64);
         this.loadChunksAtStart = bool("starbeam.fabric.loadChunksAtStart", file, false);
         this.bridgePort = intValue("starbeam.fabric.bridgePort", file, -1, -1, 65535);
@@ -241,6 +265,21 @@ public final class FabricAdapterConfig {
         }
     }
 
+    /** Comma- or whitespace-separated list value (system property overrides the whole file value). */
+    private static List<String> list(String key, Properties file) {
+        String raw = value(key, file, null);
+        if (raw == null) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String s : raw.split("[,\\s]+")) {
+            if (!s.isBlank()) {
+                out.add(s.trim());
+            }
+        }
+        return out;
+    }
+
     private static boolean bool(String key, Properties file, boolean def) {
         String raw = value(key, file, null);
         if (raw == null) {
@@ -306,6 +345,7 @@ public final class FabricAdapterConfig {
                 + " archiveEnabled=" + archiveEnabled
                 + " sbmDeflate=" + sbmDeflate
                 + " autoAudit=" + autoAudit
+                + " policy=" + policy.describe()
                 + " configFile=" + configFile + (configFileLoaded ? " (loaded)" : " (absent)");
     }
 }

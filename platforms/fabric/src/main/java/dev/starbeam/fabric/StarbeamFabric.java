@@ -483,7 +483,8 @@ public final class StarbeamFabric {
         /** Called on the server thread (factory SPI) for start-registered and runtime regions. */
         FabricPlatformWorld createWorld(RegionSpec spec, ServerLevel level) {
             FabricPlatformWorld world = new FabricPlatformWorld(level, spec.world(), spec.id(),
-                    spec.originX(), spec.originY(), spec.originZ(), spec.sizeX(), spec.sizeY(), spec.sizeZ());
+                    spec.originX(), spec.originY(), spec.originZ(), spec.sizeX(), spec.sizeY(), spec.sizeZ(),
+                    cfg.policy);
             if (cfg.chunkScanPerTick > 0) {
                 long cells = (long) spec.sizeX() * spec.sizeY() * spec.sizeZ();
                 if (cells <= 8_000_000L) {

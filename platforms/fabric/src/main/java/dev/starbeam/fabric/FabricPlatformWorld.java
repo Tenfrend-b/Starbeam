@@ -14,10 +14,11 @@ import java.util.Locale;
  * {@link PlatformWorld} over a fixed box of one server dimension. Region-local {@code (x,y,z)}
  * maps to host-world {@code (originX+x, originY+y, originZ+z)}.
  *
- * <p>Passability policy (matches the Paper adapter's default "passable-list / air-only" policy):
- * a cell is passable iff the block state there {@link BlockState#isAir() is air}. Fluids, torches,
- * flowers, slabs and every other non-air block are barriers by default. Takeover oracles change
- * the classification.
+ * <p>Passability policy: a configurable {@link FabricBlockPolicy}. The default
+ * {@code passable-list} treats air as passable and every non-air block (fluids, torches, flowers,
+ * slabs, stone, glass, ...) as a barrier. {@code barrier-list} makes only the listed blocks
+ * barriers, so e.g. {@code barrier-list=GLASS} is airtight only where glass is present. The
+ * adapter-wide policy is shared by every region; takeover oracles override it.
  *
  * <p>Chunks that are not loaded read as barriers (fail-closed) rather than force-loading the world
  * from inside a scan. The periodic dirty-chunk watcher (and the block-write Mixin, once a chunk
@@ -41,6 +42,7 @@ final class FabricPlatformWorld implements PlatformWorld, PlatformWorldEditor {
     private final int sizeX;
     private final int sizeY;
     private final int sizeZ;
+    private final FabricBlockPolicy policy;
 
     /**
      * Optional shadow snapshot of raw block states, indexed by {@link #index(int,int,int)}. When
@@ -51,9 +53,13 @@ final class FabricPlatformWorld implements PlatformWorld, PlatformWorldEditor {
     private volatile BlockState[] shadow;
 
     FabricPlatformWorld(ServerLevel level, String dimensionId, String regionId,
-                        int originX, int originY, int originZ, int sizeX, int sizeY, int sizeZ) {
+                        int originX, int originY, int originZ, int sizeX, int sizeY, int sizeZ,
+                        FabricBlockPolicy policy) {
         if (level == null) {
             throw new IllegalArgumentException("level");
+        }
+        if (policy == null) {
+            throw new IllegalArgumentException("policy");
         }
         if (sizeX < 1 || sizeX > FabridLimits.MAX || sizeY < 1 || sizeY > FabridLimits.MAX
                 || sizeZ < 1 || sizeZ > FabridLimits.MAX) {
@@ -68,6 +74,7 @@ final class FabricPlatformWorld implements PlatformWorld, PlatformWorldEditor {
         this.sizeX = sizeX;
         this.sizeY = sizeY;
         this.sizeZ = sizeZ;
+        this.policy = policy;
     }
 
     /** Small holder so the constructor check and config share the same bound. */
@@ -177,7 +184,12 @@ final class FabricPlatformWorld implements PlatformWorld, PlatformWorldEditor {
         if (sh != null) {
             sh[index(x, y, z)] = state;
         }
-        return state != null && state.isAir();
+        if (state == null) {
+            return false;
+        }
+        boolean air = state.isAir();
+        String id = policy.needsBlockId(air) ? FabricCompat.blockId(state) : null;
+        return policy.isPassable(air, id);
     }
 
     @Override

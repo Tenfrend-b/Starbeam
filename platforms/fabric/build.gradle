@@ -81,6 +81,9 @@ subprojects {
         }
         // Pure-Java Starbeam modules, shaded into the mod jar below.
         implementation files(rootProject.ext.shadedJars)
+        testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.3'
+        testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.3'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
     }
 
     sourceSets {
@@ -90,6 +93,10 @@ subprojects {
             //   src/modern  -> 26.x (unobfuscated Mojang names):          LevelChunkMixin(int), FabricCompat (Identifier, PermissionSet)
             java.srcDirs = ['../src/main/java', t.remap ? '../src/legacy/java' : '../src/modern/java']
             resources.srcDirs = ['../src/main/resources']
+        }
+        test {
+            // Loader-neutral unit tests (block policy, config parsing) shared by all targets.
+            java.srcDirs = ['../src/test/java']
         }
     }
     // Loom 1.20.2 statically remaps Mixin annotations (target class, @Shadow and @Inject descriptor)
@@ -108,6 +115,9 @@ subprojects {
         options.encoding = 'UTF-8'
         options.release = t.java
         options.compilerArgs += ['-Xlint:deprecation']
+    }
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
     }
 
     def apiDep = t.api.tokenize('+')[0]

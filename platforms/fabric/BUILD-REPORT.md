@@ -1,6 +1,6 @@
 # Fabric adapter — build report & evidence (Starbeam 1.1, full rework)
 
-Date: 2026-12-21 (Asia/Shanghai). Scope: `platforms/fabric/**` only. No commits.
+Date: 2026-12-21 (Asia/Shanghai); configurable barrier-policy update 2026-12-22. Scope: `platforms/fabric/**` only. No commits.
 Host: Windows 11, `C:\Users\tenfr\Documents\deepseek-harness\第四工作区\starbeam-project\starbeam`.
 
 This report covers the **reworked, full-feature Fabric adapter** (multi-region, shared
@@ -13,22 +13,22 @@ the paths are the same.
 All six jars are in `platforms/fabric/build/`, built from the shared source tree
 (`src/main/java/dev/starbeam/fabric/` + `src/legacy` or `src/modern` variant) with the shared
 runtime shaded in: `starbeam-core`, `starbeam-engine`, `starbeam-bridge`, `starbeam-platform`
-(207 entries each: 16 `dev/starbeam/fabric/**` classes incl. the Mixin, 1 Mixin class,
+(208 entries each: 17 `dev/starbeam/fabric/**` classes incl. the Mixin and `FabricBlockPolicy`,
 `dev/starbeam/platform/PlatformService.class`, `dev/starbeam/bridge/**`, `lang/en|zh-CN|zh-TW.yml`,
 `fabric.mod.json`, `starbeam.mixins.json`).
 
 | Jar | MC | Fabric API | Loader | Java | Mapping namespace | Size (B) | SHA-256 |
 |---|---|---|---|---|---|---|---|
-| `build/Starbeam-1.1-fabric-mc1.20.1.jar` | 1.20.1 | 0.92.13+1.20.1 | 0.16.14 | 17 | intermediary (remapped) | 453,948 | `426C4FD97E2F7868683E2C16FFF0B37D80EAA3DCC562DF3156E8F443F81F8DA7` |
-| `build/Starbeam-1.1-fabric-mc1.20.4.jar` | 1.20.4 | 0.97.3+1.20.4 | 0.16.14 | 17 | intermediary (remapped) | 453,947 | `2447AA6E99F8AE46409C6F57968ACCCE9D03BC1EBC96EE2A6DB732FFCE9F374E` |
-| `build/Starbeam-1.1-fabric-mc1.20.6.jar` | 1.20.6 | 0.100.8+1.20.6 | 0.16.14 | 21 | intermediary (remapped) | 453,949 | `100272198E7CFDA46D1C201FE6ED661EC26407B6640895AAFFAB47A595F7B14D` |
-| `build/Starbeam-1.1-fabric-mc26.1.2.jar` | 26.1.2 | 0.155.5+26.1.2 | 0.20.1 | 25 | official (unobfuscated, no remap) | 455,672 | `8972B2DA063073F548EA146C7F94B4B83EAA073E6C0F444EA9259D7A3E7F8720` |
-| `build/Starbeam-1.1-fabric-mc26.2.jar` | 26.2 | 0.161.2+26.2 | 0.20.1 | 25 | official (unobfuscated, no remap) | 455,666 | `9B53524E251DCA5D763A2EFA91EC24A61F1F52036BD69A8C008F7656E0CC8026` |
-| `build/Starbeam-1.1-fabric-mc26.3.jar` | 26.3 | 0.170.0+26.3 | 0.20.1 | 25 | official (unobfuscated, no remap) | 455,668 | `2601F3FFECE81FC365D4D651C4670A7496EB97C79F1C3546D19D6719847339BE` |
+| `build/Starbeam-1.1-fabric-mc1.20.1.jar` | 1.20.1 | 0.92.13+1.20.1 | 0.16.14 | 17 | intermediary (remapped) | 457,613 | `FC672B165CE4615C1670D6D43CDF196C2F2BC4AB813529B3A552F5D11B7E9B6D` |
+| `build/Starbeam-1.1-fabric-mc1.20.4.jar` | 1.20.4 | 0.97.3+1.20.4 | 0.16.14 | 17 | intermediary (remapped) | 457,612 | `D2F102DEB6CE443F834776F77634FD62A074426EF99F06855DCC10DBDE6EF923` |
+| `build/Starbeam-1.1-fabric-mc1.20.6.jar` | 1.20.6 | 0.100.8+1.20.6 | 0.16.14 | 21 | intermediary (remapped) | 457,616 | `51B79D6DFA4798513CE28882317875E927F1D1FFB59FD63DFCCD455D7348E68D` |
+| `build/Starbeam-1.1-fabric-mc26.1.2.jar` | 26.1.2 | 0.155.5+26.1.2 | 0.20.1 | 25 | official (unobfuscated, no remap) | 459,315 | `EBA1041949D8DD722C25219DFB9C233B992CA93FFFD7999A11B72BC63DC3949C` |
+| `build/Starbeam-1.1-fabric-mc26.2.jar` | 26.2 | 0.161.2+26.2 | 0.20.1 | 25 | official (unobfuscated, no remap) | 459,309 | `9135F94C997997DFDF677A766C6FFC6B53DF17C52C7CC0980B58D384C057E34E` |
+| `build/Starbeam-1.1-fabric-mc26.3.jar` | 26.3 | 0.170.0+26.3 | 0.20.1 | 25 | official (unobfuscated, no remap) | 459,311 | `C6D063E1BFDF8B693A6E4C2E246F31817F66A516290D4B25E65FEDC2C89F7076` |
 
-These are the final jars: built at 23:27:50–23:28:09 from the finalized shared platform jar, after the
-runtime-found fixes (`icon` removed from `fabric.mod.json`, `.preload(true)` so `init()` loads the
-configured regions). `fabric.mod.json` has no `icon` key.
+These are the final jars: rebuilt 2026-12-22 after the configurable barrier-policy update (initial
+full-rework jars were built 2026-12-21 23:27:50–23:28:09 from the finalized shared platform jar).
+`fabric.mod.json` has no `icon` key and `.preload(true)` makes `init()` load the configured regions.
 
 Each jar's `fabric.mod.json`: `id=starbeam`, `version=1.1.0`, `environment=*`,
 `entrypoints.main=[dev.starbeam.fabric.StarbeamFabricMod]`, `mixins=["starbeam.mixins.json"]`,
@@ -240,6 +240,63 @@ handled by `scripts/runtime_smoke.py`.
 path; the 26.x Mixin uses the same injection point with the `int`-flags descriptor verified against
 the 26.3 jar.
 
+## 2026-12-22 update — configurable barrier policy
+
+In 1.1 Fabric previously fixed passability to air-only and only exposed an oracle for custom rules.
+This update adds the Paper/Sponge-style config keys while keeping the same default:
+
+- `FabricBlockPolicy` (pure Java, new): `passable-list` = air + `extra-passable`, everything else
+  BARRIER; `barrier-list` = only listed ids are BARRIER, everything else PASSABLE (empty list =
+  all passable). Block ids are case-insensitive and namespace-qualified when omitted; matching is
+  by block id, not by `BlockState.isAir()`, so listing `AIR` affects plain air only. Paper aliases
+  (`barrier`/`barriers`/`barrier_whitelist`, `passable`/`passable_whitelist`/`air-only`) are
+  accepted; an unknown mode logs an error and falls back to the safe air-only default.
+- `FabricAdapterConfig`: reads `starbeam.fabric.policy.mode`,
+  `starbeam.fabric.policy.extra-passable` and `starbeam.fabric.policy.barrier-list` (the lists are
+  comma/whitespace separated, system properties still override the file); `describe()` now includes
+  the effective policy. `StarbeamFabric` passes the policy to each `FabricPlatformWorld`.
+- `FabricPlatformWorld.isPassable` now asks the policy instead of calling `state.isAir()` directly.
+  Takeover oracles are unchanged and still override the configured world default (their
+  `passableByDefault` argument is this policy's answer).
+- `build.gradle` configures the JUnit Platform and a shared `src/test/java` source directory.
+  `FabricBlockPolicyTest` adds 8 loader-neutral tests (defaults, barrier-list, empty list, AIR
+  listing, passable-list extras, aliases/invalid mode, properties parsing/regions, bad-mode
+  fallback).
+
+Evidence for this update:
+
+- `:v1_20_1:test` → **8 tests, 0 failures, 0 skipped** (`build/policy-junit.log`; XML under
+  `v1_20_1/build/test-results/test/`). Test sources also compile for the modern target
+  (`:v26_3:compileTestJava` passes). The 26.3 test runtime itself was not run offline because its
+  LWJGL native artifacts are not cached; all six main jars built successfully and contain
+  `FabricBlockPolicy.class` (208 entries each).
+- Real Fabric 1.20.1 dev server (`build/runserver-policy.log`), region `policy` 32×32×32 at
+  `(512,64,512)`, `policy.mode=barrier-list`,
+  `policy.barrier-list=glass,white_stained_glass,tinted_glass,glass_pane`, plus
+  `policy.extra-passable=water` (ignored in this mode). Startup log confirmed:
+  `policy=mode=barrier-list extraPassable=[minecraft:water] barrierList=[minecraft:glass,
+  minecraft:glass_pane, minecraft:tinted_glass, minecraft:white_stained_glass] policyVersion=…`.
+  **14/14 live checks passed**:
+  - 3×3×3 glass cube with one air interior cell → query at the interior `SEALED`, `a=true`,
+    `allSixHit=true`, `groupSize=1`; a glass block → `barrier=true`.
+  - 3×3×3 stone cube with the same air interior → `OPEN` / `NOT_STAR_CLOSED`; a stone block →
+    `barrier=false` (stone is unlisted, hence passable under `barrier-list`).
+  - `/starbeam oracle demo on` (demo: only STONE dense) → glass cube becomes `OPEN`, stone cube
+    becomes `SEALED`; `/starbeam oracle demo off` → glass cube `SEALED` again (oracle overrides the
+    configured policy, then the configured policy is restored).
+  - `ticks=876, tickErrors=0`, graceful stop: `[starbeam] stopped: … state=RUNNING …`, Gradle
+    `BUILD SUCCESSFUL`.
+- The live region is away from spawn, so the test used vanilla `/forceload` to keep its chunks
+  loaded before RCON `fill`; this is unrelated to classification. `loadChunksAtStart=true` did
+  load the 4 chunks for the initial scan, but without a ticket they can unload again when no player
+  is nearby (vanilla behavior).
+
+Note on archives: the shared `PlatformHost` still labels every shared-platform region
+`platform-v1`; Fabric saves/loads `.sbm` and group archives with that label. The Fabric policy
+lists are therefore not validated against a loaded archive. Fabric always rescans the live world at
+startup and never auto-loads archives, but if a policy changes, do not explicitly
+`sbm-load`/`archiveload` an archive saved under the old policy — rescan and save a fresh one.
+
 ## Honest coverage / limitations
 
 - **Runtime-verified scope** is stated in the runtime section above (what was actually run vs only
@@ -255,8 +312,10 @@ the 26.3 jar.
   runtime); runtime-created regions are not persisted across restarts unless re-created by config.
   Regions are host-world boxes; they cannot span dimensions. A region's dimension must be loaded to
   host it (bindings for unloaded dimensions can be loaded later).
-- **Air-only default policy** (Paper default); oracles change classification. Unloaded chunks read as
-  barriers (fail-closed); no implicit chunk generation during scans (`loadChunksAtStart` opts in).
+- **Default policy is air-only** (`passable-list`, like Paper's default). `policy.mode` +
+  `extra-passable`/`barrier-list` configure the world default; oracles still override it. Unloaded
+  chunks read as barriers (fail-closed); no implicit chunk generation during scans
+  (`loadChunksAtStart` touches chunks for the initial scan but does not keep them force-loaded).
 - **Commands run synchronously on the server thread** (shared command model); heavy ones
   (audit/auditdeep/bench/selftest/build/archiveload/sbm-load) block the tick while running. No async
   command executor was added on Fabric. Output is the shared localised text (chat/console); no
@@ -278,7 +337,9 @@ the 26.3 jar.
 ```
 build.gradle, settings.gradle, gradle.properties        Loom 1.20.2 multi-target build
 src/main/java/dev/starbeam/fabric/: StarbeamFabricMod, StarbeamFabric, FabricAdapterConfig,
-  FabricPlatformWorld, FabricChunkWatcher, FabricBlockHook, FabricCommands, FabricVisualizationSink
+  FabricBlockPolicy, FabricPlatformWorld, FabricChunkWatcher, FabricBlockHook, FabricCommands,
+  FabricVisualizationSink
+src/test/java/dev/starbeam/fabric/: FabricBlockPolicyTest (8 JUnit tests)
 src/legacy/java/dev/starbeam/fabric/: LevelChunkMixin (boolean), FabricCompat (1.20.x)
 src/modern/java/dev/starbeam/fabric/: LevelChunkMixin (int), FabricCompat (26.x)
 src/main/resources/: fabric.mod.json, starbeam.mixins.json

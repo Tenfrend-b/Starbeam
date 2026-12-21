@@ -1,4 +1,4 @@
-﻿# Starbeam 1.1 鈥?Fabric adapter
+# Starbeam 1.1 — Fabric adapter
 
 Full-featured Fabric mod jars that embed the shared, pure-Java `starbeam-platform` runtime
 (`PlatformService` + `PlatformHost`) in a Fabric server and expose it to players (commands) and to
@@ -21,7 +21,7 @@ Loom's non-remapping plugin against Mojang class names directly.
 | `v26_3` | 26.3 | 0.170.0+26.3 | 0.20.1 | 25 | `net.fabricmc.fabric-loom` (no-remap) | `build/Starbeam-1.1-fabric-mc26.3.jar` |
 
 **1.21.x is intentionally not a target.** Toolchain: Loom **1.20.2** + Gradle **9.9.2** + JDK **25**
-(JBR 25.0.4.1 鈥?the Zulu 25.0.5.1 build has a broken jar zipfs and fails Loom's merged-jar step).
+(JBR 25.0.4.1 — the Zulu 25.0.5.1 build has a broken jar zipfs and fails Loom's merged-jar step).
 All targets compile with javac 25 using `--release` 17 / 21 / 25. See [BUILD-REPORT.md](BUILD-REPORT.md)
 for exact commands, roles and evidence (what was runtime-verified vs statically validated).
 
@@ -30,7 +30,7 @@ for exact commands, roles and evidence (what was runtime-verified vs statically 
 `dev.starbeam.fabric.StarbeamFabricMod` is the `main` entrypoint in `fabric.mod.json`; the mixin
 config `starbeam.mixins.json` adds `LevelChunkMixin` (server side).
 
-1. **`ServerLifecycleEvents.SERVER_STARTED`** 鈥?loads config, resolves each configured region's
+1. **`ServerLifecycleEvents.SERVER_STARTED`** — loads config, resolves each configured region's
    dimension (`ServerLevel`), creates a `FabricPlatformWorld` per region, installs the
    `PlatformWorldFactory`, registers every `RegionSpec` and starts the shared **`PlatformService`**
    (`service.init()`): per-region `PlatformHost` baseline scans run synchronously on the server
@@ -38,12 +38,12 @@ config `starbeam.mixins.json` adds `LevelChunkMixin` (server side).
    loaded later with `/starbeam region load`). Optional loopback bridge, visualization sink and
    fallback watchers are attached. A failed start is logged and never crashes the server
    (`StarbeamFabric.lastFailure()`).
-2. **`ServerTickEvents.END_SERVER_TICK`** 鈥?fallback chunk watchers scan their chunks, then
+2. **`ServerTickEvents.END_SERVER_TICK`** — fallback chunk watchers scan their chunks, then
    `service.tick()` (shared event-bridge flush + every region host tick), then visualization
    refresh.
-3. **`ServerLifecycleEvents.SERVER_STOPPING`** 鈥?stops visualizations, closes the bridge and
+3. **`ServerLifecycleEvents.SERVER_STOPPING`** — stops visualizations, closes the bridge and
    `service.close()` (idempotent).
-4. **Block-write Mixin** (`LevelChunkMixin` 鈫?`FabricBlockHook`): injects at `RETURN` of
+4. **Block-write Mixin** (`LevelChunkMixin` → `FabricBlockHook`): injects at `RETURN` of
    `LevelChunk.setBlockState(...)`, the single funnel every server-side block-state write passes
    through. **All** block changes are reported to `service.notifyBlockChanged(world, x, y, z)`:
    player placement/breaking, pistons, explosions, fluid flow, dispensers, commands, worldgen
@@ -51,37 +51,40 @@ config `starbeam.mixins.json` adds `LevelChunkMixin` (server side).
    `setBlockState(BlockPos, BlockState, boolean)`; modern (26.x) variant targets
    `setBlockState(BlockPos, BlockState, int)`. `injectors.defaultRequire=1`, so a missing target
    fails loudly at startup instead of silently losing coverage.
-5. **`PlayerBlockBreakEvents.AFTER`** and **`UseBlockCallback`** 鈥?extra immediate dirty
+5. **`PlayerBlockBreakEvents.AFTER`** and **`UseBlockCallback`** — extra immediate dirty
    neighbourhoods around player breaks/uses (prompt notification independent of the Mixin; the
    use callback fires before placement, so the shared event bridge applies the queued positions at
    the tick boundary after the mutation). Events never cancel or alter gameplay.
-6. **`FabricChunkWatcher`** 鈥?event-independent fallback: every tick re-reads
+6. **`FabricChunkWatcher`** — event-independent fallback: every tick re-reads
    `chunkScanPerTick` chunks per region (round-robin) against the baseline shadow snapshot and
    feeds differing cells to `service.notifyBlockChanged`. Covers anything that might evade a
    notification and picks up chunks that load after the start scan and changed while unloaded.
-   Eventual within one sweep (64 chunks = 64 ticks 鈮?3.2 s for 128鲁 at default 1 chunk/tick).
+   Eventual within one sweep (64 chunks = 64 ticks ≈ 3.2 s for 128³ at default 1 chunk/tick).
    Set `starbeam.fabric.chunkScanPerTick=0` to disable (the Mixin remains).
 
 ### Regions, coordinates, passability, editing
 
 - Regions are **host-world boxes** (`RegionSpec`: id, dimension, origin, size, owner, island, test
   centre). The default config is one region `overworld` in `minecraft:overworld` at origin
-  `(0,0,0)`, size `128脳128脳128` (2,097,152 cells; 64 chunks). Multiple regions per world and
+  `(0,0,0)`, size `128×128×128` (2,097,152 cells; 64 chunks). Multiple regions per world and
   regions in other dimensions (nether, end, custom) are supported; dimensions are matched by
-  registry id (`minecraft:overworld`, 鈥?.
+  registry id (`minecraft:overworld`, …).
 - The shared `PlatformService` handles multi-region routing (`regionAt`), overlap checks, runtime
   `region load|unload|reload|loadall|unloadall|create|remove`, archives and command context.
 - Shared-service API coordinates are **host-world coordinates**. Region-local coordinates
   (`world - origin`, `0..size-1`) are available through `StarbeamFabric.regionApi(regionId)` /
   `PlatformRegion.api()` (and the engine/`PlatformHost`).
-- Passability policy: **air-only** (`BlockState.isAir()`), the same default as the Paper adapter's
-  `passable-list` policy. Use takeover oracles for richer policies.
+- Passability policy: configurable through `policy.mode` and its block lists (see
+  [Barrier types](#barrier-types-passability-policy)). The default is `passable-list` with no
+  extras, i.e. **air-only** (`BlockState.isAir()`): fluids, torches, flowers, slabs, stone, glass
+  and every other non-air block are barriers. `barrier-list` inverts this so only the listed blocks
+  are barriers. Use takeover oracles for per-coordinate or mod-aware rules.
 - Chunks that are not loaded read as **barriers (fail-closed)**; the adapter never force-loads a
   chunk from inside a scan unless `loadChunksAtStart=true` (default `false`, opt-in, can be slow).
   Once a chunk loads, the Mixin and the watcher report its cells.
 - **Writable** (`PlatformWorldEditor`): `/starbeam set`, `break`, `build` and the glass audit data
   work against live blocks. `setBlock` accepts `AIR`, `STONE`, `GLASS` (shared `BlockKinds`) and
-  registry ids / paths (`minecraft:stone`, `stone`, `glass`, `white_stained_glass`, 鈥?; writes go
+  registry ids / paths (`minecraft:stone`, `stone`, `glass`, `white_stained_glass`, …); writes go
   through the normal `Level.setBlock` path with client + neighbour updates. `blockType` returns
   the registry id (or `AIR`); `isGlass` recognises glass, stained/tinted glass and glass panes.
 - **Not persisted as live world state by the adapter**: the engine state is in memory; the shared
@@ -112,8 +115,8 @@ to the same check. All output is localised by the shared i18n (`zh-CN` default; 
 `STARBEAM_LANG` / `-Dstarbeam.lang` / `starbeam.fabric.language` override).
 
 `/starbeam viz` renders through a Fabric `VisualizationSink` (`FabricVisualizationSink`): server-side
-particles via `ServerLevel.sendParticles` 鈥?white `END_ROD` for A cells, red `FLAME` for enclosed
-ghost air 鈥?no client mod needed. Each refresh draws a rotating sample (400 A + 160 ghost points,
+particles via `ServerLevel.sendParticles` — white `END_ROD` for A cells, red `FLAME` for enclosed
+ghost air — no client mod needed. Each refresh draws a rotating sample (400 A + 160 ghost points,
 every 10 ticks) until the visualization's deadline or `viz stop`; the full data summary is printed
 by the command and also available in the shared `VisualizationData`.
 
@@ -166,15 +169,16 @@ StarbeamFabric.service().unregisterBlockStateOracle(myOracle);
 While any oracle is registered the service is in takeover mode (`isTakeoverMode()`), status shows
 `RESYNCING`/`PENDING` until the rescan completes, and `policyVersion` ends in `+takeover`.
 Oracle callbacks receive region-local coordinates and the world default (`passableByDefault` =
-`world.isPassable`, air-only) read immediately before; first non-null wins; exceptions defer. They
-run on the server thread during scans/diffs 鈥?keep them fast and do not call back into host
+`world.isPassable`, computed by the configured policy) read immediately before; first non-null
+wins; exceptions defer. They
+run on the server thread during scans/diffs — keep them fast and do not call back into host
 mutation/lifecycle methods. Also available: `/starbeam oracle ...` (status/stats/demo on/off/clear),
 `clearBlockStateOracles()`, `blockStateOracles()`, `oracleStatsLine()`.
 
 ### Archives, audits, perf
 
 Through `StarbeamFabric.service()` and the commands: `saveArchive/checkArchive/loadArchive`,
-`saveSbm/verifySbm/loadSbm/sbmInfo` (files under `dataDirectory/regions/<id>/鈥), `audit(id|null)`,
+`saveSbm/verifySbm/loadSbm/sbmInfo` (files under `dataDirectory/regions/<id>/…`), `audit(id|null)`,
 `auditDeep`, `auditAll`, `auditDeepAll`, `auditGlass(world,cx,cy,cz,radius)`,
 `visualization(world,cx,cy,cz,radius,ghosts)`, `perf()` (report lines / CSV / reset / track).
 `/starbeam glass` and `/starbeam audit` use the shared glass-house audit; `isGlass` comes from the
@@ -185,16 +189,16 @@ Fabric world. Browser/visualization data outside the game: `service.visualizatio
 
 Set `starbeam.fabric.bridgePort=0` (ephemeral) or a fixed loopback port to start the shared
 `BridgeServer` bound to `127.0.0.1:<port>` with `service.api(primaryWorld)` (world coordinates).
-Commands: `ping`, `help`, `status`, `stats`, `groups`, `query x y z`, `notify x y z` 鈥?one JSON line
+Commands: `ping`, `help`, `status`, `stats`, `groups`, `query x y z`, `notify x y z` — one JSON line
 each. Default `-1` (disabled). Oracles/region edits are in-process only.
 
 ## Configuration
 
 File: `config/starbeam-fabric.properties` in the server working directory (optional; path overridable
-with `-Dstarbeam.fabric.config=鈥), read at `SERVER_STARTED`; JVM system properties (`-D鈥) override
+with `-Dstarbeam.fabric.config=…`), read at `SERVER_STARTED`; JVM system properties (`-D…`) override
 the file. Every key is optional.
 
-### Regions (multi-region)
+### Star map / regions (multi-region)
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -231,6 +235,45 @@ starbeam.fabric.region.nether.origin.z=0
 starbeam.fabric.region.nether.size=64
 ```
 
+### Barrier types (passability policy)
+
+One policy applies to every configured region. It is the **world default**: a registered
+`BlockStateOracle` still overrides it in takeover mode. Block names are Minecraft registry ids
+(case-insensitive; a bare path such as `GLASS` means `minecraft:glass`), comma- or
+whitespace-separated. A listed id matches all block states of that block. Unknown ids stay in the
+policy identity in the startup log but match no block.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `starbeam.fabric.policy.mode` | `passable-list` | `passable-list`: air + `policy.extra-passable` are PASSABLE, every other block is a BARRIER. `barrier-list`: only `policy.barrier-list` blocks are BARRIER; every unlisted block (air, decoration, unlisted solids) is PASSABLE. Aliases: `barrier`/`barriers`/`barrier_whitelist` → `barrier-list`; `passable`/`passable_whitelist`/`air-only` → `passable-list`. An unknown mode is reported and falls back to air-only `passable-list`. |
+| `starbeam.fabric.policy.extra-passable` | empty | Only for `passable-list`: additional block ids to treat as PASSABLE, e.g. `water,short_grass`. |
+| `starbeam.fabric.policy.barrier-list` | empty | Only for `barrier-list`: the complete set of block ids treated as BARRIER. Empty means everything is passable. |
+
+Default (air only is passable; every non-air block is a barrier):
+
+```properties
+starbeam.fabric.policy.mode=passable-list
+# optional: also treat these blocks as passable
+starbeam.fabric.policy.extra-passable=water,short_grass
+```
+
+Only a glass shell counts as airtight (only the listed blocks are barriers; stone, dirt, wood,
+water, air and all other blocks are passable):
+
+```properties
+starbeam.fabric.policy.mode=barrier-list
+starbeam.fabric.policy.barrier-list=glass,white_stained_glass,tinted_glass,glass_pane
+```
+
+The effective policy is logged at startup as `policy=mode=… extraPassable=… barrierList=…`.
+The config file is read at server startup, so a policy change takes effect after a restart and
+applies to all regions. Fabric always rebuilds from the live world at startup; archives are
+imported only by an explicit `sbm-load`/`archiveload`. Saved
+archives do not record the Fabric policy lists (the shared layer uses its `platform-v1` label), so
+after changing the policy, rescan rather than reusing an old archive, then take a fresh
+`sbm-save`/`save`. `/starbeam status` still prints `policy=platform-v1`; that is the shared archive
+label, not the configured block policy.
+
 ### Shared-service, change tracking, bridge
 
 | Key | Default | Meaning |
@@ -251,7 +294,7 @@ starbeam.fabric.region.nether.size=64
 
 ## Build
 
-Prereq (from the repository root) 鈥?builds the shared modules shaded into every mod jar
+Prereq (from the repository root) — builds the shared modules shaded into every mod jar
 (`starbeam-core`, `starbeam-engine`, `starbeam-bridge`, `starbeam-platform`):
 
 ```powershell
@@ -287,16 +330,17 @@ declares `mixins: ["starbeam.mixins.json"]`, the entrypoint and exact per-target
 - **Minecraft 26.x has no mappings** (unobfuscated). The 26.x jars are not remapped and carry
   `Fabric-Mapping-Namespace: official`; they depend on that MC version only. The 1.20.x jars are
   remapped to intermediary (`Fabric-Mapping-Namespace: intermediary`).
-- **Mixin target is version-specific**: legacy `setBlockState(鈥? boolean)` (1.20.1/1.20.4/1.20.6),
-  modern `setBlockState(鈥? int)` (26.1.2/26.2/26.3). Each target is compiled and the Mixin
+- **Mixin target is version-specific**: legacy `setBlockState(…, boolean)` (1.20.1/1.20.4/1.20.6),
+  modern `setBlockState(…, int)` (26.1.2/26.2/26.3). Each target is compiled and the Mixin
   annotation processor validates the target during the build; a runtime injection failure is
   fail-fast (`defaultRequire=1`).
-- **One server 鈫?one `PlatformService`**; regions are configured declaratively in the properties
-  file or managed at runtime with `/starbeam region 鈥 (create/remove); they are not persisted
+- **One server → one `PlatformService`**; regions are configured declaratively in the properties
+  file or managed at runtime with `/starbeam region …` (create/remove); they are not persisted
   between restarts unless re-created by config.
-- **Air-only default policy** (like Paper's default); fluids/slabs/torches are barriers unless an
-  oracle says otherwise. Chunks that are not loaded are fail-closed barriers (no implicit chunk
-  generation from scans).
+- **Default policy is air-only** (`passable-list`); fluids/slabs/torches are barriers unless
+  `policy.extra-passable` lists them or an oracle says otherwise. `barrier-list` inverts the
+  default to only the listed blocks. Chunks that are not loaded are fail-closed barriers (no
+  implicit chunk generation from scans).
 - **`/starbeam` root needs vanilla permission level 2 (op/gamemaster)**; console/RCON pass. There
   is no separate permissions plugin integration (set `starbeam.admin` mapping is vanilla level 2).
 - **Particles need players nearby** to be visible (normal Minecraft particle view distance); no
@@ -318,6 +362,7 @@ platforms/fabric/
     StarbeamFabricMod.java        ModInitializer: lifecycle, tick, block events, commands
     StarbeamFabric.java           static facade + Session (service, worlds/levels, watchers, tick)
     FabricAdapterConfig.java      multi-region config file + system properties
+    FabricBlockPolicy.java        passable-list / barrier-list barrier classification
     FabricPlatformWorld.java      PlatformWorld + PlatformWorldEditor over one world box
     FabricChunkWatcher.java       optional tick-based fallback scan
     FabricBlockHook.java          Mixin target hook (world write -> service.notifyBlockChanged)
@@ -326,8 +371,8 @@ platforms/fabric/
   src/legacy/java/dev/starbeam/fabric/   1.20.x: LevelChunkMixin(boolean), FabricCompat (ResourceLocation/hasPermission(int))
   src/modern/java/dev/starbeam/fabric/   26.x:   LevelChunkMixin(int), FabricCompat (Identifier/Permissions/4-arg setBlock)
   src/main/resources/fabric.mod.json, starbeam.mixins.json
+  src/test/java/dev/starbeam/fabric/FabricBlockPolicyTest.java   policy/config unit tests
   scripts/build.ps1, build-120x.ps1, build-26x.ps1, runtime_smoke.py
   build/Starbeam-1.1-fabric-mc<mc>.jar               deliverables (+ build logs)
   README.md, BUILD-REPORT.md
 ```
-
