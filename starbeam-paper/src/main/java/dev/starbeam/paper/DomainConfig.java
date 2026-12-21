@@ -32,6 +32,13 @@ public final class DomainConfig {
     public boolean autoAudit;
     public boolean logBatches;
     public int runtimeQueueCapacity;
+    /**
+     * Soft coalescing window (ms) for the event bridge while a region's worker is backlogged.
+     * Positions are always merged and kept until the region is quiescent (a world-vs-map diff is
+     * never taken against a stale map); exceeding the window only logs a warning once per episode
+     * and bumps the slowEpisodes metric. 0 disables the warning/metric.
+     */
+    public int coalesceWindowMs = 250;
     /** Per-star-map extents (16..1024, rounded up to 16-cell page granularity). */
     public int domainSizeX = 1024, domainSizeY = 1024, domainSizeZ = 1024;
     /** single | islands | multi */
@@ -104,6 +111,7 @@ public final class DomainConfig {
         d.autoAudit = c.getBoolean("debug.auto-audit", true);
         d.logBatches = c.getBoolean("debug.log-batches", true);
         d.runtimeQueueCapacity = Math.max(1, c.getInt("runtime.queue-capacity", 1024));
+        d.coalesceWindowMs = Math.max(0, Math.min(10_000, c.getInt("runtime.coalesce-window-ms", 250)));
         d.domainSizeX = pageRound(c.getInt("domain.size-x", 1024));
         d.domainSizeY = pageRound(c.getInt("domain.size-y", 1024));
         d.domainSizeZ = pageRound(c.getInt("domain.size-z", 1024));
@@ -165,6 +173,7 @@ public final class DomainConfig {
         d.archiveEnabled = archiveEnabled; d.archiveDirectory = archiveDirectory;
         d.sbmFile = sbmFile; d.sbmDeflate = sbmDeflate; d.sbmWarmLoad = sbmWarmLoad;
         d.autoAudit = autoAudit; d.logBatches = logBatches; d.runtimeQueueCapacity = runtimeQueueCapacity;
+        d.coalesceWindowMs = coalesceWindowMs;
         d.domainSizeX = domainSizeX; d.domainSizeY = domainSizeY; d.domainSizeZ = domainSizeZ;
         d.regionMode = regionMode; d.regionSizeX = regionSizeX; d.regionSizeY = regionSizeY;
         d.regionSizeZ = regionSizeZ; d.regionYOrigin = regionYOrigin; d.regionMargin = regionMargin;
@@ -234,6 +243,8 @@ public final class DomainConfig {
                 + " scan=(" + scanCenterX + "," + scanCenterY + "," + scanCenterZ + ") r=" + scanRadius
                 + " y=[" + scanMinY + "," + scanMaxY + "] test=(" + testX + "," + testY + "," + testZ + ")"
                 + " policy.mode=" + policyMode + " extraPassable=" + extraPassable
-                + " barrierList=" + barrierList;
+                + " barrierList=" + barrierList
+                + " runtime.queueCapacity=" + runtimeQueueCapacity
+                + " runtime.coalesceWindowMs=" + coalesceWindowMs;
     }
 }

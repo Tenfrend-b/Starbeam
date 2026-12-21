@@ -22,7 +22,10 @@ import java.util.UUID;
  * <p>If another plugin changes blocks without firing normal Bukkit events (custom mechanics,
  * schematic/FAWE paths, async edits), call {@link #notifyBlockChanged(Location)} after the world
  * actually has the new block state. The plugin reads the authoritative world on the next tick and
- * submits the delta to the Starbeam worker; no double bookkeeping is required.</p>
+ * submits the delta to the Starbeam worker; no double bookkeeping is required. In Starbeam 1.1
+ * these notifications join the event bridge's coalescing pending set: while a region's worker is
+ * backlogged (or resyncing) the positions are kept and merged with later events, and one final
+ * world-vs-map diff is submitted once the region is quiescent again.</p>
  */
 public interface StarbeamAPI {
     /** Static accessor; returns null when Starbeam is not enabled. */
@@ -46,7 +49,11 @@ public interface StarbeamAPI {
     /** Group containing the position (for non-A cells, the unique touching group if any). */
     Optional<GroupInfo> groupAt(Location location);
 
-    /** Snapshot list of live groups (diagnostics/scoreboard integration). */
+    /**
+     * Snapshot list of live groups (diagnostics/scoreboard integration). Only regions whose runtime
+     * is quiescent (RUNNING and fully applied) contribute, so a group verdict here is never a stale
+     * SEALED from before a queued/resync change.
+     */
     List<GroupInfo> groups();
 
     /** All configured region bindings (loaded or unloaded), in routing priority order. */
@@ -90,8 +97,9 @@ public interface StarbeamAPI {
 
     /**
      * Tell Starbeam that the world block at this location changed (or may have changed). The call
-     * is non-blocking: the actual world read and engine batch happen on the next server tick in the
-     * Starbeam worker queue. Safe from any thread. Duplicate/extra calls are harmless (idempotent).
+     * is non-blocking: the actual world read and engine batch happen on the next server tick on the
+     * main thread (or later, coalesced, while the region's worker is backlogged). Safe from any
+     * thread. Duplicate/extra calls are harmless (idempotent).
      */
     void notifyBlockChanged(Location location);
 
@@ -101,7 +109,11 @@ public interface StarbeamAPI {
      */
     void notifyBlocksChanged(Collection<Location> locations);
 
-    /** Requests a full authoritative baseline rebuild (new epoch; queries PENDING meanwhile). */
+    /**
+     * Requests a full authoritative baseline rebuild (new epoch; queries PENDING meanwhile).
+     * Positions still pending in the event bridge stay pending and are diffed once the rebuilt
+     * runtime is quiescent again.
+     */
     void requestResync();
 
     /**

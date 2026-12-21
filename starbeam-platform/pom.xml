@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>dev.starbeam</groupId>
+    <artifactId>starbeam-parent</artifactId>
+    <version>1.1</version>
+  </parent>
+
+  <artifactId>starbeam-platform</artifactId>
+  <name>Starbeam Platform (Host-Neutral Runtime)</name>
+  <description>Pure-Java, host-neutral embeddable platform runtime: tick-driven PlatformHost over the
+    Starbeam 1.1 engine/runtime, optional block-state oracles, and a small loopback notify/query
+    bridge for mods that cannot compile against the API. No Bukkit, Minecraft, Sponge, Fabric,
+    Forge or NeoForge types; platform adapters supply a thin PlatformWorld and call tick().</description>
+
+  <dependencies>
+    <!-- Engine + runtime only (starbeam-core is pulled transitively). No host/Minecraft types. -->
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-engine</artifactId>
+    </dependency>
+    <!-- Shared coalescing/flush/backoff primitives for the event bridge (SyncCoalescer, FlushPolicy,
+         WorldKey); the Paper listener and standalone bridge use the same classes. -->
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-bridge</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

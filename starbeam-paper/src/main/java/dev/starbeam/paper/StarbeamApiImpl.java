@@ -92,7 +92,16 @@ final class StarbeamApiImpl implements StarbeamAPI {
             }
             g = touch[0];
         }
-        return Optional.ofNullable(groupInfo(rs, r.id, g));
+        GroupInfo info = groupInfo(rs, r.id, g);
+        if (info == null) {
+            return Optional.empty();
+        }
+        // Do not return a group view if the published state moved on after the point query
+        // (the group id/size/verdict could belong to a different partition now).
+        if (!rs.quiescent() || rs.runtime().appliedRevision() != c.revision()) {
+            return Optional.empty();
+        }
+        return Optional.of(info);
     }
 
     @Override
@@ -100,16 +109,27 @@ final class StarbeamApiImpl implements StarbeamAPI {
         List<GroupInfo> out = new ArrayList<>();
         for (StarbeamService.Region r : service.regions()) {
             RegionService rs = r.service;
-            if (rs == null || rs.engine() == null || rs.runtime() == null || !rs.ready()) {
+            // Only quiescent regions expose group verdicts: a backlogged worker or an in-progress
+            // resync means the map (and therefore SEALED/OPEN) may lag the real world.
+            if (rs == null || rs.engine() == null || rs.runtime() == null || !rs.quiescent()) {
                 continue;
             }
+            long revBefore = rs.runtime().appliedRevision();
+            List<GroupInfo> regionOut = new ArrayList<>();
             synchronized (rs.engine()) {
                 for (int g : rs.engine().groupIds()) {
                     GroupInfo gi = groupInfo(rs, r.id, g);
                     if (gi != null) {
-                        out.add(gi);
+                        regionOut.add(gi);
                     }
                 }
+            }
+            // A batch may have been accepted while we held the engine lock (the worker waits for
+            // the lock) or been applied right after we released it; discard the snapshot unless the
+            // region is still quiescent at the same applied revision, so no stale SEALED verdict
+            // escapes through this diagnostics API.
+            if (rs.quiescent() && rs.runtime().appliedRevision() == revBefore) {
+                out.addAll(regionOut);
             }
         }
         return out;
@@ -120,22 +140,17 @@ final class StarbeamApiImpl implements StarbeamAPI {
             return null;
         }
         SealEngine e = rs.engine();
-        long root, anchor;
         int size;
         boolean open;
         synchronized (e) {
             if (e.sizeOf(g) <= 0) {
                 return null;
             }
-            root = e.rootOf(g);
-            anchor = e.anchorOf(g);
             size = e.sizeOf(g);
             open = e.isOpen(g);
         }
-        int[] rw = root >= 0 ? rs.worldOf(root) : new int[]{-1, -1, -1};
-        int[] aw = anchor >= 0 ? rs.worldOf(anchor) : new int[]{-1, -1, -1};
-        return new GroupInfo(regionId, g, open ? SealVerdict.OPEN : SealVerdict.SEALED, size,
-                rw[0], rw[1], rw[2], aw[0], aw[1], aw[2]);
+        // 1.1 is tree-free: no root/anchor coordinates in the public view.
+        return new GroupInfo(regionId, g, open ? SealVerdict.OPEN : SealVerdict.SEALED, size);
     }
 
     @Override
@@ -297,13 +312,15 @@ final class StarbeamApiImpl implements StarbeamAPI {
             return;
         }
         // Manager routes by region and ignores coordinates whose region is currently unloaded
-        // (an unloaded region is rebuilt from the real world when loaded again).
-        plugin.getServer().getScheduler().runTask(plugin, () -> service.syncWorldLocations(coords));
+        // (an unloaded region is rebuilt from the real world when loaded again). On the main thread
+        // the positions join the listener's coalescing pending set, so a backlogged worker never
+        // loses them (they are merged and diffed once the region is quiescent).
+        plugin.scheduler().run(() -> service.queueWorldSync(coords));
     }
 
     @Override
     public void requestResync() {
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        plugin.scheduler().run(() -> {
             plugin.getLogger().info("API requestResync -> rebuilding loaded region baselines");
             service.rebuildBaseline();
         });
@@ -334,35 +351,35 @@ final class StarbeamApiImpl implements StarbeamAPI {
         StarbeamRuntime rt = rs.runtime();
         long applied = rt == null ? 0 : rt.appliedRevision();
         if (q instanceof dev.starbeam.engine.runtime.SealQueryResult.Current c) {
-            int[] rw = c.root() >= 0 ? rs.worldOf(c.root()) : new int[]{-1, -1, -1};
-            int[] aw = c.anchor() >= 0 ? rs.worldOf(c.anchor()) : new int[]{-1, -1, -1};
+            // 1.1 Current has firstCell (opaque representative) instead of root/anchor; the public
+            // result deliberately exposes no tree/representative coordinates.
             return new SealQueryResult("SEALED".equals(c.verdict()) ? SealVerdict.SEALED : SealVerdict.OPEN,
                     c.reason(), c.revision(), c.epoch(), c.observedRevision(), c.requiredRevision(),
-                    c.groupId(), c.groupSize(), rw[0], rw[1], rw[2], aw[0], aw[1], aw[2],
-                    c.a(), c.barrier(), c.columnMask(), c.allSixHit());
+                    c.groupId(), c.groupSize(), c.a(), c.barrier(), c.columnMask(), c.allSixHit(),
+                    c.groupsTouching());
         }
         if (q instanceof dev.starbeam.engine.runtime.SealQueryResult.Pending p) {
             return new SealQueryResult(SealVerdict.PENDING, p.reason(), applied, p.epoch(),
-                    p.observedRevision(), p.requiredRevision(), -1, 0, -1, -1, -1, -1, -1, -1,
-                    false, false, 0, false);
+                    p.observedRevision(), p.requiredRevision(), -1, 0,
+                    false, false, 0, false, new int[0]);
         }
         if (q instanceof dev.starbeam.engine.runtime.SealQueryResult.Unavailable u) {
             return new SealQueryResult(SealVerdict.UNAVAILABLE, u.reason(), applied, u.epoch(),
-                    u.observedRevision(), u.requiredRevision(), -1, 0, -1, -1, -1, -1, -1, -1,
-                    false, false, 0, false);
+                    u.observedRevision(), u.requiredRevision(), -1, 0,
+                    false, false, 0, false, new int[0]);
         }
         return unavailable("INCONSISTENT_SNAPSHOT", rt, 0, 0);
     }
 
     private SealQueryResult pending(String reason, String regionId, long observed, long required) {
         return new SealQueryResult(SealVerdict.PENDING, reason, 0, 0, observed, required,
-                -1, 0, -1, -1, -1, -1, -1, -1, false, false, 0, false);
+                -1, 0, false, false, 0, false, new int[0]);
     }
 
     private SealQueryResult unavailable(String reason, StarbeamRuntime rt, long observed, long required) {
         long rev = rt == null ? -1 : rt.appliedRevision();
         long ep = rt == null ? -1 : rt.epoch();
         return new SealQueryResult(SealVerdict.UNAVAILABLE, reason, rev, ep, observed, required,
-                -1, 0, -1, -1, -1, -1, -1, -1, false, false, 0, false);
+                -1, 0, false, false, 0, false, new int[0]);
     }
 }

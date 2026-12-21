@@ -172,14 +172,26 @@ public final class SelfTest {
         }
     }
 
-    /** Groups whose root lies in the immediate test area (far from the island's own A groups). */
+    /**
+     * Groups with at least one member cell in the cleaned test cube (radius 8 around the test
+     * centre; every test structure is built inside radius 5 of it). Starbeam 1.1 is tree-free:
+     * there is no root to test, so membership is the criterion. The cube is fully cleared by the
+     * test setup, so baseline island groups cannot have cells inside it.
+     */
     private java.util.List<Integer> testAreaGroups() {
         java.util.List<Integer> out = new ArrayList<>();
         int cx = service.testX(), cy = service.testY(), cz = service.testZ();
         for (int g : service.engine().groupIds()) {
-            long r = service.engine().rootOf(g);
-            int[] w = service.worldOf(r);
-            if (Math.abs(w[0] - cx) <= 20 && Math.abs(w[1] - cy) <= 20 && Math.abs(w[2] - cz) <= 20) {
+            boolean[] inArea = {false};
+            service.engine().forEachMember(g, p -> {
+                int[] w = service.worldOf(p);
+                if (Math.abs(w[0] - cx) <= 8 && Math.abs(w[1] - cy) <= 8 && Math.abs(w[2] - cz) <= 8) {
+                    inArea[0] = true;
+                    return false;
+                }
+                return true;
+            });
+            if (inArea[0]) {
                 out.add(g);
             }
         }

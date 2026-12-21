@@ -101,6 +101,15 @@ debug:
 runtime:
   # Bounded per-region worker queue. Queue overflow fences that region (RESYNCING/PENDING).
   queue-capacity: 1024
+  # Soft coalescing window for the event bridge (ms). Normal path: when a region's worker is
+  # quiescent (RUNNING, accepted==applied) the pending block positions are diffed against the
+  # real world and submitted on the next tick. While the worker is backlogged or rebuilding,
+  # positions stay pending and every new event for the same block merges into that pending set;
+  # the single final world-vs-map diff is submitted only after the region is quiescent again
+  # (never against a stale map, so place/break pairs cannot be lost to ABA). Exceeding this
+  # window only logs one warning per episode and increments the slowEpisodes metric; it does
+  # not drop positions or force a stale diff. 0 disables the warning/metric.
+  coalesce-window-ms: 250
 
 # Per-placement performance tracking (diagnostics; optionally for one player).
 diagnostics:

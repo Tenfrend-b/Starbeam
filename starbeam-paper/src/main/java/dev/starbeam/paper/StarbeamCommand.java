@@ -6,7 +6,7 @@ import dev.starbeam.engine.bench.EngineBench;
 import dev.starbeam.paper.api.SealQueryResult;
 import dev.starbeam.paper.api.BlockStateOracle;
 import dev.starbeam.paper.api.StarbeamAPI;
-import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -41,6 +41,19 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (plugin.scheduler().isFolia() && !plugin.scheduler().isGlobalTickThread()) {
+            // Folia player commands run on the player's region thread. The whole command body
+            // (engine queries, world reads/writes, archive I/O) is coordinated from the global
+            // thread; RegionService routes every world access back to the owning region thread.
+            // Commands from console/global tick thread (or Paper's main thread) run inline below.
+            final String[] copy = args == null ? new String[0] : args.clone();
+            plugin.scheduler().run(() -> executeCommand(sender, command, label, copy));
+            return true;
+        }
+        return executeCommand(sender, command, label, args);
+    }
+
+    private boolean executeCommand(CommandSender sender, Command command, String label, String[] args) {
         try {
             if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
                 help(sender);
@@ -52,8 +65,12 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     send(sender, service.statusLine());
                     SealEngine.BatchResult r = service.lastResult();
                     if (r != null) {
-                        send(sender, tr("cmd.status.last_batch", r.actualToggles, r.addedA, r.removedA, r.splitAttempts, r.merges,
-                                r.rerootSteps, String.format(Locale.ROOT, "%.3f", r.nanos / 1e6)));
+                        // New key (v11): existing 1.0 plugins/Starbeam/lang/*.yml overrides still
+                        // carry the old reroot wording/placeholder layout for cmd.status.last_batch;
+                        // a fresh key lets the bundled 1.1 text win over those stale overrides.
+                        send(sender, tr("cmd.status.last_batch_v11", r.actualToggles, r.addedA, r.removedA,
+                                r.splits, r.merges, r.floodRuns, r.pagesRebuilt, r.bDirtyGroups,
+                                String.format(Locale.ROOT, "%.3f", r.nanos / 1e6)));
                     }
                     send(sender, tr("cmd.status.last_build", service.lastBuild()));
                 }
@@ -128,13 +145,27 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     }
                 }
                 case "audit" -> {
-                    SealEngine.Verification v = service.audit();
-                    send(sender, tr("cmd.audit", v, service.statusLine()));
+                    // Diagnostics can take seconds on a multi-million-cell group; never run them
+                    // on the server main/global region thread (watchdog warnings / stalled ticks).
+                    // Folia: AsyncScheduler.runNow for the audit, then GlobalRegionScheduler.run to
+                    // deliver the answer; Paper/Spigot/Purpur/Bukkit: async task + runTask.
+                    send(sender, tr("cmd.audit.started"));
+                    plugin.scheduler().runAsync(() -> {
+                        SealEngine.Verification v = service.audit();
+                        String line = tr("cmd.audit", v, service.statusLine());
+                        plugin.getLogger().info(line);
+                        plugin.scheduler().run(() -> send(sender, line));
+                    });
                 }
                 case "auditdeep" -> {
-                    SealEngine.Verification v = service.audit();
-                    boolean deep = service.auditDeep();
-                    send(sender, tr("cmd.auditdeep", v, deep ? "MATCH" : "DIFF"));
+                    send(sender, tr("cmd.audit.started"));
+                    plugin.scheduler().runAsync(() -> {
+                        SealEngine.Verification v = service.audit();
+                        boolean deep = service.auditDeep();
+                        String line = tr("cmd.auditdeep", v, deep ? "MATCH" : "DIFF");
+                        plugin.getLogger().info(line);
+                        plugin.scheduler().run(() -> send(sender, line));
+                    });
                 }
                 case "save" -> send(sender, service.saveArchive(args.length > 1 ? args[1] : null));
                 case "archivecheck" -> send(sender, service.checkArchive(args.length > 1 ? args[1] : null));
@@ -216,7 +247,9 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                         SealQueryResult q = api.query(service.world(), x, y, z);
                         send(sender, tr("cmd.api.query", x, y, z, q.verdict(), q.reason(), q.groupId(), q.groupSize(),
                                 q.revision(), q.a(), q.barrier(), q.columnHitMask(),
-                                api.isSealed(service.world().getBlockAt(x, y, z).getLocation())));
+                                // Pure location query: no world block read is needed here (on
+                                // Folia this command runs on the global thread).
+                                api.isSealed(new Location(service.world(), x, y, z))));
                     } else {
                         send(sender, tr("cmd.api.ok", api.revision(), api.epoch(), api.status(), api.groups().size(), api.regions().size()));
                     }
@@ -271,20 +304,14 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     int nx = Integer.parseInt(args[1]), ny = Integer.parseInt(args[2]), nz = Integer.parseInt(args[3]);
                     List<int[]> one = List.of(new int[]{nx, ny, nz});
                     PlacementPerfTracker pt = service.perfTracker();
-                    boolean tracking = pt != null && pt.enabled() && service.world() != null;
-                    if (tracking) {
+                    Material at = service.materialAt(nx, ny, nz);
+                    if (pt != null && pt.enabled() && at != null) {
                         pt.onPlace(pt.target(), nx, ny, nz,
-                                service.world().getBlockAt(nx, ny, nz).getType(), org.bukkit.Material.AIR);
-                        pt.beginSync(one);
+                                at, org.bukkit.Material.AIR);
                     }
-                    long t0 = System.nanoTime();
-                    try {
-                        service.syncWorldLocations(one);
-                    } finally {
-                        if (tracking) {
-                            pt.endSync(System.nanoTime() - t0);
-                        }
-                    }
+                    // Route through the event bridge exactly like a Bukkit event / API notify:
+                    // coalescing, quiescence gating and retry are handled there.
+                    service.queueWorldSync(one);
                     send(sender, tr("cmd.notify.done", nx, ny, nz, service.oracleStatsLine()));
                 }
                 case "perf" -> {
@@ -350,17 +377,24 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                         send(sender, tr("cmd.runtime.paused", service.runtime().statsLine()));
                     } else if (args.length > 1 && args[1].equalsIgnoreCase("resume")) {
                         service.runtime().resumeWorker();
+                        // Expedite a waiting coalescing retry: pending positions are diffed on the
+                        // next tick after resume instead of waiting for the backoff delay.
+                        service.wakeSyncBridge();
                         send(sender, tr("cmd.runtime.resumed", service.runtime().statsLine()));
                     } else {
                         send(sender, tr("cmd.runtime.info", service.runtime() == null ? "null" : service.runtime().statsLine()));
                         send(sender, tr("cmd.runtime.status", service.runtime() == null ? "null" : service.runtime().status()));
+                        send(sender, tr("cmd.runtime.sync", service.syncBacklogLine()));
+                        if (service.syncBridge() != null) {
+                            send(sender, tr("cmd.runtime.coalesce", service.syncBridge().statsLine()));
+                        }
                     }
                 }
                 case "bench" -> {
                     int side = args.length > 1 ? parseInt(args[1], 100) : 100;
                     int cycles = args.length > 2 ? parseInt(args[2], 1) : 1;
                     send(sender, tr("cmd.bench.started", side, cycles));
-                    Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                    plugin.scheduler().runAsync(() -> {
                         try {
                             EngineBench.Result r = EngineBench.run(side, cycles, false);
                             String msg = "bench side=" + side + " A=" + r.aCount + " baselineIndexMs=" + r.baselineMs
@@ -401,9 +435,15 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
 
     private static String summary(SealEngine.BatchResult r) {
         if (r == null) return "not ready";
-        return "toggles=" + r.actualToggles + " A+" + r.addedA + " A-" + r.removedA + " split=" + r.splitAttempts
-                + " merges=" + r.merges + " reroot=" + r.rerootSteps + " anchorRepairs=" + r.anchorRepairs
+        return "toggles=" + r.actualToggles + " A+" + r.addedA + " A-" + r.removedA
+                + " splitAttempts=" + r.splitAttempts + " splits=" + r.splits + " merges=" + r.merges
+                + " floodRuns=" + r.floodRuns + " floodCells=" + r.floodVisitedCells
+                + " floodPages=" + r.floodVisitedPages + " bulkComps=" + r.floodBulkComponents
+                + " bulkPages=" + r.floodBulkPages + " complexPages=" + r.floodComplexPages
+                + " pagesRebuilt=" + r.pagesRebuilt + " bDirtyGroups=" + r.bDirtyGroups
+                + " fallbackFloods=" + r.fallbackFloods
                 + " groups=" + r.groupsAfter + " A=" + r.aAfter
+                + (r.fallbackReason != null ? " fallback=" + r.fallbackReason : "")
                 + String.format(Locale.ROOT, " ms=%.3f", r.nanos / 1e6);
     }
 

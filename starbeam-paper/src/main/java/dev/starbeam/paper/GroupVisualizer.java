@@ -2,14 +2,14 @@ package dev.starbeam.paper;
 
 import static dev.starbeam.paper.Messages.tr;
 
+import dev.starbeam.paper.compat.ParticleCompat;
+import dev.starbeam.paper.compat.SchedulerCompat;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -42,14 +42,16 @@ final class GroupVisualizer {
         }
     }
 
-    private final JavaPlugin plugin;
+    private final StarbeamPlugin plugin;
     private final StarbeamService service;
-    private BukkitTask task;
+    private final SchedulerCompat scheduler;
+    private SchedulerCompat.TaskHandle task;
     private String activeDesc = "";
 
-    GroupVisualizer(JavaPlugin plugin, StarbeamService service) {
+    GroupVisualizer(StarbeamPlugin plugin, StarbeamService service) {
         this.plugin = plugin;
         this.service = service;
+        this.scheduler = plugin.scheduler() != null ? plugin.scheduler() : SchedulerCompat.create(plugin);
     }
 
     String stop() {
@@ -104,7 +106,10 @@ final class GroupVisualizer {
         activeDesc = "radius=" + r + "s=" + s + " admins=" + viewers.size()
                 + " A-cells=" + totalA + (ghosts ? " ghosts=" + totalGhost : "");
         final long endAt = System.currentTimeMillis() + s * 1000L;
-        task = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+        // Paper/Spigot/Purpur/Bukkit: BukkitScheduler#runTaskTimer; Folia: runAtFixedRate on the
+        // global region scheduler. Particle packets are then emitted from each viewer's own region
+        // thread (runAtRegion), so Player#spawnParticle is always called on the owning region thread.
+        task = scheduler.runTimer(() -> {
             if (System.currentTimeMillis() >= endAt) {
                 stop();
                 return;
@@ -113,23 +118,40 @@ final class GroupVisualizer {
                 if (!v.player.isOnline()) {
                     continue;
                 }
-                for (int[] c : v.aCells) {
-                    // Stable single white point, matching AirRide's SlopeService particle batch:
-                    // END_ROD, count=1, offset 0, speed 0. Use END_ROD instead of WHITE_ASH (basalt
-                    // delta ambient particles drift and cannot be attributed to one block).
-                    v.player.spawnParticle(Particle.END_ROD,
-                            c[0] + 0.5, c[1] + 0.5, c[2] + 0.5, 1, 0.0, 0.0, 0.0, 0.0);
+                Location pl = v.player.getLocation();
+                if (pl.getWorld() == null) {
+                    continue;
                 }
-                if (!v.ghosts.isEmpty()) {
-                    Particle.DustOptions red = new Particle.DustOptions(Color.RED, 1.25f);
-                    for (int[] c : v.ghosts) {
-                        v.player.spawnParticle(Particle.REDSTONE,
-                                c[0] + 0.5, c[1] + 0.5, c[2] + 0.5, 1, 0.0, 0.0, 0.0, 0.0, red);
-                    }
-                }
+                scheduler.runAtRegion(pl.getWorld(), pl.getBlockX(), pl.getBlockZ(), () -> emitParticles(v));
             }
         }, 1L, 60L); // refresh each particle once every 3 seconds
         return tr("viz.start", viewers.size(), r, s, totalA, ghosts ? (" redGhost=" + totalGhost) : "");
+    }
+
+    /** Emits one refresh of a viewer's particles; on Folia runs on the player's region thread. */
+    private void emitParticles(Viewer v) {
+        if (!v.player.isOnline()) {
+            return;
+        }
+        for (int[] c : v.aCells) {
+            // Stable single white point, matching AirRide's SlopeService particle batch:
+            // END_ROD, count=1, offset 0, speed 0. Use END_ROD instead of WHITE_ASH (basalt
+            // delta ambient particles drift and cannot be attributed to one block).
+            v.player.spawnParticle(Particle.END_ROD,
+                    c[0] + 0.5, c[1] + 0.5, c[2] + 0.5, 1, 0.0, 0.0, 0.0, 0.0);
+        }
+        if (!v.ghosts.isEmpty()) {
+            // REDSTONE was renamed to DUST in 1.20.5; ParticleCompat picks whichever
+            // constant the running server's API provides (1.20.1/1.20.4 vs 1.20.6+/26.x).
+            Particle redDust = ParticleCompat.redDust();
+            if (redDust != null) {
+                Particle.DustOptions red = new Particle.DustOptions(Color.RED, 1.25f);
+                for (int[] c : v.ghosts) {
+                    v.player.spawnParticle(redDust,
+                            c[0] + 0.5, c[1] + 0.5, c[2] + 0.5, 1, 0.0, 0.0, 0.0, 0.0, red);
+                }
+            }
+        }
     }
 
     private void collectA(Viewer v, Location center, int radius) {
