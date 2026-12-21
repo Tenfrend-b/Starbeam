@@ -16,9 +16,13 @@ public sealed interface SealQueryResult permits SealQueryResult.Current, SealQue
 
     long epoch();
 
-    /** Fresh, current answer. Non-A cells are Current(OPEN) with a reason (TARGET_NOT_PASSABLE/NOT_STAR_CLOSED). */
+    /**
+     * Fresh, current answer. Non-A cells are Current(OPEN) with a reason (TARGET_NOT_PASSABLE/NOT_STAR_CLOSED).
+     * 1.1 is tree-free: there is no root/anchor; {@code firstCell} is only an opaque representative cell of
+     * the group (the first member position), or -1 for non-A / dead groups.
+     */
     record Current(String verdict, String reason, long observedRevision, long requiredRevision, long epoch,
-                   int groupId, long root, long anchor, int groupSize, boolean a, boolean barrier,
+                   int groupId, long firstCell, int groupSize, boolean a, boolean barrier,
                    int columnMask, boolean allSixHit, int[] groupsTouching, long revision)
             implements SealQueryResult {
     }

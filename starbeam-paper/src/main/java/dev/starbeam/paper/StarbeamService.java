@@ -106,6 +106,57 @@ public final class StarbeamService {
     private long lastBatchAtMillis;
     private String lastBuild = "-";
     private SealEngine.BatchResult lastResult;
+    private volatile SyncBridge syncBridge;
+
+    /**
+     * Event-bridge hook implemented by {@link StarbeamListener}: queues event-style world syncs
+     * into the coalescing pending set and reports its metrics. {@code null} before the listener is
+     * registered (fallback: direct, non-retried sync).
+     */
+    public interface SyncBridge {
+        /** Main-thread only: add world positions to the coalescing pending set. */
+        void enqueueWorldLocations(List<int[]> locations);
+
+        /** One-line metrics for {@code /starbeam status}. */
+        String statsLine();
+
+        /**
+         * Expedite pending work (reset retry backoff, schedule next-tick flush) after the runtime
+         * was resumed or a region was loaded/reloaded/resynced. No-op when nothing is pending.
+         */
+        void wake();
+    }
+
+    /** Result of one event-bridge sync call: positions that could not be confirmed and must be retried. */
+    public static final class SyncReport {
+        /** Positions in loaded regions that are not quiescent; not diffed, keep pending. */
+        public final List<int[]> deferred = new ArrayList<>();
+        /** Positions whose batch the runtime rejected (OVERLOADED/not ready); keep pending. */
+        public final List<int[]> rejected = new ArrayList<>();
+        public int batchesAccepted;
+        public int noChanges;
+        /** Positions in unloaded/unknown regions: safe to drop (the next load rescans the world). */
+        public int dropped;
+        public int positions;
+
+        public boolean retryNeeded() {
+            return !deferred.isEmpty() || !rejected.isEmpty();
+        }
+
+        public int retryCount() {
+            return deferred.size() + rejected.size();
+        }
+    }
+
+    /** Per-position classification used by the listener before it enters the perf tracker / sync. */
+    public static final class QuiescenceSplit {
+        /** Positions in loaded, quiescent regions: safe to diff against the map now. */
+        public final List<int[]> runnable = new ArrayList<>();
+        /** Positions in loaded regions that are busy/rebuilding/not ready: keep pending. */
+        public final List<int[]> deferred = new ArrayList<>();
+        /** Positions in unloaded, unknown or terminally failed regions: safe to drop. */
+        public int unloaded;
+    }
 
     public StarbeamService(JavaPlugin plugin, DomainConfig cfg, BentoBoxHook bento) {
         this.plugin = plugin;
@@ -500,6 +551,7 @@ public final class StarbeamService {
             plugin.getLogger().info("Region " + r.id + " loaded: " + r.boundsString() + " rev="
                     + rs.engine().revision() + " A=" + rs.engine().aCount() + " groups="
                     + rs.engine().activeGroups() + " initMs=" + ((System.nanoTime() - t) / 1_000_000L));
+            wakeSyncBridge(); // a newly loaded region is quiescent: flush pending positions now
             return true;
         } catch (Throwable t) {
             plugin.getLogger().warning("Region " + r.id + " load failed: " + t);
@@ -532,6 +584,7 @@ public final class StarbeamService {
         }
         r.service = null;
         plugin.getLogger().info("Region " + id + " unloaded (map/engine/runtime released)" + saved);
+        wakeSyncBridge(); // drop pending positions of the unloaded region without waiting for backoff
         return tr("region.unload.done", id, saved);
     }
 
@@ -641,21 +694,184 @@ public final class StarbeamService {
     // ------------------------------------------------------------------
     // event sync / edits (routed by world coordinates)
     // ------------------------------------------------------------------
-    public void syncWorldLocations(List<int[]> locations) {
+    /**
+     * Registers the event bridge (the listener) as the sink for event-style notifications. Called
+     * once from the {@link StarbeamListener} constructor; before that, {@link #queueWorldSync} falls
+     * back to a direct best-effort sync.
+     */
+    public void attachSyncBridge(SyncBridge bridge) {
+        this.syncBridge = bridge;
+    }
+
+    public SyncBridge syncBridge() {
+        return syncBridge;
+    }
+
+    /** Wake the event bridge after resume/reload/load so pending positions are flushed promptly. */
+    public void wakeSyncBridge() {
+        SyncBridge bridge = syncBridge;
+        if (bridge != null) {
+            bridge.wake();
+        }
+    }
+
+    /**
+     * Event-style notification (CoreProtect pre-log, {@code StarbeamAPI.notifyBlockChanged},
+     * diagnostic {@code /starbeam notify}). Must run on the server main thread. When the listener
+     * bridge is attached the positions join the coalescing pending set (so they are never lost to a
+     * backlog and merge with later events); otherwise this falls back to a direct sync.
+     * Deferred/rejected positions are retried on the next tick in that fallback as well.
+     */
+    public void queueWorldSync(List<int[]> locations) {
         if (locations == null || locations.isEmpty() || world == null) {
             return;
         }
+        SyncBridge bridge = syncBridge;
+        if (bridge != null) {
+            bridge.enqueueWorldLocations(locations);
+            return;
+        }
+        SyncReport report = syncWorldLocations(locations);
+        if (report.retryNeeded()) {
+            // No listener bridge (unusual: only before registration / in standalone tests). Keep the
+            // positions ourselves and retry on the next tick rather than dropping them.
+            List<int[]> retry = new ArrayList<>(report.deferred.size() + report.rejected.size());
+            retry.addAll(report.deferred);
+            retry.addAll(report.rejected);
+            plugin.getLogger().warning("Event-style sync deferred without a registered bridge; retrying "
+                    + retry.size() + " position(s) next tick");
+            try {
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> queueWorldSync(retry), 1L);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Could not schedule event-sync retry: " + t);
+            }
+        }
+    }
+
+    /**
+     * Routes world positions to their regions and diffs the real world against each quiescent
+     * region's map. Positions in a loaded region that is backlogged, rebuilding or not ready are
+     * returned in {@link SyncReport#deferred} and are NOT diffed (1.1 ABA guard); positions whose
+     * batch is rejected are returned in {@link SyncReport#rejected}. Event callers should use
+     * {@link #queueWorldSync} so these positions are retried; a caller that ignores the report must
+     * be prepared to lose deferred work.
+     */
+    public SyncReport syncWorldLocations(List<int[]> locations) {
+        SyncReport report = new SyncReport();
+        if (locations == null || locations.isEmpty() || world == null) {
+            return report;
+        }
+        report.positions = locations.size();
         Map<Region, List<int[]>> byRegion = new LinkedHashMap<>();
         for (int[] loc : locations) {
             Region r = regionAt(world, loc[0], loc[1], loc[2]);
-            if (r == null || r.service == null || !r.service.ready()) {
-                continue; // unloaded regions are rebuilt from the real world when loaded
+            if (r == null || r.service == null) {
+                // Unloaded region: the next load rebuilds its baseline from the real world.
+                report.dropped++;
+                continue;
             }
             byRegion.computeIfAbsent(r, k -> new ArrayList<>()).add(loc);
         }
         for (Map.Entry<Region, List<int[]>> en : byRegion.entrySet()) {
-            en.getKey().service.syncWorldLocations(en.getValue());
+            RegionService.SyncOutcome out = en.getKey().service.syncWorldLocations(en.getValue());
+            report.deferred.addAll(out.deferred);
+            report.rejected.addAll(out.rejected);
+            report.noChanges += out.noChanges;
+            report.batchesAccepted += out.accepted;
         }
+        return report;
+    }
+
+    /**
+     * Classifies positions by region sync state without reading the world: quiescent regions are
+     * runnable now, busy/rebuilding regions are deferred (keep pending), unloaded or terminally
+     * failed regions are dropped (their recovery rescans the world).
+     */
+    public QuiescenceSplit splitByQuiescence(List<int[]> locations) {
+        QuiescenceSplit split = new QuiescenceSplit();
+        if (locations == null || locations.isEmpty() || world == null) {
+            return split;
+        }
+        for (int[] loc : locations) {
+            Region r = regionAt(world, loc[0], loc[1], loc[2]);
+            if (r == null || r.service == null || r.service.terminalFailure()) {
+                split.unloaded++;
+                continue;
+            }
+            if (r.service.quiescent()) {
+                split.runnable.add(loc);
+            } else {
+                split.deferred.add(loc);
+            }
+        }
+        return split;
+    }
+
+    /**
+     * Cheap backlog summary over loaded regions: {@code {loaded, quiescent, terminal}}. Loaded
+     * regions that are neither quiescent nor terminally failed are backlogged (worker queue
+     * non-empty, resyncing, or still starting).
+     */
+    public int[] syncRegionCounts() {
+        int loaded = 0, quiescent = 0, terminal = 0;
+        for (Region r : regions.values()) {
+            RegionService s = r.service;
+            if (s == null) {
+                continue;
+            }
+            loaded++;
+            if (s.quiescent()) {
+                quiescent++;
+            } else if (s.terminalFailure()) {
+                terminal++;
+            }
+        }
+        return new int[]{loaded, quiescent, terminal};
+    }
+
+    /** True when any loaded region's runtime cannot safely diff the world right now. */
+    public boolean syncBacklog() {
+        for (Region r : regions.values()) {
+            RegionService s = r.service;
+            if (s != null && !s.quiescent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Per-region backlog detail for {@code /starbeam status} and coalescing warnings. */
+    public String syncBacklogLine() {
+        StringBuilder sb = new StringBuilder();
+        int busy = 0;
+        for (Region r : regions.values()) {
+            RegionService s = r.service;
+            if (s == null) {
+                continue;
+            }
+            StarbeamRuntime rt = s.runtime();
+            boolean quiet = s.quiescent();
+            if (!quiet) {
+                busy++;
+            }
+            if (sb.length() > 0) {
+                sb.append("; ");
+            }
+            sb.append(r.id).append(quiet ? "=quiescent" : "=busy");
+            if (rt != null) {
+                sb.append("[status=").append(rt.status())
+                        .append(",accepted=").append(rt.acceptedRevision())
+                        .append(",applied=").append(rt.appliedRevision())
+                        .append(",queue=").append(rt.queueSize()).append('/').append(rt.queueCapacity())
+                        .append(']');
+            } else {
+                sb.append("[runtime=null]");
+            }
+        }
+        if (sb.length() == 0) {
+            return "regions=none";
+        }
+        return "busyRegions=" + busy + " " + sb;
     }
 
     public SealEngine.BatchResult setSingleBlock(int wx, int wy, int wz, org.bukkit.Material m) {
@@ -671,6 +887,7 @@ public final class StarbeamService {
         SealEngine.BatchResult res = s.setSingleBlock(wx, wy, wz, m);
         lastResult = res;
         lastBatchAtMillis = System.currentTimeMillis();
+        wakeSyncBridge(); // synchronous edit finished quiescent: flush any pending events promptly
         return res;
     }
 
@@ -683,6 +900,7 @@ public final class StarbeamService {
         SealEngine.BatchResult res = s.clearArea(cx, cy, cz, radius);
         lastResult = res;
         lastBatchAtMillis = System.currentTimeMillis();
+        wakeSyncBridge();
         return res;
     }
 
@@ -715,6 +933,7 @@ public final class StarbeamService {
         SealEngine.BatchResult res = call.run(s);
         lastResult = res;
         lastBatchAtMillis = System.currentTimeMillis();
+        wakeSyncBridge();
         return res;
     }
 
@@ -759,6 +978,10 @@ public final class StarbeamService {
         }
         sb.append("region=").append(activeRegion() == null ? "?" : activeRegion().id).append(" ")
                 .append(s.statusLine());
+        SyncBridge bridge = syncBridge;
+        if (bridge != null) {
+            sb.append(" | coalesce: ").append(bridge.statsLine());
+        }
         return sb.toString();
     }
 
@@ -781,7 +1004,10 @@ public final class StarbeamService {
             String detail = "";
             if (s != null) {
                 state = s.ready() ? "LOADED" : s.runtime().status().name();
-                detail = " rev=" + s.runtime().appliedRevision() + " epoch=" + s.runtime().epoch()
+                detail = " rev=" + s.runtime().appliedRevision() + " accepted=" + s.runtime().acceptedRevision()
+                        + " queue=" + s.runtime().queueSize() + "/" + s.runtime().queueCapacity()
+                        + (s.quiescent() ? " quiescent=true" : " quiescent=false")
+                        + " epoch=" + s.runtime().epoch()
                         + " A=" + s.engine().aCount() + " groups=" + s.engine().activeGroups()
                         + " status=" + s.runtime().status();
             }
@@ -952,6 +1178,7 @@ public final class StarbeamService {
             }
             plugin.getLogger().info("Takeover oracle change applied: rescanned loaded regions=" + n
                     + " " + oracles.statsLine());
+            wakeSyncBridge(); // rescan left every region quiescent: flush pending positions promptly
         });
     }
 
@@ -1031,7 +1258,9 @@ public final class StarbeamService {
     public String loadArchive(String regionId) throws IOException {
         RegionService s = serviceFor(regionId, true);
         if (s == null) return tr("region.load_archive.missing", regionId == null ? "" : ": " + regionId);
-        return "[" + regionIdOf(s) + "] " + s.loadArchive();
+        String result = "[" + regionIdOf(s) + "] " + s.loadArchive();
+        wakeSyncBridge(); // resync finished: diff pending positions on the next tick
+        return result;
     }
 
     public String saveSbm() throws IOException {
@@ -1071,7 +1300,9 @@ public final class StarbeamService {
     public String loadSbm(String regionId) throws IOException {
         RegionService s = serviceFor(regionId, true);
         if (s == null) return "no loaded region" + (regionId == null ? "" : ": " + regionId);
-        return "[" + regionIdOf(s) + "] " + s.loadSbm();
+        String result = "[" + regionIdOf(s) + "] " + s.loadSbm();
+        wakeSyncBridge();
+        return result;
     }
 
     public String sbmInfo() {
@@ -1111,6 +1342,7 @@ public final class StarbeamService {
             Region a = activeRegion();
             if (a != null) {
                 ensureLoaded(a);
+                wakeSyncBridge();
                 return "loaded region " + a.id + ": " + statusLine();
             }
             return tr("region.save.no_loaded");
@@ -1122,6 +1354,7 @@ public final class StarbeamService {
                     .append("]");
         }
         lastBatchAtMillis = System.currentTimeMillis();
+        wakeSyncBridge(); // baseline resync is quiescent: flush pending positions promptly
         return sb.append("; ").append(statusLine()).toString();
     }
 
@@ -1131,6 +1364,7 @@ public final class StarbeamService {
         RegionService s = ensureLoaded(r);
         if (s == null) return tr("region.could_not_load", id);
         s.rebuildBaseline();
+        wakeSyncBridge();
         return tr("region.reload.done", id, s.statusLine());
     }
 

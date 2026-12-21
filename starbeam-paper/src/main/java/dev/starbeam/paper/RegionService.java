@@ -45,6 +45,26 @@ public final class RegionService {
     public record WorldEdit(int x, int y, int z, Material material) {
     }
 
+    /**
+     * Outcome of one event-bridge sync call for this region. {@link #deferred} and {@link #rejected}
+     * are positions the caller must keep/retry; the rest have been handled (or were already in the
+     * desired state).
+     */
+    public static final class SyncOutcome {
+        /** Region is loaded but not quiescent (backlog/resync/not ready): nothing was read or diffed. */
+        public final List<int[]> deferred = new ArrayList<>();
+        /** Region was quiescent and diffed, but the runtime rejected the submission; retry later. */
+        public final List<int[]> rejected = new ArrayList<>();
+        /** 1 when a batch was accepted by the runtime, else 0. */
+        public int accepted;
+        /** Positions whose world classification already matched the map. */
+        public int noChanges;
+        /** Positions outside this region or duplicate in the same call. */
+        public int skipped;
+        /** Number of toggles in the accepted batch (0 when nothing was submitted). */
+        public int toggles;
+    }
+
     private final JavaPlugin plugin;
     private final DomainConfig cfg;
     private final BentoBoxHook bento;
@@ -61,12 +81,13 @@ public final class RegionService {
     private long lastBatchAtMillis;
     private String lastBuild = "-";
     private SealEngine.BatchResult lastResult;
-    private boolean ready;
     private long syncEvents;
     private long syncLocations;
     private long syncSameClassIgnored;
     private long syncToggles;
     private long syncBatches;
+    private long syncDeferredLocs;
+    private long syncRejectedBatches;
 
     public RegionService(JavaPlugin plugin, DomainConfig cfg, BentoBoxHook bento) {
         this(plugin, cfg, bento, null);
@@ -92,6 +113,39 @@ public final class RegionService {
 
     public boolean ready() {
         return engine != null && runtime != null && runtime.status() == StarbeamRuntime.Status.RUNNING;
+    }
+
+    /**
+     * True when it is safe to diff the real world against this region's StarMap: the runtime is
+     * {@code RUNNING} and every accepted revision has been applied ({@code accepted == applied}).
+     * A backlogged worker or an in-progress resync leaves the map behind the world; diffing then
+     * could drop a compensating edit (ABA), so the event bridge never does it.
+     *
+     * <p>{@code accepted != applied} is the authoritative backlog signal: the worker dequeues a
+     * command before applying it, so {@code queueSize()} can be 0 while a batch is in flight or
+     * held behind a paused worker. The empty-queue check is only an extra safety net.</p>
+     */
+    public boolean quiescent() {
+        StarbeamRuntime rt = runtime;
+        if (engine == null || rt == null || rt.status() != StarbeamRuntime.Status.RUNNING
+                || rt.acceptedRevision() != rt.appliedRevision() || rt.queueSize() != 0) {
+            return false;
+        }
+        // Same publication freshness check as runtime.tryCurrent: the published state must point
+        // at this exact engine and at the applied revision.
+        StarbeamRuntime.PublishedState pub = rt.published();
+        return pub != null && pub.engine() == engine && pub.revision() == rt.appliedRevision();
+    }
+
+    /**
+     * True when this region can never become quiescent without an explicit reload/resync: no
+     * runtime yet, or the runtime is FAILED/CLOSED. Positions pending for such a region are
+     * dropped by the bridge because recovery rescans the world from scratch.
+     */
+    public boolean terminalFailure() {
+        StarbeamRuntime rt = runtime;
+        return rt == null || rt.status() == StarbeamRuntime.Status.FAILED
+                || rt.status() == StarbeamRuntime.Status.CLOSED;
     }
 
     public World world() {
@@ -376,6 +430,16 @@ public final class RegionService {
         if (!ready()) {
             return null;
         }
+        if (!quiescent()) {
+            // Command/API world edits derive transitions from the live world and (in takeover
+            // mode) from the StarMap. A map that lags queued worker batches would make that old
+            // state wrong (ABA), so wait (bounded) for the backlog to drain first. This path is
+            // already synchronous for its own batch; it is used only by admin test commands.
+            if (!awaitQuiescent(10000)) {
+                throw new IllegalStateException("runtime is not quiescent; refusing to edit against a "
+                        + "stale map: " + runtime.statsLine());
+            }
+        }
         List<EngineChange> changes = new ArrayList<>();
         int changedBlocks = 0;
         // A batch may edit the same coordinate several times (e.g. clear then build). The engine
@@ -459,6 +523,12 @@ public final class RegionService {
         if (!ready()) {
             return null;
         }
+        if (!quiescent()) {
+            // Legacy single-position path: it compares against the live StarMap, which is only
+            // authoritative when the runtime is quiescent. Event callers should use
+            // StarbeamService.queueWorldSync so positions are kept and retried by the bridge.
+            return null;
+        }
         long local = localOf(wx, wy, wz);
         if (local < 0) {
             return null;
@@ -511,10 +581,16 @@ public final class RegionService {
         }
         if (cfg.logBatches) {
             plugin.getLogger().info("Batch: blocks=" + changedBlocks + " toggles=" + r.actualToggles
-                    + " A+" + r.addedA + " A-" + r.removedA + " splitAttempts=" + r.splitAttempts
-                    + " merges=" + r.merges + " rerootSteps=" + r.rerootSteps + " anchorRepairs=" + r.anchorRepairs
+                    + " A+" + r.addedA + " A-" + r.removedA + " merges=" + r.merges
+                    + " splitAttempts=" + r.splitAttempts + " splits=" + r.splits
+                    + " floodRuns=" + r.floodRuns + " floodCells=" + r.floodVisitedCells
+                    + " floodPages=" + r.floodVisitedPages + " bulkComps=" + r.floodBulkComponents
+                    + " bulkPages=" + r.floodBulkPages + " complexPages=" + r.floodComplexPages
+                    + " pagesRebuilt=" + r.pagesRebuilt + " bDirtyGroups=" + r.bDirtyGroups
+                    + " fallbackFloods=" + r.fallbackFloods
                     + " groups=" + r.groupsAfter + " A=" + r.aAfter
-                    + " ms=" + String.format(java.util.Locale.ROOT, "%.3f", r.nanos / 1_000_000.0));
+                    + " ms=" + String.format(java.util.Locale.ROOT, "%.3f", r.nanos / 1_000_000.0)
+                    + (r.fallbackReason != null ? " fallback=" + r.fallbackReason : ""));
         }
         if (cfg.autoAudit) {
             SealEngine.Verification v = engine.verify();
@@ -633,19 +709,37 @@ public final class RegionService {
      * differences as one engine batch. This is the generic bridge used by the event listener after
      * place/break/explosion/piston/fade/... events; it is idempotent and order-tolerant.
      *
-     * @return the batch result, or null when not ready
+     * <p><b>1.1 quiescence guard.</b> The diff is only taken while this region is quiescent
+     * ({@code RUNNING}, {@code accepted == applied}, empty queue). If a worker batch is still queued
+     * or a resync is running, the StarMap lags the world: a final-world-vs-stale-map diff could see
+     * "no change" for a place-then-break pair and silently lose the compensating edit. In that case
+     * nothing is read or submitted and every position is returned in
+     * {@link SyncOutcome#deferred} for the caller to keep pending. A submission the runtime rejects
+     * (queue full fence / not ready) returns the toggled positions in
+     * {@link SyncOutcome#rejected} for retry.</p>
+     *
+     * @return outcome listing accepted/no-change/deferred/rejected positions (never null)
      */
-    public synchronized SealEngine.BatchResult syncWorldLocations(List<int[]> locations) {
-        if (!ready()) {
-            return null;
+    public synchronized SyncOutcome syncWorldLocations(List<int[]> locations) {
+        SyncOutcome out = new SyncOutcome();
+        if (locations == null || locations.isEmpty()) {
+            return out;
+        }
+        if (!quiescent()) {
+            // Do not read world blocks, do not diff against a map that may lag queued work.
+            out.deferred.addAll(locations);
+            syncDeferredLocs += locations.size();
+            return out;
         }
         java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
         List<EngineChange> cs = new ArrayList<>();
+        List<int[]> toggledLocs = new ArrayList<>();
         syncEvents++;
         syncLocations += locations.size();
         for (int[] loc : locations) {
             long local = localOf(loc[0], loc[1], loc[2]);
             if (local < 0 || !seen.add(local)) {
+                out.skipped++;
                 continue;
             }
             Material actual = world.getBlockAt(loc[0], loc[1], loc[2]).getType();
@@ -654,18 +748,20 @@ public final class RegionService {
                 // Same classification (e.g. PASSABLE -> another PASSABLE decoration, or a
                 // BARRIER material swap): no engine change, no group update, no runtime batch.
                 syncSameClassIgnored++;
+                out.noChanges++;
             } else {
                 syncToggles++;
                 cs.add(desiredBarrier
                         ? EngineChange.barrier(loc[0] - originX, loc[1] - originY, loc[2] - originZ)
                         : EngineChange.passable(loc[0] - originX, loc[1] - originY, loc[2] - originZ));
+                toggledLocs.add(loc);
             }
         }
         if (cs.isEmpty()) {
             if (perfTracker != null) {
                 perfTracker.onRegionNoChanges(locations);
             }
-            return null;
+            return out;
         }
         java.util.Set<Long> toggledWorldKeys = null;
         if (perfTracker != null) {
@@ -681,14 +777,25 @@ public final class RegionService {
         }
         if (sr.status == StarbeamRuntime.SubmitStatus.ACCEPTED) {
             syncBatches++;
+            out.accepted = 1;
+            out.toggles = cs.size();
             if (cfg.logBatches) {
                 plugin.getLogger().info("Queued event batch: locations=" + locations.size() + " toggles=" + cs.size()
                         + " acceptedRev=" + sr.revision + " " + runtime.statsLine());
             }
         } else {
-            plugin.getLogger().warning("Event batch not accepted: " + sr.status + " " + sr.cause + " " + runtime.statsLine());
+            syncRejectedBatches++;
+            // Only positions with an actual difference need retry; same-class positions already
+            // match the map. The bridge keeps these pending until the region is quiescent and the
+            // submission is accepted.
+            out.rejected.addAll(toggledLocs);
+            plugin.getLogger().warning("Event batch not accepted (positions kept for retry): "
+                    + sr.status + " " + sr.cause + " " + runtime.statsLine()
+                    + (sr.status == StarbeamRuntime.SubmitStatus.OVERLOADED
+                    ? " | region fenced: run /starbeam reload or /starbeam region reload <id> to rescan the world; pending positions are kept until then"
+                    : ""));
         }
-        return null;
+        return out;
     }
 
     // ------------------------------------------------------------------
@@ -704,7 +811,9 @@ public final class RegionService {
                 + " lastBatchAt=" + Instant.ofEpochMilli(lastBatchAtMillis)
                 + " | sync: events=" + syncEvents + " locations=" + syncLocations
                 + " sameClassIgnored=" + syncSameClassIgnored + " toggles=" + syncToggles
-                + " batches=" + syncBatches
+                + " batches=" + syncBatches + " deferredLocs=" + syncDeferredLocs
+                + " rejectedBatches=" + syncRejectedBatches
+                + " quiescent=" + quiescent()
                 + " | " + (oracles == null ? "oracle=off" : oracles.statsLine())
                 + (island != null ? " " + island : "");
     }
@@ -726,13 +835,20 @@ public final class RegionService {
                 out.add("... (" + (ids.size() - limit) + " more)");
                 break;
             }
-            long root = engine.rootOf(g);
-            long anchor = engine.anchorOf(g);
-            int[] rw = worldOf(root);
-            int[] aw = anchor >= 0 ? worldOf(anchor) : new int[]{0, 0, 0};
-            out.add("g" + g + " " + (engine.isOpen(g) ? "OPEN" : "SEALED") + " size=" + engine.sizeOf(g)
-                    + " rootWorld=(" + rw[0] + "," + rw[1] + "," + rw[2] + ") anchorWorld=("
-                    + aw[0] + "," + aw[1] + "," + aw[2] + ")");
+            // 1.1 is tree-free: a group is identified by its id and member list. The diagnostic
+            // "sampleWorld" is simply the first member cell (not a root/anchor).
+            int size = engine.sizeOf(g);
+            long[] first = {-1L};
+            engine.forEachMember(g, p -> {
+                first[0] = p;
+                return false;
+            });
+            String sample = "";
+            if (first[0] >= 0) {
+                int[] w = worldOf(first[0]);
+                sample = " sampleWorld=(" + w[0] + "," + w[1] + "," + w[2] + ")";
+            }
+            out.add("g" + g + " " + (engine.isOpen(g) ? "OPEN" : "SEALED") + " size=" + size + sample);
         }
         return out;
         } finally {
@@ -771,11 +887,8 @@ public final class RegionService {
                 + (c.barrier() ? "BARRIER" : "PASSABLE") + " A=" + c.a() + " columnHitMask=" + c.columnMask()
                 + " direc=" + maskString(c.columnMask()) + " allSixHit=" + c.allSixHit());
         if (c.a()) {
-            int[] rw = worldOf(c.root());
-            int[] aw = c.anchor() >= 0 ? worldOf(c.anchor()) : new int[]{0, 0, 0};
-            out.add("group=g" + c.groupId() + " " + c.verdict() + " size=" + c.groupSize()
-                    + " root=(" + rw[0] + "," + rw[1] + "," + rw[2] + ") anchor=("
-                    + aw[0] + "," + aw[1] + "," + aw[2] + ")");
+            // 1.1 is tree-free: no root/anchor to report. The point itself identifies the group.
+            out.add("group=g" + c.groupId() + " " + c.verdict() + " size=" + c.groupSize());
         } else {
             int[] gs = c.groupsTouching();
             if (gs.length == 0) {
@@ -1043,6 +1156,10 @@ public final class RegionService {
         ar.originX = originX;
         ar.originY = originY;
         ar.originZ = originZ;
+        // 1.1 archive v2 records the domain extents so load/verify can reject a mismatched baseline.
+        ar.sizeX = cfg.domainSizeX;
+        ar.sizeY = cfg.domainSizeY;
+        ar.sizeZ = cfg.domainSizeZ;
         long pubRev = runtime.appliedRevision();
         ar.revision = pubRev;
         ar.epoch = epoch;
@@ -1068,9 +1185,21 @@ public final class RegionService {
         if (!f.isFile()) {
             return "no group archive at " + f;
         }
-        GroupArchive.Archive ar = GroupArchive.parse(Files.readString(f.toPath(), StandardCharsets.UTF_8));
+        GroupArchive.Archive ar;
+        try {
+            ar = GroupArchive.parse(Files.readString(f.toPath(), StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            // 1.0 group archives are v1 tree archives (armDir/root/anchor); 1.1 reads only v2.
+            // Fail closed with an actionable message instead of letting the parse error escape.
+            return "archive rejected (1.1 reads only v2 group archives; a 1.0 v1 tree archive must be "
+                    + "rebuilt/saved fresh): " + e.getMessage();
+        }
         if (!ar.world.equals(cfg.world)) {
             return "archive world " + ar.world + " != " + cfg.world;
+        }
+        if (ar.sizeX > 0 && (ar.sizeX != cfg.domainSizeX || ar.sizeY != cfg.domainSizeY || ar.sizeZ != cfg.domainSizeZ)) {
+            return "archive domain " + ar.sizeX + "x" + ar.sizeY + "x" + ar.sizeZ
+                    + " != config " + cfg.domainSizeX + "x" + cfg.domainSizeY + "x" + cfg.domainSizeZ;
         }
         if (ar.epoch > 0 && ar.epoch != epoch) {
             return "archive epoch " + ar.epoch + " != current epoch " + epoch;
@@ -1101,9 +1230,20 @@ public final class RegionService {
         if (!f.isFile()) {
             return "no group archive at " + f;
         }
-        GroupArchive.Archive ar = GroupArchive.parse(Files.readString(f.toPath(), StandardCharsets.UTF_8));
+        GroupArchive.Archive ar;
+        try {
+            ar = GroupArchive.parse(Files.readString(f.toPath(), StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            // Fail closed: never partially load a 1.0 v1 tree archive; keep the current baseline.
+            return "archive load rejected (1.1 reads only v2 group archives; a 1.0 v1 tree archive must "
+                    + "be rebuilt/saved fresh): " + e.getMessage();
+        }
         if (!ar.world.equals(cfg.world)) {
             return "archive world " + ar.world + " != " + cfg.world;
+        }
+        if (ar.sizeX > 0 && (ar.sizeX != cfg.domainSizeX || ar.sizeY != cfg.domainSizeY || ar.sizeZ != cfg.domainSizeZ)) {
+            return "archive domain " + ar.sizeX + "x" + ar.sizeY + "x" + ar.sizeZ
+                    + " != config " + cfg.domainSizeX + "x" + cfg.domainSizeY + "x" + cfg.domainSizeZ;
         }
         if (runtime == null) {
             return "runtime not started";

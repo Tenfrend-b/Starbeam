@@ -1,217 +1,233 @@
-# Starbeam 实现与性能工程记录（内部/维护者版）· v1.0
+# Starbeam 实现与性能工程记录（内部/维护者版）· v1.1
 
-> 玩家与插件接入方请看 [GUIDE.md](GUIDE.md)。本文件记录当前实现结构、性能优化依据、实测数据与技术边界。
+> 玩家与插件接入方请看 [GUIDE.md](GUIDE.md)；1.1 架构目标/不变量见 [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md)，决策见 [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)，迁移/待实测登记见 [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md)。  
+> 本文件记录 **1.1 当前实现**、验证状态、性能证据与已知边界；**1.0 的树实现记录已压缩为附录（历史）**。1.1 最终实测见同级工作区 [`PERF.md`](../benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次运行/共享机器、与 1.0 非同条件 A/B）与实机 [`live-smoke/REPORT.md`](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)；几何统计见 `PAGE_TOPOLOGY.md`。文中未标注【实测】者仍为估计/待实测。
 
-## 1. 当前交付
+## 1. 当前交付（2026-12-21，1.1）
 
 | 项 | 位置/数字 |
 |---|---|
-| 版本 | **1.0**（2026-12-20 定版；下一开发版本 1.1） |
-| 引擎（纯 Java 17，无第三方运行时依赖） | [starbeam-engine](starbeam-engine/) |
-| Paper 1.20.1 插件（shade engine+core） | [Starbeam-1.0.jar](dist/Starbeam-1.0.jar)（Jupiter 已安装同 hash） |
-| 公共 API | `dev.starbeam.paper.api.StarbeamAPI` / `SealQueryResult` / `Verdict` / `GroupInfo` |
-| 测试 | `mvn -o test`：**103/103**（engine 82 + 旧 legacy 21） |
-| 用户指南 | [GUIDE.md](GUIDE.md) |
-| 维护手册 / 变更记录 | [MAINTAINING.md](MAINTAINING.md) / [CHANGELOG.md](CHANGELOG.md) |
+| 版本 | **1.1**（`plugin.yml` 与全部 pom 模块 = 1.1）；发布产物 **`dist/Starbeam-1.1.jar`**：379,063 B，SHA256 `846359a1c0918cf4ee2d899b99d0c861f2890c0c4e469670031b53860449b929`（live 实测的 13:40:34 构建；同源 clean 重建 hash 可能因时间戳不同）；`dist/Starbeam-1.0.jar` 保留为历史 1.0；`SHA256SUMS.txt` 已含二者 |
+| 源码最终状态 | `SealEngine.java` SHA256 `8234971C37DD6EC333AA3520C4401F1383AB641ABFA120F38A805A1A6E17E1F7`（mtime 13:32:20）；engine 在 13:46 左右完成最终 clean build `mvn -o -q clean package`（exit 0） |
+| 引擎（纯 Java 17，无第三方运行时依赖） | [starbeam-engine](starbeam-engine/)：`SealEngine`、`PageTopology`（新增）、`AIndex`、`BinaryStarMap`、`GroupArchive`、`runtime`、`archive/`、`bench/` |
+| Paper 插件 | [starbeam-paper](starbeam-paper/)：`StarbeamService`/`RegionService`、`StarbeamListener` + **`SyncCoalescer`（新增）** + **`FlushPolicy`**、`StarbeamApiImpl`、`StarbeamCommand`、`SelfTest`、i18n |
+| 公共 API | `dev.starbeam.paper.api.StarbeamAPI` / `SealQueryResult` / `Verdict` / `GroupInfo`；**1.1 移除 root/anchor 字段**（见 §3） |
+| 测试 | 最终 clean build 全绿：**135** = core **9** + reference **12** + engine **93** + paper **21**（`SyncCoalescerTest` 10、`FlushPolicyTest` 7、`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2）；`mvn -o -q clean package`（约 13:46）exit 0；surefire 报告 13:46，0 failures/errors |
+| 基准 | 1.1 最终实测：[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s；`V11Bench` + `EngineBench`/`ShapeBench` 1.1 指标）；实机 [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)；摘要见 §5；几何探针 `PAGE_TOPOLOGY.md` |
+| 群存档 | **v2** `#STARBEAM-GROUP-ARCHIVE v2`（不兼容 1.0 v1；v1 明确拒绝）；`.sbm` v2 星图归档不变；live：v2 save/check/load + SBM save/verify PASS（进程内/较早 13:06 jar） |
+| 用户指南 / 维护手册 / 变更记录 | [GUIDE.md](GUIDE.md) / [MAINTAINING.md](MAINTAINING.md) / [CHANGELOG.md](CHANGELOG.md) |
 
-## 2. 数据布局（性能核心）
+> 说明：1.1 的源码修改尚未提交（工作树）；本轮只更新文档。1.0 的完整实现/性能记录见 git tag `v1.0` 与本文附录；`docs/00–07`、ADR-009 为 1.0 时代历史。
 
-### 2.1 `AIndex`：分层、页局部、缓存友好
-旧实现用全局开放寻址 `LongLongMap` 存 A（position→group/dir/index）。对 7.7M A 的 200³ 壳：
-- JFR 中 ~70% CPU 在 `LongLongMap.get`（每次邻居检查随机探测 256 MB 表）。
-- 现 `AIndex`：
-  - 16³ 页内局部 **dense `long[4096]`**（32 KiB/页）：用于 A 密度达到 24 格的页；`1024³` 的 2744 个活跃页约 70 MB，替代 ~256 MB 全局表，邻居检查变为一次数组访问。
-  - 低密度页保留原始 `LongLongMap` 稀疏条目（岛/小结构只有几十个 A 时不会为整页分配 32 KiB）。
-  - 同一 64-bit `group<<35 | armDir<<32 | memberIndex` 语义不变；`clear/promote/remove/forEach` 与旧 API 对齐。
-  - 稀疏表清空时清除 tombstone（避免空表却长探测链）；依据 JFR 的 `AIndex.put` 热点。
-- 群成员仍用 `LongList`（O(1) swap-remove + `infoIndex`）。exact 重建的 R0 早停路径 **原地压缩旧成员表**，不再每轮拷贝 62 MB（此前每 break 产生 ~60 MB 垃圾，连续 break 后 GC/吞吐明显恶化）。
+## 2. 1.1 数据布局与算法（性能核心）
 
-### 2.2 页局部 DFS + 并行整树重建
-大批量删除（`|D|≥24` 或大群根被删）走 R0：
-1. **`r0ConnectivityOnly`**：只测种子是否同属一个连通分量（早停证书）；实测 1–4 ms。
-2. **`tryFastReconnect`**（连通时）：
-   - 保留旧群 id/成员，只对 D 做 O(1) swap-remove，不再重标 7.7M 个 A；不分配第二份成员表。
-   - **根选择 `centroidFaceRoot`**：取包围盒六个面中心中首个 A 且边界可及者（200³ 壳落在 (512,610,511) 这类面中心，而非角/洞边）。根选择对后续单格编辑成本至关重要：DFS 树从面中心出发时一次内部/角落删除只切 1–2 棵小子树；从角/洞边出发会切出 5–6 棵巨子树（实测单格编辑从 ~0.2–0.5 ms 恶化到 1–5 s）。
-   - **页图**：只扫每页 6 个边界面的 6×256 格找跨页同群边，建立页级生成树（记录子页 entry cell 与父页边）。这一步是 O(pages×boundary)，而非 O(N×6)。
-   - **并行页内 DFS**：每页在独立 16³ dense 局部数组上从 entry 做 DFS（`int[4096]` 栈，ThreadLocal 复用），写回最终 `armDir/index`；跨页边只用于 open 贡献统计。专用 `ForkJoinPool(min(4, cores/2))`（不占服务器 common pool）。页内 DFS 未覆盖全部同群格（异形局部不连通）→ 整域 rebuild 兜底；正常实体/壳体页全连通。
-   - 同一遍统计 `c(p)`（open 贡献）并缓存，设置群 SEALED/OPEN 缓存。实测（i5-1340P，16 线程，独立 JVM 2G）：
-     - 200³ 面破壳（198 格影子列 A 失封、根被删）：**首轮 ~350 ms，热态 ~160–170 ms**（早期版本 4.4–11.8 s，初版 14–15 s）。
-     - R0 连通性 1–4 ms；根选择 10–35 ms（扫 7.7M 成员算 bbox/质心）；其余为页 DFS/内存带宽。
-   - 真实分裂（R0 证明多个分量）：保留原 `exactSplitGroup` 全量重建（R0 分量 + 逐分量新群/树，`bfsOrientDense` 复用栈、直接数组访问），并做 c/open 统计。
-3. **R0 失败/树不一致**：`applyChanges` 捕获异常 → `rebuildIndexFromMap()` 从精确 StarMap 重建；发布前 auto-audit 再 verify。exact 早停的 `gMembers` 原地复用逻辑见 `r0AfterRemoval(..., reuseMembers=true)`。
+### 2.1 `AIndex`：无树编码 + 页局部缓存
 
-### 2.3 baseline 构建优化
-`rebuildIndexFromMap()`：候选 X 线枚举 → `buildComponent`：
-- 第一遍 DFS 用页内局部邻居 + 直接 `arr` 检测，不再每邻居 offset/hash；同时统计 `c(p)` 与群 OPEN 标志。
-- 根选择：一次扫描算质心/bbox 最近格 → 向六个轴走出来（或 `centroidFaceRoot` 面心）→ 自外向内 DFS；避免对每个候选格做 6 邻接边界探测（JFR 热点）。
-- 第二遍定向 DFS 同样页内局部数组（LIFO 保持长路径树形）；访问数==组成员数时跳过防御性全表扫描（原 JFR `exactSplitGroup` 行 948 占大量采样）。
-- 200³ 壳：**~0.79–0.94 s 独立 JVM**（早期 8–17.8 s）；Jupiter 含服务器负载 ~2.6 s。warm-load 启动跳过此扫描。
-- 仍为单线程初始化；并行化候选/建树可进一步降低启动时间（收益一次性）。
+- 值从 1.0 的 `group<<35 | armDir<<32 | memberIndex` 改为 **`(group << 32) | memberIndex`**（删除 `armDir` 位）；`memberIndex` 是格在 `gMembers[g]` 中的下标，支持 `O(1)` swap-remove。
+- 16³ 页局部 dense `long[4096]` / 低密度稀疏条沿用 1.0：页内 A 达到 24 格提升为 dense（32 KiB/页），其余走稀疏表；邻居/标签查表在 dense 页为一次数组访问。
+- `PageListener`：A 格增/删变更回调引擎将被触及页的页拓扑置 `UNBUILT`（**仅标脏，不立即重建**）；仅更新 `memberIndex`/`gid` 不改变 A 集，不失效页拓扑。
+- `contribDense`：dense 页每格 `c(p)` 开放贡献缓存（0..6），供惰性 `isOpen`；`apply` 只在变更邻域 `invalidateContribAround`。
+- 群成员表 `gMembers[]`（`LongList`）：合并小并大搬成员；分裂重标旧群存留格并重建成员表。
 
-### 2.4 查询：`isOpen` 从 O(6|G|) 到 O(1) 缓存
-旧 `isOpen(g)` 逐 A 格检查六邻接；7.7M 的 SEALED 群单次查询实测 **240–410 ms**（隐藏的主线程阻塞源）。
-- `AIndex.contribDense`：每 dense 页 4 KiB `byte[4096]` 缓存 `c(p)`（0..6 = 外部/非 A PASSABLE 邻居数），baseline/exact/fast 构建时一并填充。
-- 群级 `openValid/openFlag`：批处理使相关 c 失效（toggles/plus/minus 及 6 邻域）并清群缓存；
-  - baseline/exact/fast 直接给出精确计数/标志 → **<0.01 ms**。
-  - 失效后 `isOpen` 扫成员读缓存 c（不再做邻居 hash），SEALED 7.7M 约 **20 ms**，之后命中缓存。
-  - **SEALED 保持优化**：纯“加屏障、无新 A”的批次（如内部/角落放置）不可能新开漏气口；若旧群 id 保留且 `size == oldSize - removedInGroup`，沿用 SEALED 缓存 → 查询 0.02 ms。OPEN 群/加 A 的批次仍走缓存扫描或 exact 精确统计。
-- `groupsTouching` 仅局部 → 微秒级；`columnMask`/`raySegments`/`nearestBarrier` 为根线 O(1)–O(长度)。
+### 2.2 `PageTopology`（1.1 新增）：16³ 页内局部分量，惰性构建
 
-### 2.5 Runtime 与 `.sbm`
-- `StarbeamRuntime`（单写者、有界队列、fence/resync、PENDING/Current/Unavailable、awaitCurrent）见 GUIDE/§4；插件事件统一入队，命令同步等待。
-- **`.sbm` v2**：28 个 main 文件 + 47 测试；严格头/目录/页帧/CRC32C/SHA-256/策略/feature/非 canonical MIXED 校验，fail-closed；原子 temp+fsync+`.prev`；RAW/DEFLATE + ZSTD/LZ4 SPI（真实 provider 未随附）；稀疏档目录固定点不收敛时退回 1 MiB RAW 目录（200³ 壳稀疏归档 ~2.9 KB；测试区有房间后 ~1.05 MB）。
-- 群存档：文本 `#STARBEAM-GROUP-ARCHIVE v1`；header 带 world/origin/revision/**epoch/policy**/island；加载前完整验证并重建树；失败不改索引；加载后 resync 发布新 revision。
+- 文件 `starbeam-engine/.../PageTopology.java`；每页一个对象，`UNBUILT` 时对象为 null。
+- 状态：`SINGLE`（`k=1`，**含部分/边缘页**与满页）、`MULTI`（2..8 分量）、`COMPLEX`（≥9 分量）；`compCount`：`SINGLE=1`、`MULTI=2..8`、`COMPLEX=0`。
+- 字段：`labels: byte[4096]`（A 格 `0..k-1`，非 A `-1`；`COMPLEX` 为 null）、`cells: int[]`（按分量分组的页内局部索引 `x|z<<4|y<<8`）、`offsets: int[k+1]`、`sizes: int[k]`、`visitStamp/visitClass: int[k]`（洪水临时数组）；`aCount`。
+- **标签与群无关**：局部标签只按页内 6 邻计算；分量的全局群由其中任一格的 AIndex 值读出。`COMPLEX` 页不保存标签/格列表，只保留状态与 A 数。
+- **跨页邻接不存边表**：高级洪水扩展分量时从两页标签/格现算并即时去重；因此失效严格页局部（编辑页 P 不重标邻页 Q）。存档另存规范 `EDGE` 行用于完整自描述与加载校验。
+- 常量：`SealEngine.TINY_GROUP_CELLS = 512`（默认；`Integer.getInteger("starbeam.engine.tinyGroupCells", 512)` 可 `-Dstarbeam.engine.tinyGroupCells=N` 覆盖；`|A_G| < 512` 跳过拓扑，群内逐格 BFS）；`MAX_MULTI_COMPONENTS = 8`（`k≥9` → `COMPLEX`）。**最终版本由 4096 降到 512**（`box10/net4/sphere9/box16/dumbbell/pipegrid` 现均走 advanced flood；仅 `<512` 群如 thinwall 27 仍逐格）。
+- 低层洪水（`buildPageTopology`）：枚举页内 A → 页内 6 邻 BFS 标号、按分量收集 `cells`/`sizes`；数到 9 个分量即提前置 `COMPLEX`（丢弃 labels/cells）。单页 `O(a_page·6)`，`a_page≤4096`。只在被洪水/导出需要时构建（`ensureTopology`，计入 `pagesRebuilt`）。
 
-## 3. 插件与 API
+### 2.3 A−：成员摘除 → 按需页拓扑 → 群内多源高级洪水（无树）
 
-- `StarbeamService`：baseline 扫描、事件 batch 合并/net overlay、archive/SBM 保存加载（暂停 worker 保证一致）、runtime 接入、warm-load（`sbm-warm-load`；校验 worldKey/origin/generation/policy）。
-- `StarbeamListener`：下一 tick 读真实世界 → 差异批次（幂等）；覆盖放置/多格/破坏/实体变化/爆炸/活塞/消退/生成/蔓延/燃烧/落叶。
-- `CoreProtectBridge`：异步 pre-log 仅作“位置触发”，调度主线程 sync（不信任可能过期的 target material）；Jupiter CoreProtect CE 25.0 实测水流事件入队。
-- `BentoBoxHook`/`BentoBoxEvents`：岛中心→origin；`IslandEvent` CREATED/RESETTED/DELETED/UNREGISTERED/RANGE_CHANGE → 40 tick 后整域 rebuild。
-- 公共 API `StarbeamAPI`（Bukkit ServicesManager）：`query/verdict/isSealed/groupAt/groups/revision/epoch/status/notifyBlockChanged(s)/requestResync/awaitCurrent`；`/starbeam api [x y z]` 自检。
-- 命令见 GUIDE §3；`/starbeam runtime pause|resume` 用于实测 PENDING。
+入口 `SealEngine.applyChanges`（同步）；A− 在 A+ 之前处理（混合批两阶段）：
+
+1. 对被删格按旧 `memberIndex` 做 swap-remove（尾格回填 + 更新其 `memberIndex`），从 AIndex 删除（触发 PageListener 标脏）；按旧 `gid` 归组得到 `D_G`。
+2. 对每个有被删格的旧群 `G` 运行高级洪水：
+   - **种子** = 被删格 6 邻中在 `A_new` 且旧 `gid == G` 的存留格；每个种子一个独立 UF 类（`Flood.newClass`）。`nodeForCell`：`SINGLE`/`MULTI` 页 → 分量节点 `(page, localId)`；`COMPLEX` 页 → 单格叶节点 `LEAF_TAG|pos`；纯 tiny 页 → `NO_NODE`。
+   - 多源 BFS（`Flood`）：访问干净分量时按 `cells[]` 整块遍历/入桶（`outCells`/`outClasses`），**搜索过程不逐格重写 AIndex**；分量边界格沿跨页面查邻格 → 邻页标签映射为节点；复杂页叶格逐格展开（`expandLeaf`）。
+   - **早停**：UF 合并使 `classes <= 1` 即 `earlyStop`（所有种子连通 ⇒ 剩余 A 仍为一个群）；此时不重标，仅保留删格效果。`classes == 0`（无种子）按无存留处理；`classes == 1` 立即早停。
+   - **真分裂**：队列穷尽且 `classes > 1` 时，按 UF 根把 `outCells` 分桶（`splitGroup`）；对旧群全部存留格重写 `gid`/`memberIndex`、重建各结果群成员表；一个结果群复用旧 `gid`，其余分配新 `gid`（计入 `bDirtyGroups`）。
+   - **tiny 群**（`gSize < TINY_GROUP_CELLS`，默认 512）：`floodPlain` 做群内逐格多源 BFS（`fallbackFloods++`），同样精确分桶/重标；**绝不使用页级节点**。
+3. 旧群被删空 → 删除群记录。
+4. 防御：`applyChanges` 捕获运行时异常 → `fallbackUsed=true`、`fallbackReason`、`rebuildIndexFromMap()` 整批重建。
+
+**测试断言与实测**：`SealEngineFloodTest.large200CubeRootShadowDeletionIsFastAndExact` 用 200³ 房间面中心 198 格影子列失封（13 个脏页）断言 `removedA=198, splits=0, floodRuns=1, pagesRebuilt=13, floodVisitedCells<400,000` 且 break <100 ms。最终快照 `bench/engine-tests.log`（13:42:37，`FloodTest` 14 个）：baseline 1,664.2 ms 冷、break **8.882 ms**、repair 0.822 ms、verify 2,108.9 ms；`V11Bench` 最终 7 次 shadow break 1.41–17.52 ms（中位 **2.68 ms**；稳态 4 次 1.41–3.60）、`floodVisitedCells=45,299`（见 §5.2）。
+
+### 2.4 A+：新格连通块 + 邻接旧群并查集；不重建拓扑
+
+`addA`：
+1. 对 `ΔA+` 做新格连通块（新格间 6 邻接，含跨页；`plusSet`/页内邻接）。
+2. 每个新格块查新格 6 邻中的旧 A 格（AIndex `infoGroup`），对涉及的旧群与新块做并查集 union（`contact union-find`）；无旧邻 → 新群（`createGroup`，`bDirtyGroups++`）。
+3. 合并按小并大：被吸收群成员重写 `gid`/`memberIndex` 并搬入主群 `gMembers`；新格写 `(gid, memberIndex)`。
+4. **只标脏页**：含新格的页由 PageListener 置 `UNBUILT`；**不重建页拓扑、不触发洪水**。tiny 判定按合并后 `gSize`；复杂/跳过页状态在下次按需重建时重新分类。
+5. **纯 opening 快路径（最终快照）**：`purePassableBatch`（仅 passable toggle、无 barrier/无混合）用 line `min/max` 摘要做 O(1) escape 判定，只沿 toggle 的旧射线找失封旧 A，不再构造整墙 7.7M 候选集、不逐格 `isStarClosed`；整墙恢复 39,204 A → 68–104 ms。placement/混合批用 O(1) line 摘要做 `barrierAhead`、placement 射线跳过旧 A（整墙分裂 1.85–2.42 s → 0.60–0.83 s）。变量域 `neighbor()`（含 `map.contains`）替换所有静态 `offset`（19 处）。
+6. 不读 B、不算 `B∩A`、不构造边界。
+
+**混合批** = 同一同步 `apply` 内先全部 A−（分裂/洪水/重标）再全部 A+（新格/合并）；中间态不发布，最终划分 = 最终 A 的 6-连通分量（随机差分/`oraclePartition` 对拍）。
+
+### 2.5 B：惰性精确、解耦（无 eager B、无引擎 PENDING）
+
+- `applyChanges` 只在 `S_aff = toggles ∪ plus ∪ minus ∪ N6(...)` 上失效旧群 `openValid/openFlag` 并统计 `bDirtyGroups`（另含分裂新群、A+ 新群），对 toggles/plus/minus 周围 `invalidateContribAround` 失效 `c(p)`；**不扫描 B、不重算 `c`**。
+- `isOpen(g)`：`openValid` 时 O(1) 返回 `openFlag`；否则遍历 `gMembers`，逐格 `getContrib(p)`（稀疏/未算则 `contribution(p)` 回填），任一 `c(p)>0` 立即 `true`（OPEN），全 0 → `false`（SEALED），并置 `openValid`。**始终精确、不陈旧**。
+- `c(p)` = 6 邻中“域外开放真空”或“非 A 的 PASSABLE 邻格”的数量（`contribution` 对越界 `n<0` 计 1）；同一 B 格可被多个 A 邻格计数，仅用于零/非零判定。去重后的完整 B 由 `boundaryOf(g)`/存档/审计按需物化（`Boundary`；不参与判定路径）。
+- `verdictCached(g)`：信息性钩子（是否有有效缓存；供自行建模 Pending/Current 的调用方，如 runtime/Paper）。
+- 纯“加屏障、无新 A、群大小保持”的批次沿用 1.0 的 SEALED 缓存复用（`allBarrierToggles`）：旧 `openValid && !openFlag` 且 `gSize` 保持时恢复缓存。
+- 1.0 实测参考（历史）：7.7M 群 `isOpen` 缓存命中 <0.01 ms、失效后首次约 20 ms。1.1 最终实测：拆壳后 `isOpen` 首调 **0.894 ms**、之后 **1 µs** 缓存（基线 0.054/0.003 ms）；`apply` 不扫 B、`bDirtyGroups=1`；`boundaryOf` 基线 269–270 ms、拆后 242–260 ms。
+- **运行时 PENDING**：引擎无 `PENDING`/`Current`；`StarbeamRuntime` 沿用既有 `Pending(STALE_REVISION)` 等（accepted != applied / 非 RUNNING）。`TOPOLOGY_PENDING`/`BOUNDARY_PENDING` 仅为设计选项，**1.1 当前未新增**；默认结构落定后查询时惰性 `isOpen` 得精确 SEALED/OPEN。
+
+### 2.6 群存档 v2（1.1；与 1.0 v1 不兼容）
+
+- `GroupArchive.MAGIC = "#STARBEAM-GROUP-ARCHIVE v2"`、`ENGINE_VERSION = "1.1"`、`FORMAT_VERSION = 2`；`parse` 拒绝 v1（缺 v2 magic）。
+- 文本布局：`#engine 1.1 format 1.1 topology pages16`、`#world ... origin/revision/epoch/policy/domain/island`；`GROUP <id> size <n> bsize <m>` + `A x y z` + 可选 `B x y z P|B type` + `END`；`PAGE <page> SINGLE|MULTI|COMPLEX|SKIPPED|DIRTY <aCount>`（`MULTI` 带 `k`、各分量大小与 `C <comp> <localIdx>...` 行）；`EDGE <pageA> <compA> <pageB> <compB>`（无向、`pageA<pageB`、仅干净 `SINGLE`/`MULTI` 分量；`COMPLEX`/`SKIPPED`/`DIRTY` 无节点无边）。`<page>` 为紧凑 AIndex 页索引；`<localIdx>` 为 12-bit 页内索引 `x|z<<4|y<<8`（不是页 A 列表下标）。
+- **导出**（`exportArchive(types)`）：为所有含非 tiny 群 A 的页预热拓扑；整页全 tiny → `SKIPPED`；混居页预热并覆盖全部 A；`DIRTY` 仅表示拓扑未维护（正常导出不应出现）；`types != null` 时按群 `boundaryOf(g)` 物化 B 行。
+- **加载**（`importArchive(ar)`，fail-closed）：临时 `AIndex` 装 A/群并校验；重建/校验 `SINGLE`/`MULTI`/`COMPLEX` 页拓扑（`COMPLEX` 重建后须确为 ≥9 分量；`SKIPPED` 校验全属 tiny 群；`DIRTY` → null）；`EDGE` 与由拓扑重建的边集**精确集合对拍**；可选 B 行校验（域内、非 A、分类与当前 StarMap 一致、类型非空、邻接该群；不要求覆盖完整边界）；全部通过后才原子替换 live 状态。加载后 `openValid` 保持 false，`isOpen` 按需重算。
+- API：`GroupArchive.export(SealEngine[, BTypeLookup])`、`format`、`parse`、`loadInto(engine, ar)`、`verifyAgainst(engine, ar)`；`SealEngine.exportArchive(types)`/`importArchive(ar)`/`verifyArchiveAgainst(ar)`。
+- 测试：`GroupArchiveTest` 4 项 + 原有 SBM v2 49 项；覆盖 round-trip、B 可选、EDGE 校验、v1 拒绝、`SKIPPED`/`DIRTY`/`COMPLEX` 等（详见测试源码）。
+- v1→v2 离线迁移工具**未实现**（可选）；见 [docs/11](docs/11-v1.1-migration-and-plan.md) §4。
+
+### 2.7 延迟/合并（插件层 `SyncCoalescer`）
+
+- `StarbeamListener` 事件只把受影响 world 坐标 key 入 pending 集合（`SyncCoalescer`）；下一 tick flush 时**只对 quiescent 区域**（`RUNNING` 且 accepted==applied）读真实世界并与 StarMap 做 diff 提交；非 quiescent 区域保留 pending，同坐标新事件合并，**不对落后星图做 diff**（避免 ABA：先放后破时旧 map 仍为 air → diff 为空、旧 barrier 批随后应用）。
+- 区域恢复 quiescent 后只读一次最终世界并提交一个 diff；同一 flush 中 quiescent 区域立即提交，不被其他区域积压拖延；无积压时同 1.0（下一 tick 提交）。
+- `runtime.coalesce-window-ms`（默认 **250**）是软窗口/诊断界：超时只记一次告警并增加 `slowEpisodes`，不截断、不丢位置；pending 只在区域卸载（下次加载重扫）或终态失败时丢弃；`OVERLOADED`/未就绪拒绝的提交保留 pending 并在下一 tick 重试。
+- **`FlushPolicy`（最终快照新增）**：延后 flush 不再在 `flush()` 内用 0-delay `runTask`（会在同一 tick 无限递归；13:06 jar 实机触发 `deferredTicks=52820` <1 s 与 Paper watchdog）；改为 `runTaskLater ≥1 tick`，退避 1→2→5→10 tick。13:24:37 实机复测 PASS，最终 jar run7 仍 PASS（`deferredTicks` 5→14→22→36，无 watchdog/递归）。`FlushPolicyTest` 7 项覆盖。
+- 统计（`/starbeam runtime` 的 coalesce 行 + `SyncCoalescer.statsLine`）：`pending/peakPending/enqueued/duplicateEnqueues/flushes/coalescedSubmits/deferredTicks/rejectedAttempts/retriedKeys/discardedKeys/slowEpisodes/maxDeferMs/...`。
+- 测试：`SyncCoalescerTest` 10 项（无丢失/无捏造、重试、同坐标合并、窗口告警一次、卸载丢弃、统计行）；`FlushPolicyTest` 7 项（退避/延迟调度）；`RuntimeQuiescenceContractTest` 2 项（积压可见性、先放后破不丢）；`ApiSurfaceTest` 2 项。
+
+### 2.8 内存量级（【估计】；实测 heap-ish 见 §5.5 与 PERF.md）
+
+- 每维护页：`labels` 4 KiB + `cells` 4 B/A（满页 16 KiB）+ offsets/sizes/visit 小数组；`COMPLEX` 不分配 labels/cells；`UNBUILT` 无对象。
+- 200³ 壳（2,197 页、7.76M A）：标签约 8.8 MiB + 分量格列表约 31 MiB + 节点/偏移约 40 MiB 量级（估计）；1.0 dense AIndex 约 70 MiB 且另有树字段。
+- 1.1 最终实测（PERF.md，`System.gc()` 后、仅数量级）：200³ 基线后 **179 MB**、shell128 50 MB、shell64 13 MB、archive_stress 26 MB、incremental64 25 MB、thinwall 8 MB、pipegrid 7 MB、manifold 6 MB、box32 5 MB、dumbbell 4 MB、box10/box16/net4/sphere9 3 MB；1.0 记录约 232 MB（GC 后）；口径不同，均非 footprint/对象大小测量。
+
+## 3. 插件与 API（1.1 变更）
+
+- **公共 API**：`GroupInfo(regionId,id,verdict,size)`（移除 `rootX/Y/Z`、`anchorX/Y/Z`）；Paper `SealQueryResult` 移除 root/anchor 坐标、新增 `int[] groupsTouching`（非 A 可通行格接触的群 id；A=空、PENDING/UNAVAILABLE=空）；`StarbeamApiImpl` 用 `firstCell`；`ApiSurfaceTest` 断言字段集合。
+- **引擎运行时 `SealQueryResult.Current`**：`root`/`anchor` → `firstCell`（不透明代表格：群首成员位置，非 A/死群 -1）；`SealEngine.firstCellOf(g)`。
+- **配置**：`runtime.coalesce-window-ms`（默认 250，0 关闭告警/指标）；`debug.auto-audit` 现在校验 1.1 群/页拓扑不变量；`-Dstarbeam.engine.tinyGroupCells=N` 可覆盖 `TINY_GROUP_CELLS`（默认 512）；其余配置沿用。
+- **命令/提示**：`/starbeam status` 的 last batch 使用新 i18n key `cmd.status.last_batch_v11`（显示 toggles/A±/splits/merges/floodRuns/pagesRebuilt/bDirtyGroups/ms）；`/starbeam groups`/`at` 不再显示根/锚；`/starbeam runtime` 增加 coalesce 行；`/starbeam at` 显示 `firstCell`。`StarbeamListener` 经 `queueWorldSync` 走事件桥（含合并/重试）；`/starbeam selftest` 改用“群成员落在测试立方体内”判据（无根）。
+- **测试**：`SyncCoalescerTest` 10、`FlushPolicyTest` 7、`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2（paper 共 21）。
+- **i18n**：`cmd.status.last_batch_v11` 等 1.1 key 加入三语文件；旧 data 目录的 1.0 `cmd.status.last_batch` 覆盖不会遮蔽新 key。
 
 ## 4. 验证
 
-- `mvn -o test`：**103/103**：
-  - engine 82：archive 49（roundtrip/layout/header-policy-corruption/frame-corruption/atomic-write/codec/optional-codec）；runtime 3；R0 6；边界 5、VariableDomain 3；random 2（25×80+15×60 随机翻转，每步 verify + BFS 分区 oracle）；basic 12；群存档 2。
-  - legacy core 9 + reference 12。
-- Jupiter 实机（最终构建）：`selftest` 8/8 PASS；`auditdeep` verify OK + oracle MATCH；`sbm-save/verify/load`、`save/archivecheck/archiveload`、warm-load 通过；`/starbeam api` 服务注册并返回正确 query；`runtime pause` + 水流/CoreProtect → `Pending(STALE_REVISION)` → resume → `Current(OPEN, TARGET_NOT_PASSABLE)`；`/starbeam api 300 160 800` 在 clean 区返回 `OPEN NOT_STAR_CLOSED`。
-- 测试区清理、forceload 移除、baseline A=2666/groups=12；`.sbm` 2,861 B（rev0 gen6 warm-load 链）与群存档 12 群保存校验；服务器已优雅停止。
+- **最终 clean build**：`mvn -o -q clean package`（约 13:46）exit 0；全仓 **135** tests 全绿 = core **9** + legacy-reference **12** + engine **93** + paper **21**；surefire 13:46，0 failures/errors（`starbeam-seal` 无测试）。
+  - engine 93：`SealEngineBasicTest` 12、`SealEngineBoundaryTest` 5、`SealEngineFloodTest` **14**、`SealEngineRandomTest` 2、`VariableDomainTest` **4**（含 224×320×224 S1 回归）、`GroupArchiveTest` 4、`StarbeamRuntimeTest` 3、archive 49（roundtrip/layout/header-policy-corruption/frame-corruption/atomic-write/codec/optional-codec/variable-domain）。
+  - paper 21：`SyncCoalescerTest` 10、`FlushPolicyTest` 7、`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2。
+  - legacy 21：core 9 + reference 12（旧三值/参考实现，未迁移，保留为历史）。
+  - 说明：旧 `SealEngineR0Test` 已删除；`target/surefire-reports` 中更早的 `SealEngineR0Test`/`Engine11Probe` 报告属于陈旧产物，不计入 135。`SealEngineFloodTest` 覆盖 partial 单腔页跨脏页整块填充、多分量页局部节点跨页连通/区分不同群、真墙分裂后门洞合并、复杂页逐格退化且隔离其他群、tiny 群逐格兜底、混合批、惰性判定/SEALED 缓存、延迟拓扑重建、随机编辑/混合批 oracle、全页状态压力形状、200³ 壳 198 格影子列。`VariableDomainTest` 4 项含 224×320×224 回归（修复 13:24 构建的 AIOOBE）。
+- **最终引擎探针**：[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（2026-12-21；`perf.csv` **925 行、0 failures**、57.2 s；同快照 `bench/engine-tests.log` 13:42:37：**93 tests, 0 failures, 0 errors**）。探针内 94 个 `*_check` 行全部 `verifyOk=true`（82 个 oracle 对拍 + 12 个中间态 `oracle=skipped`，仍 verify+size）；94/94 组大小与期望一致；0 `CHECK_FAIL`；退出码 0（`wrote ..\perf.csv rows=925 failures=0`）。
+- **实机 smoke**：[live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1 / Jupiter，最终 jar 13:40:34 / `dist/Starbeam-1.1.jar`）。
+  - **最终 jar run7**：`selftest` **PASS 8/8**（含 S1 open/cleanup；224×320×224 回归修复后）；`auditdeep` OK/MATCH；`runtime pause` + `notify`：`pending=1`, `deferredTicks` 5→14→22→36（backoff）、无 watchdog/无递归、只有一次 window 告警；resume 后 pending=0、`coalescedSubmits=1`、A=24 OPEN → 补回 27 SEALED、auditdeep MATCH；`build clear` A=0（8.4 ms）；`box10` DONE（baseline total 30.09 ms ≈ 1.0 的 31.34 ms；小形状 tick/预热主导）。
+  - **较早 13:06 jar（同一 1.1 路线）**：SBBench（1.0 API 编译，二进制兼容）box5/box10/box16/net4/shell64/shell128/shell200 全部按预期判定；**shell200 在 2 GB 服务器 heap 下成功**（1.0 超时 UNAVAILABLE；baseline wait 22.9 s、整几何 66 s wall、clear 批 ≈38.8 s、工作集约 1.88 GB）；shell128 baseline total 5002 vs 9089 ms（−45%）、shell64 689 vs 848 ms（−19%）；大壳 toggle/batch wait 明显缩短；小形状与 1.0 持平（tick/预热噪声）。archive v2 save/check/load + auditdeep、SBM v2 save/verify/info PASS（`#STARBEAM-GROUP-ARCHIVE v2`、`#engine 1.1`）。
+  - **两个实机发现并修复的 bug**：① 13:06 jar：pause+notify retry 在 `flush()` 内 0-delay `runTask` → 同 tick 无限递归（`deferredTicks=52820` <1 s）→ Paper watchdog；13:24:37 修复（`FlushPolicy` + `runTaskLater ≥1 tick`，退避 1→2→5→10）并实机 PASS。② 13:24:37 jar：`TINY_GROUP_CELLS=512` 下 variable-domain `BinaryStarMap.offset` 越界（`Index 4010 out of bounds for length 3920`，selftest `s1-open`/clear）；最终 13:40:34 修复（19 处换 `neighbor()` + `map.contains`；新增 224×320×224 回归），run7 S1/cleanup PASS、`build clear` 无 AIOOBE。
+  - **未验证/限制**：shell200 未在最终 jar 重跑；archive 冷重启未测（`archiveload` 进程内）；live 中无 v1 档可测拒绝；`topo[built=0]` 在小群 live 状态出现（auditdeep 确认正确，未深究）；SBBench CSV `clear` 行硬编码 0（真实 ≈38.8 s）；单次/单配置、tick 墙钟不与探针混用；Paper 224×320×224 S1 回归由测试覆盖，不在引擎探针计数内。
+- **尚未完成**：当前 1.0 的 Jupiter 玻璃房/按岛/接管/多语言等常规流程**未在最终 1.1 jar 全量复跑**；1.0 实机记录见 [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md) 与附录（历史）。v1→v2 离线迁移工具未实现；`TOPOLOGY_PENDING`/`BOUNDARY_PENDING` 未启用。
+- **文档**：1.1 新增 [docs/10](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)、[docs/11](docs/11-v1.1-migration-and-plan.md)；本文件、README/README.en、GUIDE、MAINTAINING、CHANGELOG、SHAPE_BENCH、benchmarks/README 与 1.0 历史 docs/ADR 已加 1.1 状态/指针；相对链接检查见交付记录。
 
-## 5. 性能（最新实测；单次样本，i5-1340P，16 逻辑线程）
+## 5. 性能（1.1 最终实测）
 
-| 场景 | 独立 JVM（`-Xmx2G`/`3G`） | Jupiter（2G heap，含服务器/插件负载） |
-|---|---|---|
-| 200³ 壳 baseline（A=7,762,392） | **0.79–0.94 s**（原 8–17.8 s） | **2.58 s**（原 8.3 s） |
-| 200³ 面破壳（198 A 失封、根被删） | **首轮 0.35 s；热态 0.16–0.17 s**（原 4.4–11.8 s，初版 14–15 s） | bench p95 **1.60 s**（原 2.83 s；受服务器 GC/负载影响；独立 JVM 为首选） |
-| 200³ 内部中心放置（单格） | 首轮热 JIT 5.8 ms；热态 **0.43–0.55 ms** | p50 **0.18 ms** |
-| 200³ 角落放置/移除 | **0.23–0.36 ms** | 同上 |
-| 200³ 面修复（+198 A） | **0.78–1.0 ms**（原 2–6 ms） | — |
-| 100³ 壳 baseline / 面破壳 | baseline ~0.23 s；面破壳 ~0.11 s | baseline 1.13 s；bench p95 1.33 s（含冷启动） |
-| SEALED 群查询（缓存命中） | **~0.0003–0.01 ms**（原 240–410 ms） | — |
-| 查询缓存失效后首次（7.7M 群） | **~20–22 ms**（之后命中缓存） | — |
-| 200³ 壳 JVM used heap（操作后） | **~233–241 MB**（原 ~349–361 MB） | bench heap ~753–923 MB（服务器整体） |
+> **最终引擎实测**：[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C37DD6EC333AA3520C4401F1383AB641ABFA120F38A805A1A6E17E1F7`，mtime 13:32:20；`V11Bench`；`perf.csv` **925 行、0 failures**、57.2 s；13:40:29 写完；Windows 11 / 16 逻辑 CPU / Java 21.0.4 / `-Xmx3G -XX:+UseSerialGC`；200³ 壳在 1024³ 域 base 0，**不是** 1.0 EngineBench 的居中摆放）。  
+> **实机 smoke**：[live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1 / Jupiter；最终 jar 13:40:34）。  
+> **口径**：PERF.md 是单次全量运行、共享机器、每 op n=1–7；1.0 参考来自不同时间/探针/域摆放，**不是同条件 A/B**；`verify`/`oracle`/`boundaryOf` 是诊断，不在编辑时间窗口内。完整表、逐次值、计数器、方法与局限见 PERF.md §1–§9。上一版 8A7B（13:03）的旧数字（4096 阈值、7.41 ms、整墙恢复 6.4–6.8 s 等）已被本快照取代。
 
-说明：Jupiter 的 benchmark 运行在服务器 Java 进程内，受 2G heap、其他插件线程与 GC 影响，绝对值高于独立 JVM；p50 反映热态典型编辑，p95 由大破壳主导。基准代码：`dev.starbeam.engine.bench.EngineBench main <side> <cycles>` 或 `/starbeam bench`。
+### 5.1 最终快照相对上一版（8A7B）的引擎变化
 
-## 6. 技术边界与后续可挖方向（内部记录）
+1. `TINY_GROUP_CELLS` 默认 **4096 → 512**（`-Dstarbeam.engine.tinyGroupCells=N` 可覆盖）：box10/net4/sphere9/box16/dumbbell/pipegrid 等 ≥512 群改走页拓扑/advanced flood；仅 <512 群（thinwall 27 等）仍 `floodPlain`。**4k 阈值悬崖消失**。
+2. A+ **纯 opening 批**新增 `purePassableBatch` fast path：用 line min/max 摘要做 O(1) escape 判定，只沿 toggle 旧射线找失封旧 A，不再为整墙恢复构造 7.7M 候选集、不再逐格 `isStarClosed`；整墙恢复 6.4–6.8 s → **68–104 ms**。
+3. placement/混合批的候选射线用 O(1) line 摘要做 `barrierAhead`、placement 射线跳过旧 A；整墙分裂 1.85–2.42 s → **0.60–0.83 s**。
+4. 变量域修复：`BinaryStarMap` 的邻接偏移改为带 `map.contains` 的 `neighbor()`（全部 19 处替换静态 1024 有界的 `offset`）；修复 13:24 构建在 224×320×224 SelfTest/S1 的 `ArrayIndexOutOfBoundsException`（4010/3920）；`VariableDomainTest` 4 项（含 224×320×224 回归），`SealEngineFloodTest` 14 项。
+5. 多处 O(A) 查询/重建常数下降：shell128 基线 355–467 → 123–151 ms（上一版回退候选消失）；`boundaryOf` 200³ 293–330 → 269–270 ms、拆后 1.04 s → 0.24–0.26 s；`verify`/oracle 也更快。
 
-- **查询模型**：单写者 + 发布引用/锁内一致视图 + freshness gate；没有为每 revision 深拷 map/A/群的 COW 快照，`snapshotOnly`/历史查询未实现。当前 API 的 `Current` 只在 accepted==applied==published.revision 时给出。
-- **性能剩余天花板**：200³ 面破壳 ~160 ms 热态中约 140 ms 为 7.7M 格页内 DFS 的访存/邻居扫描（~18 ns/格）。若要再降一个数量级需要避免全量遍历：如旧树片段 + 局部重连（需高效的子树/欧拉区间标签）、ETT/link-cut tree 维护动态连通性、或仅对大群维护页级压缩邻接/边界图。当前页局部 dense + 并行页 DFS 是已实测稳定路径，未继续赌更复杂动态树。
-- A_set 用页局部 dense/稀疏混合而非按位分页位图；B 由 A 成员 6 邻接扫描，无 B 缓存；无 ETT/implicit treap、无显式 parent/children 数组；多 domain 并行未实现（单插件实例单 domain）。
-- `.sbm` 真实 ZSTD/LZ4 provider 未随附（SPI/feature bit/测试注入已覆盖）；单 `.prev`/无 manifest；目录压缩固定点可能退回 1 MiB RAW。
-- 真实玩家客户端交互未做自动化验证（Bukkit/CP/API 链路、引擎 batch、selftest 已测）；BentoBox 岛屿事件逻辑已注册，未实际触发岛创建/删除/重置。
-- 05 的 W/C/E2E 完整编号矩阵未全部自动化；已覆盖核心语义、树/R0/随机差分、archive 47、runtime、baseline/破壳/修复基准和 Jupiter 实机。
-- 旧 `starbeam-core`/`starbeam-seal`/`starbeam-reference` 三值 API 与 21 测试保留未迁移。
+### 5.2 200³ 壳（A=7,762,392；1 群；1024³ 域 base 0）
 
-## 7. 多形状 / 逐格建造探测（2026-12-19 深夜追加）
+| 操作 | 1.0 参考（ms） | 1.1 最终实测（ms） | 关键计数 / 判读 |
+|---|---:|---|---|
+| 基线 `rebuildIndexFromMap` | 747–922（EngineBench 858） | **598.5 / 707.7**（中位 653.1；同 run 另有 597.6 warmup、517.3 独立构建；n=2 measured） | 仍快约 1.1–1.8×，但本次波动大（517–708）；建议干净进程复测；heap-ish 179 MB；topoBuilt=0 |
+| 面心 198 格影子列失封 | 136–167 | **1.41–3.60**（稳态 4 次；全部 7 次中位 2.68，范围 1.41–17.52；fresh 6.02/17.52） | `removedA=198, splits=0, floodRuns=1, visCells=45,299, visPages=13, bulkComponents=12, bulkPages=12, pagesRebuilt=13`；**约 50–62× 低（中位）**；不再整群 7.76M 重连 |
+| 影子列补回 A+198 | 0.2–0.96 | 0.304–1.987（中位 0.577；n=7） | `addedA=198, merges=1, floodRuns=0, pagesRebuilt=0`；A+ 不 flood、不重建页；与 1.0 相当 |
+| 单格内部 A−1 | 0.43–0.51 | 0.120–0.324（中位 0.199；n=3） | `removedA=1, splits=0, visPages=1, pagesRebuilt=1`；约 2.2–2.6× 快 |
+| 单格内部 A+1 | 0.21–0.60 | 0.020–0.080（中位 0.030；n=3） | `addedA=1, merges=1, floodRuns=0`；7–20× 快 |
+| 256 顶面壳格批删除 | 152–155 | **20.50–35.53**（中位 28.0；n=2） | `removedA=50,688, splits=0, visCells=56,085, visPages=52, bulk=26, pagesRebuilt=52`；4.3–7.6× 快 |
+| 256 顶面格批恢复 | 20–24 | 20.10–22.89（中位 21.49；n=2） | `addedA=50,688, merges=1, floodRuns=0, pagesRebuilt=0`；持平 |
+| 真分裂：整墙 39,204 barrier 一次批 | 未实测 | **596.36 / 826.97**（中位 711.66；warmup 780.42；n=2） | `removedA=39,204, splits=1, groups=2`（3,841,992 / 3,881,196）；`visCells=7,723,188, visPages=2,197, bulkComponents=2,366, bulkPages=2,028, pagesRebuilt=169`；约 0.09 µs/幸存 A；约 1.3–1.8× 诊断重建（460 ms） |
+| 真分裂：关门 1 格（同一 7.72M 群） | 未实测 | 215.92 / 264.19（中位 240.06；warmup 222.19；n=2） | `removedA=1, splits=1, visCells=7,723,188, visPages=2,197, bulk=2,366, bulkPages=2,028`；纯全群 flood+重标；约 0.031 µs/A |
+| 门开：1 格 A+ 桥接两巨群 | 未实测 | 33.67 / 60.15（中位 46.91；n=2） | `addedA=1, merges=2, groups=1`；搬 ~3.9M 成员 + 重索引 |
+| 整墙恢复：A+39,204 合并两巨群 | 未实测 | **68.04 / 103.86**（中位 85.95；warmup 122.82；n=2） | `addedA=39,204, merges=2, floodRuns=0, pagesRebuilt=0`；**上一版 6.4–6.8 s → 约 60–100× 更低**；纯 opening 快路径；不是 merge/flood 主导 |
+| `boundaryOf` 完整 B | 608–612 | 基线 269.4 / 269.9；拆后 260.2 / 242.2 | 约 2.3–2.5× 快；按需诊断；不在编辑/判定路径 |
+| `isOpen` 首调 / 缓存 | 未单列 | 基线 0.054 / 0.003；拆后 0.894 / 0.001 | `apply` 不扫 B；拆后一次性懒判定 |
+| 操作后 heap（`System.gc()` 后，仅数量级） | 约 232 MB | **179 MB** | 含 AIndex+成员+页拓扑；非 footprint |
 
-工具：`dev.starbeam.engine.bench.ShapeBench`；完整报告 [SHAPE_BENCH.md](SHAPE_BENCH.md)，原始数据 [benchmarks/shape-bench.txt](benchmarks/shape-bench.txt) / [benchmarks/shape-bench.csv](benchmarks/shape-bench.csv)。
+- **真分裂/门/整墙恢复拆解**：整墙分裂 ≈ 0.092 µs/幸存 A（含 flood + 重建 + 39k placement 候选）；关门单格 ≈ 0.031 µs/A（纯 flood+重标）；墙恢复 ≈ 0.011 µs/全群 A（≈0.19× 一次重建）；门开合并 ≈ 0.007–0.012 µs/被搬 A。整墙分裂 − 关门 ≈ 0.38–0.56 s 是 placement 候选/星闭包/批处理；墙恢复 − 门开 ≈ 0.03–0.07 s，A+ fast path 已生效。**真分裂的 O(|G|) 重标/flood 与 placement 候选扫描是 200³ 仅剩的大项**。
+- **为什么影子列快了 ~50–62×**：1.0 的 136–167 ms 是 `tryFastReconnect`（R0→detach→选根→整群 7.76M 重定向）；1.1 只在 13 个受影响页做页拓扑/整分量入桶（`floodVisitedCells=45,299`，占 A 的 0.58%；12 个单空腔页 bulk、early-stop），`splits=0, fallback=0`。
 
-**覆盖**：长方体、立方体、球、椭球、卵形、岛形、蛇形、树形、哑铃、花型、放射型、管道网格、蛇形管道、球+长方体+管道组合、正四面体、正八面体、正十二面体、正二十面体、正十二/二十面体+管道组合（19 形状）+ 两房间门洞并群场景；空气量 240–49,092 格、屏障 590–7,494 格；约 9.8 万次逐格编辑。
+### 5.3 shell64 / shell128（同一套协议）
 
-**方法**：air set + 6-邻居屏障边界；从空地图开始自下而上**逐格放置**屏障（真实砌墙/封顶）；顶部 25% 屏障反向逐格拆（truncate/开顶）；逐格放回（repair）；全部屏障反向逐格拆（delete）；另建两房间+连廊+3×3 塞子，逐格拆塞子并群。每个阶段 `verify()`，build/truncate/repair 与独立 BFS oracle 对比，delete 检查 `A=0/groups=0`。
+| shape | A（分裂后） | 基线（ms） | 影子删除中位（ms） | 真分裂整墙（ms） | 关门单格真分裂（ms） | 墙恢复 A+（ms） | 门开合并（ms） |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| shell64 | 234,484 | 10.8–12.6（1.0 64.1） | **0.469**（1.0 6.23；约 13× 低） | 24.99 | 5.75 | 2.75 | 0.891 |
+| shell128 | 1,984,500 | 123–151（1.0 168.1；快 1.1–1.3×） | **0.642**（1.0 38.27；约 60× 低） | 131.56 | 54.12 | 18.50 | 7.202 |
+| shell200 | 7,723,188 | 517–708（中位 653） | 2.68 | 711.66 | 240.06 | 85.95 | 46.91 |
 
-**本轮由探测驱动的三次修复**：
-1. **开放射线候选剪枝**：放置屏障（旧/新目标 BARRIER）时先确认该方向在到域边界前存在屏障，才收集候选；拆屏障保留全射线。build p50 **0.25–0.36 ms → 0.010–0.051 ms/块**；build 总耗时降 4–15 倍；整轮 152 s → 41.5 s。
-2. **曲面/异形 fast path**：`AIndex.forceDense(page)` 按需提升低密度页；新增局部连通分量级并行定向（页内局部块标号 → 页边界跨页边建块图生成树 → 并行块内 DFS/定向/open 统计）；先尝试页级单趟快速算法，仅当页内局部不连通时升级到分量级（不再整域 rebuild）。曲面形状 truncate/delete `fallback=0`；island truncate 15.9 s → 0.47 s，egg 9.2 s → 0.31 s，sphere 7.7 s → 0.43 s。
-3. **fast path 触发阈值 2,048 → 100,000**：中等规模形状逐格削顶/拆墙走树切/接触闭包/锚修复（本地候选），避免每次 break 做 O(|G|) 重建；cuboid truncate 1.23 s → 0.21 s、delete 3.67 s → 0.67 s；200³（7.7M）仍走 R0+页并行；再加“页级单趟优先”混合策略，200³ 面破壳恢复 **377 ms 首轮 / 158 ms 热态**，baseline 821 ms，典型单格 0.25–0.49 ms，堆 232 MB。
+- 上一版 **shell128 基线回退候选已消失**（本次 123–151 ms vs 1.0 参考 168.1 ms）；shell64 快 5–6×；整墙分裂 ≈ 0.07–0.11 µs/幸存 A，关门单格 ≈ 0.025–0.031 µs/A，墙恢复 ≈ 0.009–0.012 µs/全群 A。
 
-**最终形状探测结果**（`-Xmx3G`、i5-1340P、单次；完整表见 SHAPE_BENCH.md）：
-- 全部 19 形状 + merge：`verify=OK`、`fallback=0`、oracle 一致；整轮 **41.5 s**。
-- build p50 0.010–0.051 ms/块、p95 0.024–0.179 ms；单形状 build 总耗时 22–385 ms（590–7,494 块）。
-- truncate p50 0.081–0.322 ms/块、p95 0.099–0.509 ms；repair 总耗时 5.5–158 ms；delete p50 0.223–0.322 ms/块（小树 0.089）。
-- 峰值活跃群：flower 110、dumbbell/pipe_mesh 64–66、radial 59、island 50、egg/sphere 49 —— 逐格封顶的高频建群/并群/接触闭包仍保持 sub-ms p50。
-- 并群：两房间 build 为 2 群 A=13172；3×3 塞子逐格拆 9 格耗时 0.61 ms，群 2→1、A=13181。
-- 单次最慢约 10.3 ms（cuboid build 冷态）；热态 p95 ≤0.55 ms（拆除类）/≤0.18 ms（放置类）。`pipe_mesh`/`pipe_serpentine` 最终群 21/5 为屏障边界自然围出的管间气穴，oracle 与 verify 一致。
+### 5.4 阈值、复杂页、混合批与 A+ 增量
 
-## 8. 多星图 / 按岛区域与加载卸载（2026-12-20）
+- **TINY=512**：box16 影子 0.043–0.145 ms、A−1 0.033–0.061 ms（原 4.41–8.04 / 4.89–6.23）；box10 影子 0.021–0.184 / A−1 0.020–0.040；net4 A−1 0.026–0.112；sphere9 A−1 0.61–0.89（本次全量；E651 子集 0.08–0.17，波动见 §9）；dumbbell 插回 plug 0.104–0.345 ms 且 `fallback=0, vis=1,784, bulk=4, topo 3/2/1/0`（走 2 分量 MULTI 页分量图）；pipegrid A−1 0.086–0.938 ms、`vis=4, complexPages=1, topo 1/0/0/1`，整 3×3 截面切断 **1.303 ms**、`complexPages=4, topo 4/0/0/4`；thinwall 27 仍 tiny fallback（0.06–0.31 ms 量级）。
+- **复杂页**：manifold（A=85,968，1 群，64 页 = 16 单空腔 + 48 COMPLEX）基线 5.3–6.7 ms；复杂页内 A−1 0.05–0.31 ms（`vis=4` 早停）；整 3×3 截面切断 **15.6–31.3 ms**（`vis=85,959, visPages=64, bulk=16, bulkPages=16, complexPages=48, topo 64/16/0/48`）；恢复 0.11–0.82 ms。`archive_stress`：MULTI 0.11–0.32 ms（`vis=3,148` 首次 / `2,119` 后续、`bulk=2`、4 页）、COMPLEX 0.02–0.31 ms（`vis=6`）、混合批 2.69 ms（`removedA=16, addedA=1, groups=12, fallback=1`）；全部 oracle 一致。
+- **A+ 快路径/增量**：所有 A+ 批（修壳、256 批恢复、门开、整墙恢复、增量建房）均 `floodRuns=0, pagesRebuilt=0, splits=0`。增量建房（每批 64 barrier）：32³ 103 批 p50 **0.456** / p95 **1.426 ms**（合计 65.4 ms）；64³ 373 批 p50 **0.484** / p95 **2.769 ms**（合计 330.1 ms；原 134.6/744.1）；A+ 后页保持未构建（`topoBuilt=0, dirty=0`），首次拆壳才按需建页。
 
-### 8.1 可变尺寸星图（引擎）
-- `BinaryStarMap(sizeX, sizeY, sizeZ)`：每轴 16–1024、按 16 格页向上取整（X/Y/Z 独立）；旧 `new BinaryStarMap()` 仍为 1024³。页使用紧凑页号 `((yPage)*pagesZ + zPage)*pagesX + xPage`；页数组、混合位图、根线 min/max 数组（`sizeY*sizeZ` / `sizeX*sizeZ` / `sizeX*sizeY`）、计数均按实际尺寸分配；小图不再付 12 MB 根线 + 2 MB 页引用。
-- `AIndex(map)` 按实际 `pagesTotal` 分配；`SealEngine` 全部边界/扫描/页基址改为每图 `contains`/`pagesX/Y/Z`；`verify()` 的“到根可达”检查改为 **O(N) 记忆化 + 路径压缩**（80³ 实心群的 DFS 路径深度约 47 万，旧逐节点回溯为 O(N*depth)，单次 verify 可拖到分钟级；现 80³ 全部 3 个变量域测试含 oracle 共 0.74 s）。
-- `.sbm` v2 动态尺寸：header 的 `sizeX/Y/Z` 来自 map，`pageCount = (sx/16)*(sy/16)*(sz/16)`，`pageDirectoryRawBytes = pageCount*4`；writer/reader 的目录帧、页帧引用、摘要核验、元数据全部动态化；旧 1024³ 档字节布局不变（页号顺序在 64³ 时与原 `y<<12|z<<6|x` 等价）。新增 `SbmV2VariableDomainTest`：32×48×64（24 页，96 B 目录）与 16³（1 页，4 B 目录）roundtrip + FULL 摘要校验。
-- 新测试：`VariableDomainTest`（64×48×32 房间/边界射线；48×32×64 sealed room；80³/47.4 万 A 实心壳走 exact fast path + oracle）、`SbmV2VariableDomainTest` 2 个；engine 测试 77→82，总 98→103。
+### 5.5 B 延迟
 
-### 8.2 插件：区域绑定、路由与生命周期
-- `StarbeamService` 重构为**多区域门面**；原单域逻辑保留为 `RegionService`（独立 map/engine/runtime/archives/warm-load），每个 `Region` 拥有边界 `[origin, origin+size)`、尺寸、`owner`、`islandId`、`loaded` 状态。
-- `regions.mode: single|islands|multi`：`single` 兼容旧行为（auto-origin、1024³/可配 `domain.size-*`）；`islands` 自动对 `BentoBoxHook.islands(world)` 建绑定；`multi` 加显式 `regions.list`。显式区域优先，BentoBox 绑定随后；区域可重叠配置时按列表顺序路由。`regions.auto-size` 按 `2*(range+margin)` 扩 X/Z；Y 为 `size-y`；岛区域 Y 下界 `centerY - sizeY/2`；显式区域直接 origin/size。
-- **路由只看世界坐标**：`regionAt(world,x,y,z)`；Bukkit/CoreProtect 事件经 `syncWorldLocations` 按区域分组后分别调用对应 `RegionService.syncWorldLocations`；卸载区域直接跳过（加载时扫真实世界/`.sbm` 校验，状态自然补齐）。BentoBox owner/island UUID 仅作绑定/查询/策略元数据。
-- **懒加载/卸载**：`regions.preload` 控制启动是否全载；默认 false，命令/API 触碰时 `ensureLoaded`。`loadRegion(id)` 扫描世界或校验 `.sbm` warm-load；`unloadRegion(id)` 先保存 `.sbm`+群存档，再 `runtime.close()` 并置空 service（释放 map/AIndex/群/worker）；`loadall/unloadall` 批量。实测 Jupiter：256³ 岛图打包含 A=2666/groups=12，归档 1,857 B；unload 后 `regions` 显示 UNLOADED，`query` 返回 `PENDING(REGION_NOT_LOADED)`；reload 27 ms 恢复 A=2666/groups=12。128³ 测试区 unload/reload 30 ms，热归档 378 B；selftest 8/8 在测试区独立运行，期间岛区数据不变（独立群）。
-- **每区域独立归档**：`starmap/regions/<id>/domain.sbm`、`group-archive/regions/<id>/latest.tsv`；`save/archivecheck/sbm-*` 支持可选 `[id]`，无 id 时保存/校验全部已加载区域。
-- **命令**：`/starbeam regions`、`region load|unload|reload|info|loadall|unloadall|create|remove`。**API**：`StarbeamAPI.regions/regionAt/regionsOwnedBy/loadRegion/unloadRegion/awaitCurrent`，`GroupInfo.regionId`，`RegionInfo`；`query` 按坐标路由，未加载返回 `PENDING(REGION_NOT_LOADED)`、区域外 `OUT_OF_DOMAIN`；`notifyBlockChanged(s)` 路由已加载区域，`requestResync` 重载所有已加载区域。
-- BentoBox 事件：`BentoBoxEvents` → `onBentoIslandEvent(reason, world, islandUniqueId)`：CREATED 建绑定/preload 加载；RESETTED/RANGE_CHANGE 重建；DELETED/UNREGISTERED 保存卸载并移除；id 统一 `sanitizeId("island-"+uniqueId)` 小写化（避免原 UUID 大小写不一致）。
+- `applyChanges` 不扫 B；拆壳后 `bDirtyGroups=1`，首次 `isOpen` **0.894 ms**（之后 1 µs 缓存）；基线 `isOpen` 0.054 ms 冷 / 0.003 ms 缓存。
+- `boundaryOf` 基线 269–270 ms、拆后 242–260 ms（1.0 608–612 → 约 2.3–2.5× 快；上一版 1.04 s 首调尖刺消失）；仍比一次影子拆壳慢约 90–100× → 懒 B 收益明确；只作按需诊断，不在编辑/判定路径。
+- heap-ish（`System.gc()` 后，仅量级）：200³ 179 MB、shell128 50 MB、shell64 13 MB、archive_stress 26 MB、incremental64 25 MB、thinwall 8 MB、pipegrid 7 MB、manifold 6 MB、box32 5 MB、dumbbell 4 MB、box10/box16/net4/sphere9 3 MB；不是 JVM footprint/对象大小测量。
 
-### 8.3 验证与边界
-- 引擎测试：`mvn -o test` 103/103；Jupiter 多区域实机：3 个绑定（显式 `test` 128³；两个 BentoBox 岛区域 256³，其中真实岛 A=2666/groups=12，另一个空岛 A=0），`selftest` 8/8、`region unload/load`、`regions`、`at`、`api` 路由、warm-load、每区域 sbm/群存档均通过。
-- 架构边界：区域是轴对齐世界坐标盒；跨区域连通（同一气密空间横跨两个星图）不合并，需把该建筑放进同一区域或扩大/合并区域。管理器为单 JVM 进程内多星图（每区域独立 worker 线程，天然多核并行）；区域大范围扫描仍在加载线程执行。`regions.create` 是内存绑定，重启后仍需写入 `regions.list` 或由 BentoBox/外部插件重建。
+### 5.6 观察到的瓶颈与优化建议（PERF.md §8，未改源码）
 
-## 9. Barrier 白名单、同类替换零更新与接管模式（2026-12-20 上午）
+1. **【剩余最大项】真分裂 / placement 批**：整墙 596–827 ms（中位 712 ms；`splits=1`, `vis=7.72M`, `bulk=2,366`, `rebuilt=169`）；关门单格 216–264 ms（纯 flood+重标）。两者差 ~0.38–0.56 s 来自 39,204 个 placement toggle 的候选/星闭包/批处理；整墙分裂 ≈ 1.3–1.8× 诊断重建（460 ms）。建议：placement 候选也按 line 区间合并（把 `O(K×ray)` 降为 `O(#affected lines)`）；整群大分裂的单空腔页整页批量追加/写 dense AIndex、MULTI 页两次局部 BFS，目标把 0.22–0.26 s 降到约 0.12–0.18 s（估计，需实测）。
+2. **A+ 路径**：已不是热点（整墙恢复 68–104 ms；256 批恢复 20–23 ms 与 1.0 持平；1 格门 34–60 ms）。可选小改进：增量建房比直接 rebuild 慢 ~26×（330 vs 12 ms @64³），若实时建房是主场景可增大插件合并批大小或按面顺序放置。
+3. **TINY=512**：4k 悬崖已消；仅 <512 群走 `floodPlain`（thinwall 27：0.06–0.31 ms）；box8（512→511）未在 probe 中，预计 ~0.1–0.3 ms，未见风险；无证据显示 512 以下构成瓶颈。
+4. **基线构建**：200³ 本次 517–708 ms（中位 653；上一版 466–469；1.0 参考 747–922）——仍快于 1.0 但波动大，建议干净进程单独复测，并检查变量域修复引入的 `neighbor()` 边界检查热循环开销是否可只在跨页时走慢路径；其余形状基线稳定改善（shell64 10.8–12.6、shell128 123–151、box16 0.217–0.306 等）。
+5. **`boundaryOf`/B**：0.24–0.27 s（2.3–2.5× 快），仍是 O(A)+`LongSet`；只建议按需/缓存/复用 scratch；`isOpen` 0.894 ms 可接受。
+6. **已确认不需要担心**：A+ 页拓扑不重建；影子拆壳不再 O(|G|)（2.68 ms）；false split 为 0（200³/shell64/128/box32/box10/box16 `splits=0, groups=1`）；复杂/MULTI/COMPLEX 路径正确（pipegrid/manifold/archive_stress/dumbbell）；B 延迟只标 1 个 dirty 群。
 
-### 9.1 `policy.mode: barrier-list`
-- `DomainConfig` 新增 `policyMode`（`passable-list` 默认 / `barrier-list`）与 `barrierList`（材质集合）。`barrier-list` 下 `isPassable(m) = !barrierList.contains(m)`：空气不自动为 barrier、未列出的固体/装饰全为 passable、空列表=全 passable；`extra-passable` 仅旧模式生效。
-- `policyVersion()`：旧模式保持 `air-only-v1[+extras]`（旧 `.sbm`/群存档继续兼容）；新模式 `barrier-list-v1[SORTED_NAMES...]`，策略变更导致 policyHash/群存档 policy 不匹配，warm-load 自动拒绝并回退世界扫描（Jupiter 实测日志可见 `PolicyMismatchException` → 重建）。
-- 实机：`barrier-list: [STONE, COBBLESTONE, GLASS, IRON_BLOCK, OBSIDIAN]`：`selftest` 8/8；STONE 房 A=27/SEALED；室内放 DIRT（列表外）→ toggles=0、A=27/SEALED；放 GLASS（列表内）→ toggles=1、A=26/OPEN。
+### 5.7 实机 smoke（[REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)，Paper 1.20.1）
 
-### 9.2 同类替换零引擎/群开销
-- 路径统一为“读世界当前材质 → 分类 → 与 `map.isBarrier(local)` 比较”；相同则只计入 `syncSameClassIgnored`，不构造 `EngineChange`、不调用 `runtime.submitChanges`、不产生 worker batch，revision/群/树/根锚完全不变。
-- `syncWorldLocations`（事件 + `notifyBlockChanged` + `notify` 诊断）：新增 `syncEvents/syncLocations/syncSameClassIgnored/syncToggles/syncBatches`，写入 `statusLine()` 的 `sync:` 段。
-- `applyWorldEdits`（命令/测试搭建）：本地模式按旧/新材料 `isPassable` 比较；接管模式按 map 旧状态 vs oracle 最终世界状态比较；相同即 `changes.isEmpty()` 返回 `actualToggles=0`，不提交 worker。
-- `notifyWorldChange`：接管模式下直接用 map 状态 vs 当前世界坐标 oracle 结果；相同返回 null。
-- 实机（demo oracle，房间内 AIR→WHITE_WOOL→BROWN_WOOL）：两次 `sameClassIgnored`、`toggles=0`、`batches=0`，`accepted` 保持 26、A=27/SEALED；再放 STONE：`toggles=1, batches=1`，`accepted=27`、A=26/OPEN。oracle 调用次数每次事件 +1（接管模式必须询问分类）。
+- **最终 jar（13:40:34 构建，379,063 B，SHA256 `846359A1…B929`）**：`selftest` **PASS 8/8**（含 S1 open/cleanup；224×320×224 回归修复后）；`auditdeep` OK/MATCH；`runtime pause` + `notify`：`pending=1`、`deferredTicks` 5→14→22→36（backoff）、只有一次 coalescing window 告警、无 watchdog/无递归，resume 后 pending=0、`coalescedSubmits=1`、A=24 OPEN → 补回 27 SEALED、auditdeep MATCH；`build clear` A=0（8.4 ms）；`box10` DONE（baseline total 30.09 ms，与 1.0 的 31.34 ms 同量级；小形状 tick/预热主导，不作提速声明）。**shell200 未在最终 jar 重跑**。
+- **较早 13:06 jar（同一 1.1 路线）**：SBBench（1.0 API 编译，二进制兼容）：box5/box10/box16/net4/shell64/shell128/shell200 全部按预期判定；**shell200 在 2 GB 服务器 heap 下成功**（1.0 超时 UNAVAILABLE）：baseline wait 22.9 s、整几何 66 s wall、clear 批约 38.8 s、工作集约 1.88 GB；shell128 baseline total 5002 vs 9089 ms（−45%）、shell64 689 vs 848 ms（−19%）；大壳 toggle wait 明显缩短（shell128 15 ms vs 66 ms）；小形状与 1.0 持平（tick 调度/预热主导）。archive v2 save/check/load + auditdeep，SBM v2 save/verify/info PASS（`#STARBEAM-GROUP-ARCHIVE v2`；`#engine 1.1`）。
+- **两个已修 bug（实机发现/回归）**：① 13:06 jar：pause+notify 的 retry 在 `flush()` 内用 0-delay `runTask` → 同 tick 无限递归（`deferredTicks=52820` <1 s）→ Paper watchdog；13:24:37 修复（`FlushPolicy` + `runTaskLater ≥1 tick`，退避 1→2→5→10）并实机复测 PASS。② 13:24:37 jar：`TINY_GROUP_CELLS=512` 下 variable-domain `BinaryStarMap.offset` 越界（`Index 4010 out of bounds for length 3920`，selftest `s1-open`/clear 触发）→ 最终 13:40:34 修复（19 处换 `neighbor` + `map.contains`；新增 224×320×224 回归），run7 selftest S1/cleanup PASS、`build clear` 无 AIOOBE。
+- **未验证/限制**：shell200 未在最终 jar 重跑；archive 冷重启未测（`archiveload` 为进程内）；live 中没有 v1 存档可测拒绝；`topo[built=0]` 在 live 小群状态出现（正确性由 auditdeep 确认，未深究）；SBBench 的 CSV `clear` 行硬编码 0（真实 clear ≈38.8 s）；只测单次/单配置；Paper 224×320×224 的 S1 回归由测试覆盖（`VariableDomainTest`），不在引擎 probe 计数内。
 
-### 9.3 接管模式 `BlockStateOracle`
-- 新公共 API：`BlockStateOracle.classify(World, int x, int y, int z, Material)` + `priority()`（默认 0）；`BlockClassification { PASSABLE, BARRIER }`；`StarbeamAPI.registerBlockStateOracle(oracle[, priority])`、`unregisterBlockStateOracle`、`blockStateOracles()`、`isTakeoverMode()`。
-- `BlockStateOracleRegistry`：`CopyOnWriteArrayList` + volatile 快照，按 priority 降序/注册顺序调用；`calls/deferred/errors/oracleMs` 统计；异常限流告警并降级；null 继续下一个 oracle / 本地策略。所有调用在主线程（事件 flush、baseline/resync、API 编辑）。
-- `RegionService.desiredBarrierAt(wx,wy,wz,material)`：oracle active 时询问并直接采用结果；否则 `!cfg.isPassable(material)`。接入点：`rebuildBaseline`（全扫描每格）、`syncWorldLocations`（事件坐标）、`applyWorldEdits`（编辑后最终材质）、`notifyWorldChange`。
-- 生效 oracle 集合变化 → `StarbeamService.scheduleOracleRescan()` 下一 tick 对所有 LOADED 区域 `rebuildBaseline`；UNLOADED 区域在后续 load 时经 oracle 扫描。有效 policy = `cfg.policyVersion() + "+takeover"`（写入 runtime、fingerprint、`.sbm` policyHash、群存档、`awaitCurrent`），因此接管态归档与本地态隔离；接管期间 `trySbmWarmLoad`/`loadSbm`/`loadArchive` 禁用（要求 fresh scan），`save`/`sbm-verify`/`archivecheck` 正常；注销后重扫回本地策略。
-- 内置验收 oracle：`DemoBarrierOracle`（仅 STONE=BARRIER，其余 PASSABLE），命令 `/starbeam oracle [status|stats|demo on|demo off|clear]`；`/starbeam notify <x y z>` 将已改世界坐标走事件同步路径（用于验证事件/同类替换计数）。
-- 实机：demo oracle on → 3 区域重扫共 **35,651,584 次 classify**、oracleMs **935.8**、deferred=0/errors=0；island A=47/groups=9（仅 STONE 为 barrier）；off → 重扫回本地 A=2666/groups=12；两种状态下 `selftest` 均 8/8。完整 API/配置/验收见 GUIDE §3.2/§3.3/§4.5。
-- 测试：引擎测试仍 103/103（新增行为为插件层 + Jupiter 实机验证；`mvn -o test` 通过）；文档相对链接 470+ 全部有效。
+### 5.8 与 1.0 历史数字的关系
 
-## 10. 按岛星图布局校验、预加载指定岛主与逐格放置性能追踪（2026-12-20 下午）
+- 1.0 历史实测（详见附录、[SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)，均为 1.0 历史）：200³ 壳 baseline 0.79–0.94 s（EngineBench 821/858 ms）；面破壳 0.35 s 首轮 / 0.16–0.17 s 热态；内部/角单格 ~0.2–0.55 ms；SEALED 查询缓存命中 <0.01 ms、失效后首次 ~20 ms；堆 ~233–241 MB；ShapeBench 41.5 s / 9.8 万编辑 / `fallback=0`；Jupiter 玻璃房放置 engine p50 0.067 / p95 0.306 ms、全部迁移批次 p50 0.085 / p95 0.372 ms。
+- PERF.md 的 1.0 参考来自 2026-12-20 的 `EngineBench 200`、kernel 与 root-cover 探针；1.1 的 200³ 在 base 0、shell64/128 在紧凑域，**不是同条件 A/B**，倍数只作量级参考。实机 shell64/128/200 的 1.0 对比来自 `live-smoke` 的 SBBench 同服务器 1.0/1.1 运行，但仍为单次、tick 墙钟口径。
 
-### 10.1 布局语义与启动/运行时校验
-- `BentoBoxHook.IslandInfo` 增加 `deleted`（反射 `Island.isDeleted()`）；`deleted=true` 的历史岛记录不建绑定（Jupiter 的 `BSkyBlock3a45...` 即被跳过）。
-- 岛图尺寸规则修正：`auto-size` 以 **protectionRange** 为基准，`minSx/minSz = pageRound(2*(protectionRange + margin + 1))`，`sx = max(regions.size-x, minSx)`；Y 仍为 `regions.size-y`，区域中心 = 岛中心，`origin = center - size/2`。`regions.size-x/z` 可大于保护范围需求（如 Jupiter 设 320 以覆盖岛中心 ±160 的测试区域）。
-- 新增 `StarbeamService.validateRegionLayoutOrCrash()`：
-  1. 每个岛区域必须完整包含 `center±protectionRange`（X/Z 四角与中心、Y 中心）；
-  2. 所有 Region（岛 + 显式）3D 盒两两不重叠（interval overlap on X/Y/Z）。
-  违反时打印多行 `Starbeam FATAL: INVALID ISLAND / STAR-MAP REGION CONFIGURATION -- SERVER WILL SHUT DOWN. <具体区域/所需尺寸/修复建议>` 并 `Server.shutdown()`，随后抛 `RegionLayoutException`；`StarbeamPlugin.delayedInit` 与 `BentoBoxEvents` 均捕获并确保 shutdown。`onBentoIslandEvent` 在 CREATED/RESETTED/RANGE_CHANGE 时按最新 IslandInfo 重新计算/重建绑定并再次校验；`createRegion` 也校验并在失败时回滚（避免管理员命令留下坏区域）。
-  实机：`auto-size:false, size-x/z:64` → `island region ... 64x256x64 does NOT fully contain its protection range center=(0,80,800) +/- 50` → `Stopping server`；添加重叠显式区域 `overlap-test` → `star-map regions OVERLAP: 'overlap-test' ... and 'island-bskyblock80...'` → `Stopping server`。日志均先出现 `Starbeam FATAL` 完整原因。
-- `regions.preload-owners`（UUID 列表）：`preload=false` 时仍加载指定 owner 的岛图；Jupiter 配置 `[4768a2f3-9a9f-35e5-bff7-ba911d88f931]`（Tenfrend_b），启动时仅加载该岛图，其他岛若存在则保留 UNLOADED 绑定。
-- Jupiter 最终配置：`regions.mode: islands`、`size 192/256/192`、`auto-size: true`、`preload: false`、`preload-owners: [Tenfrend_b owner]`、无显式测试区域；唯一 live 岛 `island-bskyblock80c...` 区域 `[-96..95, -48..207, 704..895]`（192×256×192），`policy.mode: barrier-list`、`barrier-list: [GLASS]`（只整块无色 `GLASS`，不含玻璃板/染色玻璃）；启动扫描 9,437,184 块，冷 chunk 启动 **8.55 s**（无 watchdog 告警），A=0/groups=0；`Starbeam ready: regions=1 loaded=1 policy=barrier-list-v1[GLASS,]`。尺寸取舍实机记录：800×256×800（164M 块）冷 chunk 等待触发 Paper 10s watchdog（一次 8.8s 成功、一次被 watchdog 终止）；320×256×320 冷扫描 14.6s 触发 watchdog early-warning（会话存活但日志出现 ERROR）；192×256×192 冷扫描 8.55s 无告警。大图 baseline 同步扫描仍会阻塞主线程，属于当前运行时特性，已在文档提示大图成本。
+## 6. 技术边界与后续
 
-### 10.2 PlacementPerfTracker（逐格放置性能追踪）
-- 新类 `PlacementPerfTracker`：配置 `diagnostics.track-player`（Jupiter=`Tenfrend_b`）、`track-log-every`（25）、`track-slow-sync-ms`（5）、`track-slow-engine-ms`（25）；`/starbeam perf report|csv|reset|on|off|track <player>`。
-- Listener `onPlace`（仅目标玩家的 BlockPlaceEvent）记录 world/x/y/z/placed/replaced/time；flush 时 `beginSync(locs)` → `syncWorldLocations` → `endSync(dt)`：主线程 sync 耗时均摊到本次 flush 的 tracked placements。
-- `RegionService.syncWorldLocations` 在 tracking 开启时用新 `StarbeamRuntime.submitChangesWithFuture(cs)` 获取 `CompletableFuture<BatchResult>`（未追踪路径仍用 `submitChanges`，无额外分配）；将 `cs` 转为世界坐标集合，`tracker.onRegionSync(locations, toggledKeys, sr)`：未产生迁移的坐标 → `batch=same-class, engine_ms=0`；有迁移 → `whenComplete` 取 `BatchResult.nanos/actualToggles/aAfter/groupsAfter/fallbackReason`，按本批 tracked toggles 均摊 engine_ms。`await` 不阻塞主线程。
-- 样本环形缓冲 2048；输出滚动 p50/p95/p99/max（sync/engine）、avg、sameClass 数、slow 计数；慢点/fallback 即时 `PlacementPerf SLOW/OUTLIER` 告警；每 25 条输出 `PlacementPerf ...` 摘要；关服输出最终摘要并写 `plugins/Starbeam/perf/placements-<player>.csv`（含坐标、材质、sync_ms、engine_ms、batchToggles、A、groups、fallback、batch）。
-- 实机（Jupiter，`/starbeam notify` 走同一 sync/tracker 路径模拟目标玩家放置，坐标 (0,180,800)）：`AIR→GLASS` sync 2.826ms/engine 1.452ms/toggles=1；`GLASS→STONE` sync 0.273ms/engine 0.998ms/toggles=1；`STONE→DIRT` sync 0.034ms/engine 0/same-class；`DIRT→AIR` sync 0.032ms/engine 0/same-class；`perf report` 显示 8 样本、sameClass 6、openPending 0，慢点按总耗时排序正确。测试后 `perf reset` 清空，最终配置重启后 tracker 计数从 0 开始。
+- **语义/正确性基线**：A = 星封 PASSABLE；群 = A 的 6-连通分量；SEALED/OPEN 由整组 B 判据；`UNKNOWN` 不存在；`PENDING` 只是生命周期（运行时层）。1.1 只替换 A/群的维护结构，不改这些语义。
+- **1.1 的边界**：复杂页 ≥9 逐页退化；tiny 群（默认 `<512`）逐格；页拓扑内存随非 complex 页 A 数增长；`EDGE` 仅存档/校验，运行时不存边表；群 id 不保证跨 revision 稳定（Q-11）；变量域 `neighbor()` 带 `map.contains`（224×320×224 回归已覆盖）。
+- **剩余性能热点（PERF.md §8，最终 8234971C 快照）**：**真分裂/placement 批**——整墙 0.60–0.83 s（中位 0.71 s；其中约 0.38–0.56 s 是 39,204 个 placement toggle 的候选/星闭包扫描）、关门单格 0.22–0.26 s（纯全群 flood+重标 O(|G|)）；200³ 基线本次波动 517–708 ms（建议干净进程复测）；batch256 repair 约 21 ms；`boundaryOf` 按需 0.24–0.27 s；`isOpen` 首调 0.894 ms；**A+ 整墙恢复 68–104 ms、tiny 阈值悬崖、shell128 回退已解决**，不再是热点。建议见 §5.6。
+- **未决/待办**：运行时是否新增 `TOPOLOGY_PENDING`/`BOUNDARY_PENDING` 与插件 pending 可见性（未启用）；`TINY_GROUP_CELLS=512` 已由最终实测采用，`span`/滞回与 `box8`(512→511) 边界待补测；9–16 阈值可调未开；单源对照是否保留；v1→v2 离线迁移工具未实现；legacy 模块（`starbeam-core`/`starbeam-seal`/`starbeam-reference`）去留；Jupiter 常规 1.0 流程（玻璃房/按岛/接管/i18n）未在最终 1.1 jar 全量复跑；**shell200 未在最终 jar 重跑、archive 冷重启未测、live 中无 v1 档可测拒绝**；`v1.1` tag/commit 待 lead（`dist/Starbeam-1.1.jar`、SHA256、pom/plugin 已就绪）；`PERF.md` 是单次全量运行、共享机器、与 1.0 非同条件 A/B，后续修改引擎需重跑。
+- 更多架构/证明/测试计划见 [docs/10](docs/10-v1.1-architecture.md) §12–§15 与 [docs/11](docs/11-v1.1-migration-and-plan.md) §6。
 
-## 11. 玻璃房内部审计、粒子可视化与实测性能分析（2026-12-20 中午）
+## 附录：1.0 实现记录（历史，已由 1.1 取代）
 
-完整报告与数据见 [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)，原始数据 [benchmarks/glass-house-placements.csv](benchmarks/glass-house-placements.csv)、[benchmarks/glass-house-batches.csv](benchmarks/glass-house-batches.csv)。
+> 1.0（tag `v1.0`，2026-12-20）采用 **A 树**：每 A 格 `armDir`、每群一根指向 B 锚点、父子树、树切候选 + `B∩A` 接触合并 + 逐边翻转 reroot；`A_set`/`A_tree` 双视图；R0 多源 BFS 为兜底。1.1 已全部删除（见 [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md) 与 [docs/10](docs/10-v1.1-architecture.md)）；完整描述见 git tag `v1.0` 的 `IMPLEMENTATION.md` 与 `docs/adr/ADR-009-tree-driven-split.md`。
 
-### 11.1 独立 flood fill 审计（`/starbeam glass [radius]`）
-- `RegionService.auditGlassEnclosure(cx,cy,cz,radius)`：ChunkSnapshot 取半径盒（默认 48）；玻璃包围盒外扩 pad=3；从盒边界对 PASSABLE 格（`!cfg.isPassable`）做 6 邻域 BFS；到不了的 PASSABLE 格 = 物理封闭内部。逐格与 `engine.isA(local)` 比较；收集 enclosedGhostAir/Other、A-not-flood-enclosed、bbox 统计与分群计数。
-- Jupiter 实测（Tenfrend_b 岛，`barrier-list [GLASS]`）：玻璃 1,693 块，bbox `[-37..4, 78..91, 773..793]`；**物理封闭内部 2,227 格（AIR 2,204 + 其他可通行内饰 23），enclosedA=2,227，幽灵空气 0**；群 g0 SEALED 2179 + g1 SEALED 48 = 2,227；另有 **A 但非 flood-enclosed 16 格 = g2 OPEN**（x=-18,y=87..90,z=780..786；星封线视线闭合但通外部，引擎未误标 SEALED）。bbox 内非 A 空气 8,412 为房子形状之外的普通空气（矩形 bbox 含外部），不构成幽灵空气；命令输出已明确标注 “only flood-enclosed is physical interior”。
-- 结论：玻璃房内部 **所有实际空气（2,204 格）与 23 格可通行内饰全部在 A 群内，无漏判、无幽灵空气**；唯一“不一致”是 16 格 OPEN 群的开放 A（反向差异），已单列。
+- **1.0 数据布局**：`AIndex` 值 `group<<35 | armDir<<32 | memberIndex`；16³ 页局部 dense/稀疏；`contribDense` 缓存 `c(p)`；`openValid/openFlag`；群成员 `LongList`。
+- **1.0 树维护**：删格触发子节点被切 → 树切候选 → 整组 `B∩A` 接触合并 + reroot；批量用页内 DFS / 并行整树重建 / `tryFastReconnect`（大群 ≥100,000 A 才走）；根被删时重建整棵树。假分裂与根锚维护是 1.1 要移除的开销。
+- **1.0 群存档 v1**：`#STARBEAM-GROUP-ARCHIVE v1`，A 项 `(坐标, armDir)` + 根/锚 + B `(坐标, 类型)` + `GROUP ...` 文本；**1.1 不兼容**，不再读取。
+- **1.0 实测**：200³ 壳 baseline ~0.79–0.94 s、面破壳热态 ~160–170 ms、内部单格 ~0.43–0.55 ms、堆 ~233–241 MB；ShapeBench 41.5 s / 9.8 万编辑 / `fallback=0`；Jupiter 玻璃房放置 engine p50 0.067 ms、p95 0.306 ms；审计 2,227/2,227 在 A、幽灵空气 0、16 格 OPEN A。这些数字是 1.1 的对比 baseline，不是 1.1 结果。
+- **1.0 多区域/接管/可视化/i18n**：可变 X/Y/Z 星图、按岛星图与布局校验、`preload-owners`、`barrier-list`、同类替换零更新、`BlockStateOracle` 接管、`/starbeam glass` 审计、`/starbeam viz` 粒子、三语 i18n、`PlacementPerfTracker`；均保留到 1.1（API 字段按 §3 更新）。
 
-### 11.2 粒子可视化（`/starbeam viz`）
-- `GroupVisualizer`：遍历所有已加载区域、所有群 `forEachMember`，按在线管理员位置过滤 radius；每 60 tick（3 秒）用 `Player.spawnParticle(Particle.END_ROD, x+0.5,y+0.5,z+0.5,1,0,0,0,0)` 仅向该管理员发包（白点= A 格中心；与 AirRide `SlopeService` 玻璃回弹标记完全相同的 END_ROD 单点粒子，count=1/offset=0/speed=0）；`ghost` 模式额外对 `audit.ghostAir` 用红色 `REDSTONE`；`/starbeam viz stop` 取消；默认 24 格/20 秒，最大 32/120 秒，单管理员上限 20,000 格；控制台无在线管理员时提示需以管理员玩家执行。命令已注册并通过控制台路径验证；粒子为客户端显示，需管理员玩家执行。
+---
 
-### 11.3 实测性能结论（详见报告 §2）
-- 逐次放置：2,116 次（最后 2,048 条 CSV）——sync p50 0.333 / p95 0.606 / p99 0.767 / max 1.424 ms（另冷启动 #7 10.063 ms）；engine p50 0.067 / p95 0.306 / p99 0.607 / max 1.920 ms（另冷启动 5.651 ms）；avg 0.357 / 0.107 ms；`sameClass=26`（BIRCH_STAIRS×19、END_ROD×7，engine=0、不提交批次）；`fallback=0`、`slowEngine=0`、`slowSync=1`（仅 #7）。
-- 所有产生迁移的 2,474 个事件批次（含约 384 个拆除/其他批次；最终玻璃 1,693 块 vs 放置约 2,090 块）：engine p50 0.085 / p95 0.372 / p99 0.766 / max 5.682 ms（仅首个冷批次）；>1ms 16 批、>2ms 4 批、>5ms 1 批、>10ms 0 批。
-- 规模趋势：sync 随 A 基本持平（p95 0.54–0.74 ms）；engine 在 A 501–2000 p95 0.20–0.24 ms，**A>2000 时 p95 0.767 ms / max 1.920 ms**（#2019 等大群增长点），是最值得继续做细粒度计时的区域；小群数 4–17 阶段 p50 0.13–0.24 ms（主大群阶段 0.059 ms），提示建群/并群固定成本，但绝对量小。
-- 主线程 sync 平均高于 engine（0.357 vs 0.107 ms）：当前 sync 包含诊断追踪（HashMap/CompletableFuture/样本记录）与 `Queued event batch ... statsLine()` 日志；生产可关 `debug.log-batches`/tracking 做 A/B，并减少单格批次的集合分配；冷启动可加 warmup。当前数据中无显著性能退化，唯一大值来自冷启动和大 A 群孤立点（均为 1–2 ms 热态）。
-- 追踪扩展：`PlacementPerfTracker` 现同时记录 `BlockPlaceEvent` 与 `BlockBreakEvent`（`op=PLACE/BREAK`，CSV `op` 列，report `place/break` 计数）；旧运行（本报告数据）逐次仅覆盖放置，拆除性能来自 2,474 批次统计；新构建（hash `091B2AB4…D37453`）在 Jupiter 运行并已清零 tracker，供后续放置/拆除逐次对照。
+## 版本记录（入口）
 
-## 12. 多语言（i18n）与 1.0 定版（2026-12-20）
-
-- 版本定为 **1.0**（`pom.xml` 父+5 子模块、`plugin.yml`、jar `Starbeam-1.0.jar`）；i18n 按用户决定计入 1.0，下一开发线从 **1.1** 开始。发布说明见 [CHANGELOG.md](CHANGELOG.md)，维护策略见 [MAINTAINING.md](MAINTAINING.md)。
-- `Messages` + `resources/lang/{zh-CN,zh-TW,en}.yml`（三份各 87 条 key、逐 key 对齐；Bukkit 标量键加载计数 85，含 `help.lines` 等列表）：`STARBEAM_LANG` 环境变量 > `-Dstarbeam.lang` > `config.yml` `language`（默认 `zh-CN`）；代码 `tr(key, {0}…)` + `lines(key)`；缺失回退英文再回退 key；启动时把三份预设复制到 `plugins/Starbeam/lang/` 可编辑（jar 资源为底，data 目录覆盖）。`Messages.init` 紧随 `DomainConfig.load`，语言归一化 `zh/zh_CN/zh-Hans→zh-CN`、`zh_TW/zh_Hant/tw/hk→zh-TW`、`en*→en`。
-- 本地化范围：`StarbeamCommand` 全部帮助/用法/返回/错误提示；`StarbeamService` 区域生命周期、`fatal.layout/coverage/too_large/overlap`（含中文致命布局提示）；`StarbeamPlugin` ready/fatal；`GroupVisualizer` 全部提示。技术报告行（status/audit/selftest/perf/glass 审计行）与底层调试/基准日志保留英文，文档已说明边界。
-- 验收：`pyyaml` 校验三语 key 集合一致；Jupiter 用 `STARBEAM_LANG=en` 启动日志 `Language=en (keys=85 …)`，`/starbeam help`/`/starbeam oracle status` 返回英文；随后默认 `zh-CN` 启动，中文提示/帮助生效；三份 `plugins/Starbeam/lang/*.yml` 已生成；`Starbeam-1.0.jar` 单 jar 安装（旧 `Starbeam-0.1.0-SNAPSHOT.jar` 已移除）；测试 103/103 通过。GUIDE.md 按“玩家 → 管理员 → 开发者”的阅读顺序重写，详见 GUIDE 自身；CHANGELOG/MAINTAINING 作为维护入口。
+- **1.1**（2026-12-21）：无树页拓扑/多源高级洪水、A+ 并查集合并 + 纯 opening 快路径、两阶段 apply、B 惰性精确、页拓扑 v2 群存档、`SyncCoalescer` + `FlushPolicy`、API root/anchor 移除；`TINY_GROUP_CELLS` 默认 512；测试 **135**（engine 93 + paper 21 + legacy 21；clean build `mvn -o -q clean package` 通过）；最终实测 [PERF.md](../benchmark-suite/results/v1.1/PERF.md)（200³ 影子列失封 2.68 ms vs 1.0 136–167；真墙分裂 0.60–0.83 s；整墙恢复 86 ms；925 行/0 failures；94 checks verifyOk）与实机 [REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（最终 jar selftest 8/8、pause+notify 无 watchdog、shell200 2GB 成功）；发布产物 `dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 待 lead。变更摘要 [CHANGELOG.md](CHANGELOG.md)。
+- **1.0**（2026-12-20）：首个生产版本（树实现、多区域、接管、审计、i18n）；详情见 [CHANGELOG.md](CHANGELOG.md) 与 git tag `v1.0`。
+- 早期三值参考实现保留在 `starbeam-core`/`starbeam-seal`/`starbeam-reference`（legacy 21 测试）。

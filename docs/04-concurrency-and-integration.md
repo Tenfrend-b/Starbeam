@@ -1,5 +1,7 @@
 # 04 · 并发管线、快照一致性与 Minecraft 接入（二值修订版）
 
+> **1.1 状态（2026-12-21）— 历史文档：** 本文 §2.5 的 A 双视图/树驱动群维护、基于树/根锚的 worker 描述已被 [ADR-010](adr/ADR-010-tree-free-flood-v1.1.md) 与 [docs/10](10-v1.1-architecture.md) 取代。**仍有效**：单写者/有界队列/发布与 freshness/epoch/policy/resync、区域模型、事件覆盖与注入、PENDING=生命周期（非真值）。**1.1 更新**：无树页拓扑/群内多源洪水、B 惰性精确（`isOpen` 在引擎层无 PENDING）、`SyncCoalescer` 延迟合并（非 quiescent 不做陈旧 diff）、`BatchResult` 1.1 指标；运行时当前未新增 `TOPOLOGY_PENDING`/`BOUNDARY_PENDING`。现行见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)、[GUIDE.md](../GUIDE.md)、[docs/10](10-v1.1-architecture.md) §8/§10/§12。
+
 > **实现现状（2026-12-19 深夜，第二轮性能优化后）：** `StarbeamRuntime`、CoreProtect/BentoBox 桥、warm-load、公共 `StarbeamAPI` 已实现并实机验证；读一致性为 engine 锁内校验 published 引用/revision（不是深 COW 历史快照）；详见 [IMPLEMENTATION.md](../IMPLEMENTATION.md)。
 
 

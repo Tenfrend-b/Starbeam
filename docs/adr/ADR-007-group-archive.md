@@ -1,5 +1,7 @@
 # ADR-007 · 群存档独立于 StarMap 存档：按群保存 A/朝向/B 与 B 类型
 
+> **1.1 状态（2026-12-21）— 已修订（1.0 历史 + 1.1 修订）：** 群存档仍独立于 StarMap/游戏存档、B 类型仍需持久化；但 1.1 群存档为 **v2**（`#STARBEAM-GROUP-ARCHIVE v2`）：**无 `armDir`/根/锚/树**，改为 A 成员 + 页拓扑（`SINGLE`/`MULTI`+`C`/`COMPLEX`/`SKIPPED`/`DIRTY`）+ 规范 `EDGE` + 可选 B 段；不兼容 1.0 v1（明确拒绝）。见 [ADR-010](ADR-010-tree-free-flood-v1.1.md)、[docs/10](../10-v1.1-architecture.md) §9。本文的 `(坐标, armDir)`/根锚 schema 仅作 1.0 历史。
+
 > 状态：**已采纳（用户 Q9 答复，2026-12-19；Q-08 树方案后细化 A 字段）**；本轮只有设计，没有实现。  
 > 相关：[ADR-009 树驱动分裂](ADR-009-tree-driven-split.md)、[00 D-18/D-25/D-28](../00-requirements-and-decisions.md)、[02 StarMap/Column](../02-starmap-and-column.md)、[03 气密群](../03-seal-groups.md)、[04 并发/集成](../04-concurrency-and-integration.md)、[05 验证计划](../05-performance-and-validation.md)、[07 问题答复](../07-open-questions.md)
 

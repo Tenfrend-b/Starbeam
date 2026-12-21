@@ -52,8 +52,12 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     send(sender, service.statusLine());
                     SealEngine.BatchResult r = service.lastResult();
                     if (r != null) {
-                        send(sender, tr("cmd.status.last_batch", r.actualToggles, r.addedA, r.removedA, r.splitAttempts, r.merges,
-                                r.rerootSteps, String.format(Locale.ROOT, "%.3f", r.nanos / 1e6)));
+                        // New key (v11): existing 1.0 plugins/Starbeam/lang/*.yml overrides still
+                        // carry the old reroot wording/placeholder layout for cmd.status.last_batch;
+                        // a fresh key lets the bundled 1.1 text win over those stale overrides.
+                        send(sender, tr("cmd.status.last_batch_v11", r.actualToggles, r.addedA, r.removedA,
+                                r.splits, r.merges, r.floodRuns, r.pagesRebuilt, r.bDirtyGroups,
+                                String.format(Locale.ROOT, "%.3f", r.nanos / 1e6)));
                     }
                     send(sender, tr("cmd.status.last_build", service.lastBuild()));
                 }
@@ -271,20 +275,13 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     int nx = Integer.parseInt(args[1]), ny = Integer.parseInt(args[2]), nz = Integer.parseInt(args[3]);
                     List<int[]> one = List.of(new int[]{nx, ny, nz});
                     PlacementPerfTracker pt = service.perfTracker();
-                    boolean tracking = pt != null && pt.enabled() && service.world() != null;
-                    if (tracking) {
+                    if (pt != null && pt.enabled() && service.world() != null) {
                         pt.onPlace(pt.target(), nx, ny, nz,
                                 service.world().getBlockAt(nx, ny, nz).getType(), org.bukkit.Material.AIR);
-                        pt.beginSync(one);
                     }
-                    long t0 = System.nanoTime();
-                    try {
-                        service.syncWorldLocations(one);
-                    } finally {
-                        if (tracking) {
-                            pt.endSync(System.nanoTime() - t0);
-                        }
-                    }
+                    // Route through the event bridge exactly like a Bukkit event / API notify:
+                    // coalescing, quiescence gating and retry are handled there.
+                    service.queueWorldSync(one);
                     send(sender, tr("cmd.notify.done", nx, ny, nz, service.oracleStatsLine()));
                 }
                 case "perf" -> {
@@ -350,10 +347,17 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                         send(sender, tr("cmd.runtime.paused", service.runtime().statsLine()));
                     } else if (args.length > 1 && args[1].equalsIgnoreCase("resume")) {
                         service.runtime().resumeWorker();
+                        // Expedite a waiting coalescing retry: pending positions are diffed on the
+                        // next tick after resume instead of waiting for the backoff delay.
+                        service.wakeSyncBridge();
                         send(sender, tr("cmd.runtime.resumed", service.runtime().statsLine()));
                     } else {
                         send(sender, tr("cmd.runtime.info", service.runtime() == null ? "null" : service.runtime().statsLine()));
                         send(sender, tr("cmd.runtime.status", service.runtime() == null ? "null" : service.runtime().status()));
+                        send(sender, tr("cmd.runtime.sync", service.syncBacklogLine()));
+                        if (service.syncBridge() != null) {
+                            send(sender, tr("cmd.runtime.coalesce", service.syncBridge().statsLine()));
+                        }
                     }
                 }
                 case "bench" -> {
@@ -401,9 +405,15 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
 
     private static String summary(SealEngine.BatchResult r) {
         if (r == null) return "not ready";
-        return "toggles=" + r.actualToggles + " A+" + r.addedA + " A-" + r.removedA + " split=" + r.splitAttempts
-                + " merges=" + r.merges + " reroot=" + r.rerootSteps + " anchorRepairs=" + r.anchorRepairs
+        return "toggles=" + r.actualToggles + " A+" + r.addedA + " A-" + r.removedA
+                + " splitAttempts=" + r.splitAttempts + " splits=" + r.splits + " merges=" + r.merges
+                + " floodRuns=" + r.floodRuns + " floodCells=" + r.floodVisitedCells
+                + " floodPages=" + r.floodVisitedPages + " bulkComps=" + r.floodBulkComponents
+                + " bulkPages=" + r.floodBulkPages + " complexPages=" + r.floodComplexPages
+                + " pagesRebuilt=" + r.pagesRebuilt + " bDirtyGroups=" + r.bDirtyGroups
+                + " fallbackFloods=" + r.fallbackFloods
                 + " groups=" + r.groupsAfter + " A=" + r.aAfter
+                + (r.fallbackReason != null ? " fallback=" + r.fallbackReason : "")
                 + String.format(Locale.ROOT, " ms=%.3f", r.nanos / 1e6);
     }
 

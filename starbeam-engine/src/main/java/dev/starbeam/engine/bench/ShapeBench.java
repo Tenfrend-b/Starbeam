@@ -87,7 +87,7 @@ public final class ShapeBench {
                 if (cut > 0) r = r.substring(0, cut);
                 fallbackReasons.merge(r, 1, Integer::sum);
             }
-            if (br.debugFastOrientNanos > 0 || br.debugFastRootNanos > 0) fast++;
+            if (br.floodBulkComponents > 0) fast++;
             maxA = Math.max(maxA, e.aCount());
             maxGroups = Math.max(maxGroups, e.activeGroups());
         }

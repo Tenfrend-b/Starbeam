@@ -6,12 +6,12 @@
   <parent>
     <groupId>dev.starbeam</groupId>
     <artifactId>starbeam-parent</artifactId>
-    <version>1.0</version>
+    <version>1.1</version>
   </parent>
 
   <artifactId>starbeam-engine</artifactId>
   <name>Starbeam Engine</name>
-  <description>Binary StarMap, Column, tree-driven seal groups (ADR-006/009). Pure Java, no runtime dependencies.</description>
+  <description>Binary StarMap and tree-free 1.1 page-topology/flood seal groups (ADR-010). Pure Java, no runtime dependencies.</description>
 
   <dependencies>
     <dependency>

@@ -6,7 +6,7 @@
   <parent>
     <groupId>dev.starbeam</groupId>
     <artifactId>starbeam-parent</artifactId>
-    <version>1.0</version>
+    <version>1.1</version>
   </parent>
 
   <artifactId>starbeam-paper</artifactId>
@@ -38,6 +38,12 @@
     <dependency>
       <groupId>dev.starbeam</groupId>
       <artifactId>starbeam-engine</artifactId>
+    </dependency>
+    <!-- Unit tests (pure-Java classes such as SyncCoalescer; no Bukkit server needed). -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.papermc.paper</groupId>

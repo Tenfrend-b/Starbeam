@@ -43,7 +43,10 @@ public final class CoreProtectBridge implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPreLog(CoreProtectPreLogEvent event) {
-        if (!service.ready()) {
+        // Do NOT require service.ready() here: a single-region runtime that is RESYNCING or has a
+        // worker backlog is not "ready", yet its triggers must still be queued so the event bridge
+        // can keep/merge them and replay the final world state once the region is quiescent again.
+        if (service.world() == null) {
             return;
         }
         CoreProtectPreLogEvent.Action action = event.getAction();
@@ -60,8 +63,10 @@ public final class CoreProtectBridge implements Listener {
             // The pre-log event is async and may carry a target material that is already superseded
             // by a newer change. Use it only as a trigger; the main-thread sync reads the real
             // world (the authoritative state) and lets the runtime submit the target delta.
+            // On the main thread the trigger joins the event bridge's coalescing pending set:
+            // backlogged regions keep/merge the position and diff the final world once quiescent.
             plugin.getServer().getScheduler().runTask(plugin,
-                    () -> service.syncWorldLocations(java.util.List.of(new int[]{x, y, z})));
+                    () -> service.queueWorldSync(java.util.List.of(new int[]{x, y, z})));
             applied++;
         } catch (Throwable t) {
             ignored++;

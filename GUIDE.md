@@ -1,6 +1,6 @@
 # Starbeam 星芒气密引擎 · 使用指南
 
-**版本 1.0**（2026-12-20 定版；下一开发版本从 1.1 开始）  
+**版本 1.1**（2026-12-21；1.0 于 2026-12-20 发布）。1.1 是**无树**版本：小群（16³ 页）分量图 + 群内多源洪水；A/群/SEALED 语义不变，API 移除 root/anchor，群存档升级为 v2（不兼容 1.0 v1）。设计见 [docs/10](docs/10-v1.1-architecture.md)、决策见 [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)。  
 **一句话记住它**：Starbeam 用“星图 + 空气群”实时回答——**这个位置的空气是否被完全封闭**；它按世界坐标区域管理独立星图，支持空岛按岛分图、自定义 Barrier 列表、外部插件接管分类、群可视化与逐次性能追踪。
 
 > 本指南按 **玩家 → 管理员 → 开发者** 的阅读顺序组织：  
@@ -47,13 +47,14 @@ Starbeam 对“某个位置的空气是否气密”返回四种状态：
 ### 2.1 环境与安装
 
 - Paper **1.20.1**（Java 17）；可选 BentoBox（BSkyBlock）自动按岛绑定、CoreProtect CE 作为补充事件源。
-- 把 [Starbeam-1.0.jar](dist/Starbeam-1.0.jar) 放入服务器 `plugins/`（**删掉旧的 Starbeam-*.jar，避免双载**），启动一次生成 `plugins/Starbeam/config.yml` 与 `plugins/Starbeam/lang/`。
+- 把最新插件 jar 放入服务器 `plugins/`（**删掉旧的 Starbeam-*.jar，避免双载**），启动一次生成 `plugins/Starbeam/config.yml` 与 `plugins/Starbeam/lang/`。下载 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar)（379,063 B；SHA256 `846359a1c0918cf4ee2d899b99d0c861f2890c0c4e469670031b53860449b929`；`dist/Starbeam-1.0.jar` 保留为历史 1.0）。
+- **从 1.0 升级**：`.sbm` v2 星图归档可继续加载并由 1.1 重建群/页拓扑；**1.0 的群存档 v1（`#STARBEAM-GROUP-ARCHIVE v1`）不被 1.1 加载**（明确拒绝）。升级前备份 `starmap/` 与 `group-archive/`；需要保留 v1 的 B 类型时先离线迁移或从 `.sbm`/世界重建（见 [docs/11](docs/11-v1.1-migration-and-plan.md) §4）。`groups`/`at`/API 不再提供 root/anchor。
 - 兼容旧单域部署；空岛服务器推荐 `regions.mode: islands`（每个存活岛一张独立星图）。
 - 语言：`STARBEAM_LANG` 环境变量 > `-Dstarbeam.lang` > config `language`（`zh-CN` / `zh-TW` / `en`，默认 `zh-CN`）；详见 §3.4。
 
 ### 2.2 先理解“星图 / 区域”模型（所有配置都围绕它）
 
-- **星图**：一张二值方块地图（PASSABLE/BARRIER），最大 1024×1024×1024，X/Y/Z 可独立缩小到 16 的倍数（16–1024，16 格页粒度）。星图常驻内存，承载 A 集、群树、查询缓存。
+- **星图**：一张二值方块地图（PASSABLE/BARRIER），最大 1024×1024×1024，X/Y/Z 可独立缩小到 16 的倍数（16–1024，16 格页粒度）。星图常驻内存，承载 A 集、群、查询缓存；1.1 另按需维护 16³ 页的局部分量拓扑（`SINGLE`/`MULTI`/`COMPLEX`，`UNBUILT` 懒重建），不存边表、无树。
 - **区域（Region）**：世界里的轴对齐坐标盒 `[origin, origin+size)`，绑定一张独立星图。一个区域 = 独立 map/engine/worker/.sbm/群存档；区域之间**群互不相通、互不影响**。
 - **路由只看世界坐标**：方块变化落在哪个区域，就只提交给那个区域的星图。`owner`（岛主 UUID）、`islandId` 只是绑定元数据，用于自动发现、查询、预加载/卸载策略；**算法不关心是谁改的**。
 - 当前 Starbeam 管理 `domain.world` 指定的世界（Jupiter 是 `bskyblock_world`）；其他世界（如 AcidIsland）不建绑定。
@@ -68,6 +69,7 @@ Starbeam 对“某个位置的空气是否气密”返回四种状态：
 | `language` | `zh-CN` | 提示语言：`zh-CN`、`zh-TW`、`en`；环境变量 `STARBEAM_LANG` 优先 |
 | `domain.world` | `bskyblock_world` | 管理的世界名 |
 | `runtime.queue-capacity` | `1024` | 每区域 worker 有界队列；满时 fence/resync（查询 PENDING） |
+| `runtime.coalesce-window-ms` | `250` | 1.1 事件桥合并软窗口（ms）：区域 worker 非 quiescent（积压/重建）时 pending 位置保留、同坐标合并；超时仅记一次告警/`slowEpisodes`，**不丢位置、不强制陈旧 diff**；0 关闭告警/指标。延后 flush 走 `FlushPolicy`：≥1 tick 退避 1→2→5→10 tick（不会同 tick 递归） |
 
 #### B. 旧单星图模式（`regions.mode: single` 时生效；也作为显式区域默认值）
 
@@ -122,14 +124,14 @@ Starbeam 对“某个位置的空气是否气密”返回四种状态：
 | `archive.sbm-file` | `starmap/domain.sbm` | `.sbm` 路径；区域模式为 `starmap/regions/<id>/domain.sbm` |
 | `archive.sbm-deflate` | `true` | `.sbm` 页帧优先压缩（小则用） |
 | `archive.sbm-warm-load` | `false` | `true` 时加载优先校验 `.sbm` 并恢复；失败/策略/尺寸/世界不符自动回退世界扫描 |
-| `debug.auto-audit` | `true` | 每次批次后做树/群不变量校验 |
+| `debug.auto-audit` | `true` | 每次批次后做 1.1 群/成员/页拓扑/标签不变量校验（`verify()`；不再有树） |
 | `debug.log-batches` | `true` | 每次事件批次输出 `Queued event batch...`；生产可关（也是 sync 开销的一部分） |
 | `diagnostics.track-player` | `""` | 逐次性能追踪目标玩家；空=关闭 |
 | `diagnostics.track-log-every` | `25` | 每 N 个样本输出滚动摘要 |
 | `diagnostics.track-slow-sync-ms` | `5.0` | 主线程 sync 超过则告警 |
 | `diagnostics.track-slow-engine-ms` | `25.0` | worker engine 超过则告警 |
 
-### 2.4 作者测试服参考配置（v1.0 现场；可作为按岛 + GLASS-only + 测试岛预加载的模板）
+### 2.4 作者测试服参考配置（v1.0 现场 + 1.1 coalesce；可作为按岛 + GLASS-only + 测试岛预加载的模板）
 
 文件：`plugins/Starbeam/config.yml`
 
@@ -145,6 +147,8 @@ regions:
   preload-owners:
     - 4768a2f3-9a9f-35e5-bff7-ba911d88f931   # Tenfrend_b
   list: []
+runtime:
+  coalesce-window-ms: 250   # 1.1 新增；软窗口/诊断，不丢 pending
 policy:
   mode: barrier-list
   barrier-list: [GLASS]
@@ -162,17 +166,17 @@ diagnostics:
 ### 2.5 启动、加载、归档与关闭流程
 
 1. 启动：`plugins/Starbeam/config.yml` + `lang/` 读取 → `Starbeam ready`（日志可见 `mode=islands regions=N loaded=M`）。`preload:true` 加载全部绑定；`preload-owners` 加载指定 owner；其余保持 UNLOADED，直到命令/API/外部逻辑加载。
-2. 首次加载某区域：无可用 `.sbm`（或 warm-load 关闭/不匹配）→ **世界扫描**（`Baseline ready: scannedBlocks=… barrierCells=…`）；有合格 `.sbm` → 快速恢复。然后 `SealEngine.rebuildIndexFromMap` 重建树/群。
+2. 首次加载某区域：无可用 `.sbm`（或 warm-load 关闭/不匹配）→ **世界扫描**（`Baseline ready: scannedBlocks=… barrierCells=…`）；有合格 `.sbm` → 快速恢复。然后 `SealEngine.rebuildIndexFromMap` 重建群；1.1 的页拓扑按需懒重建（`COMPLEX` 不保留标签/格列表），无树/根。
 3. 运行中：
    - Bukkit 方块事件 → 下一 tick 批量同步（读当前世界 → 与 map 比较 → 只提交 diff）；
    - 命令/测试编辑（`set/break/build`）→ 直接 `applyWorldEdits` 并等待结果；
    - 插件外部改世界 → `StarbeamAPI.notifyBlockChanged(s)`（见 §5）。
 4. 关闭：`stop` → 每个已加载区域保存 `.sbm` + 群存档 → 关闭 worker → 释放；最终日志 `Stopping server/Closing Server`。**不要用强杀进程代替正常 stop**（会丢最新内存状态；有 `.sbm` 旧档时下次仍可从世界扫描恢复）。
 5. 手动存档/恢复：
-   - `/starbeam save [regionId]` / `archivecheck` / `archiveload`（群存档）；
-   - `/starbeam sbm-save [regionId]` / `sbm-verify` / `sbm-load` / `sbm-info`（星图归档）；
+   - `/starbeam save [regionId]` / `archivecheck` / `archiveload`（群存档 **v2**：`#STARBEAM-GROUP-ARCHIVE v2`，A 成员 + 页拓扑 + `EDGE` + 可选 B 段）；
+   - `/starbeam sbm-save [regionId]` / `sbm-verify` / `sbm-load` / `sbm-info`（星图归档 `.sbm` v2，格式不变）；
    - 区域模式路径：`plugins/Starbeam/starmap/regions/<id>/domain.sbm`、`plugins/Starbeam/group-archive/regions/<id>/latest.tsv`（另有 `groups-rev*.tsv`、`.prev` 备份）。
-   - 恢复整个服务器：备份/还原 `plugins/Starbeam/starmap/regions` 与 `group-archive/regions`，保持 config 的 size/policy/origin 一致，再启动；`.sbm` 校验失败会自动回退世界扫描。
+   - 恢复整个服务器：备份/还原 `plugins/Starbeam/starmap/regions` 与 `group-archive/regions`，保持 config 的 size/policy/origin 一致，再启动；`.sbm` 校验失败会自动回退世界扫描。**1.0 的群存档 v1 不能由 1.1 加载**（日志/命令会报错）：删除或改名旧的 `latest.tsv`，让 1.1 从 `.sbm`/世界重建群与页拓扑；详见 [docs/11](docs/11-v1.1-migration-and-plan.md) §4。
 
 ---
 
@@ -181,7 +185,7 @@ diagnostics:
 ### 3.1 第一轮验收清单
 
 1. `/starbeam regions`：看到绑定与 LOADED/UNLOADED、边界尺寸、A/groups/rev。
-2. `/starbeam at <x> <y> <z>`：查询一个点是否为 A/SEALED、所属群/根/锚、六向命中掩码。
+2. `/starbeam at <x> <y> <z>`：查询一个点是否为 A/SEALED、所属群 id/大小、`firstCell`（不透明代表格，1.1 取代 root/anchor）、六向命中掩码。
 3. `/starbeam api`：API 服务正常、regions/groups 数；`/starbeam api <x y z>` 查具体点。
 4. `/starbeam auditdeep`：当前活动区域 verify + BFS oracle 对拍。
 5. `/starbeam sbm-save` / `sbm-verify`；`/starbeam save` / `archivecheck`：归档可保存且校验通过。
@@ -239,9 +243,9 @@ diagnostics:
   track-slow-engine-ms: 25.0
 ```
 
-- 对目标玩家的每次 **BlockPlaceEvent / BlockBreakEvent** 记录：`op=PLACE/BREAK`、坐标、材质、`sync_ms`（主线程分类+比较+提交，含追踪/日志开销；按同批 tracked 数均摊）、`engine_ms`（worker `BatchResult.nanos`，按本批真实 toggles 的 tracked 放置/拆除均摊；同类替换为 0）、`batchToggles`、`A`、`groups`、`fallback`、批次类型。
-- 命令：`/starbeam perf report`（滚动 p50/p90/p95/p99/max、avg、slow 计数、最慢 8 条）、`csv`（写 `plugins/Starbeam/perf/placements-<player>.csv`，含 `op` 列）、`reset`、`on|off`、`track <player>`。每 25 条日志输出摘要；慢点/fallback 输出 `PlacementPerf SLOW/OUTLIER`；关服输出最终摘要+CSV。
-- **Jupiter 玻璃房实测摘要**（2,116 次放置；旧运行逐次仅放置，拆除来自 2,474 批次统计）：
+- 对目标玩家的每次 **BlockPlaceEvent / BlockBreakEvent** 记录：`op=PLACE/BREAK`、坐标、材质、`sync_ms`（主线程分类+比较+提交，含追踪/日志开销；按同批 tracked 数均摊）、`engine_ms`（worker `BatchResult.nanos`，按本批真实 toggles 的 tracked 放置/拆除均摊；同类替换为 0）、`batchToggles`、`A`、`groups`、`fallback`、批次类型；1.1 的 `BatchResult` 还提供 `splits/merges/floodRuns/floodVisitedCells/floodVisitedPages/floodBulkComponents/floodBulkPages/floodComplexPages/pagesRebuilt/bDirtyGroups/fallbackFloods` 等（`EngineBench`/日志中可见，供定位分裂/洪水成本）。
+- 命令：`/starbeam perf report`（滚动 p50/p90/p95/p99/max、avg、slow 计数、最慢 8 条）、`csv`（写 `plugins/Starbeam/perf/placements-<player>.csv`，含 `op` 列）、`reset`、`on|off`、`track <player>`。每 25 条日志输出摘要；慢点/fallback 输出 `PlacementPerf SLOW/OUTLIER`；关服输出最终摘要+CSV。1.1 的 `/starbeam runtime` 额外显示 coalesce 统计，`/starbeam status` 的 last batch 显示 1.1 指标。
+- **Jupiter 玻璃房实测摘要（1.0 历史）**（2,116 次放置；旧运行逐次仅放置，拆除来自 2,474 批次统计；1.1 的实机验证见下方与 [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)）：
 
 | 指标 | p50 | p95 | p99 | max | 说明 |
 |---|---:|---:|---:|---:|---|
@@ -249,7 +253,8 @@ diagnostics:
 | 逐次放置 engine | 0.067 ms | 0.306 | 0.607 | 1.920 ms | 另冷启动 #7 5.651 ms |
 | 所有迁移批次 engine（2,473，含拆除） | 0.085 ms | 0.372 | 0.766 | 5.682 ms | 仅首个冷批次 >5ms；>10ms 0 批 |
 
-- 结论：**无显著退化**；`sameClass=26`（engine=0）；A>2000 时 engine p95 0.767ms（其他 0.20–0.38ms），大群增长是最值得继续细粒度计时的方向；小群（4–17）阶段 p50 0.13–0.24ms（主群 0.059ms）；sync 包含追踪+逐批日志，生产评估先关 `debug.log-batches`/tracking 做 A/B；冷启动可加 warmup。完整分析见 [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md) §2。
+- 结论：1.0 历史数据 **无显著退化**；`sameClass=26`（engine=0）；A>2000 时 engine p95 0.767ms（其他 0.20–0.38ms）；小群（4–17）阶段 p50 0.13–0.24ms（主群 0.059ms）；sync 包含追踪+逐批日志，生产评估先关 `debug.log-batches`/tracking 做 A/B；冷启动可加 warmup。完整分析见 [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md) §2。
+- **1.1 实机 smoke（[REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)，Paper 1.20.1）**：最终 jar（13:40:34，`dist/Starbeam-1.1.jar`）`selftest` PASS 8/8（含 S1 open/cleanup）、`auditdeep` OK/MATCH；`runtime pause`+`notify`：`deferredTicks` 5→14→22→36（backoff）、无 watchdog/递归、resume 后 pending=0/`coalescedSubmits=1`/A=24 OPEN→补回 27 SEALED/auditdeep MATCH；`box10` DONE。较早 13:06 jar 的 SBBench：**shell200 在 2 GB heap 下成功**（1.0 超时 UNAVAILABLE；baseline wait 22.9 s、整几何 66 s wall、clear 批 ≈38.8 s、工作集约 1.88 GB）；shell128 baseline total 5002 vs 9089 ms（−45%）、shell64 689 vs 848 ms（−19%）；小形状与 1.0 持平；archive v2 save/check/load + SBM save/verify PASS。**未验证**：shell200 未在最终 jar 重跑、archive 冷重启未测、live 无 v1 档可测拒绝、`archiveload` 为进程内；1.0 玻璃房/按岛/接管/多语言流程未在最终 1.1 jar 全量复跑。
 
 ### 3.6 接管模式（BlockStateOracle）——给外部玩法插件用
 
@@ -268,10 +273,10 @@ diagnostics:
 | 任务 | 命令 | 说明 |
 |---|---|---|
 | 状态/排障 | `/starbeam status` | 当前活动区域 status（world/origin/domain/epoch/runtime/engine/sync/oracle）+ lastBatch/lastBuild |
-| | `/starbeam groups [limit]` | 活动区域群列表（SEALED/OPEN、size、根/锚世界坐标） |
-| | `/starbeam at <x> <y> <z>` | 查询点：Current/Pending、A/屏障、六向掩码、群/根/锚 |
+| | `/starbeam groups [limit]` | 活动区域群列表（SEALED/OPEN、id、size；1.1 无根/锚） |
+| | `/starbeam at <x> <y> <z>` | 查询点：Current/Pending、A/屏障、六向掩码、群 id/大小、`firstCell`（1.1 无根/锚） |
 | | `/starbeam audit` / `auditdeep` | verify 不变量；deep 额外 BFS oracle 对拍 |
-| | `/starbeam runtime [pause\|resume]` | 查看 worker accepted/applied/队列/状态；暂停/恢复（排障） |
+| | `/starbeam runtime [pause\|resume]` | 查看 worker accepted/applied/队列/状态与 1.1 coalesce 统计（pending/peakPending/flushes/deferred/rejected/retried/...）；暂停/恢复（排障） |
 | | `/starbeam api [x y z]` | 验证公共 API 服务；可选查询坐标 |
 | | `/starbeam bench [side] [cycles]` | 引擎基准（异步，结果写日志；建议 100/200） |
 | | `/starbeam reload` | 重载所有已加载区域 baseline（新 epoch；期间查询 PENDING） |
@@ -321,8 +326,8 @@ diagnostics:
 ### 5.1 架构总览（先看这一张图）
 
 ```text
-Bukkit/CoreProtect 事件 ──> StarbeamListener/CoreProtectBridge ──> StarbeamService.syncWorldLocations
-                                                                  │ 按世界坐标 regionAt() 分组
+Bukkit/CoreProtect 事件 ──> StarbeamListener + SyncCoalescer（pending 坐标，同坐标合并）/CoreProtectBridge
+                                                                  │ 仅对 quiescent 区域读世界并 diff（不对落后 map 做 diff）
                                                                   ▼
                                                         RegionService.syncWorldLocations
                                              读世界材质 → 分类（本地 policy 或 BlockStateOracle）
@@ -331,13 +336,16 @@ Bukkit/CoreProtect 事件 ──> StarbeamListener/CoreProtectBridge ──> Sta
                                                                   ▼
                                        StarbeamRuntime（每区域一个单写者 worker + 有界队列）
                                                                   ▼
-                         SealEngine.applyChanges → collectCandidates → A set/群树/并拆群/缓存
+                         SealEngine.applyChanges →
+                           ① A−：成员 swap-remove → 页拓扑按需重建 → 群内多源洪水（种子 UF/早停/分桶重标）
+                           ② A+：新格连通块 + 邻接旧群并查集合并（只标脏页，不重建拓扑）
+                           ③ B 缓存失效（bDirtyGroups）；完整 B/页拓扑不在关键路径 eager 计算
                                                                   │ 原子发布新 revision/epoch
                                                                   ▼
-                                       StarbeamAPI.query / awaitCurrent（freshness gate）
+                                       StarbeamAPI.query / awaitCurrent（freshness gate + 惰性精确 isOpen）
 ```
 
-- 引擎模块 `starbeam-engine` 不依赖 Paper：`BinaryStarMap`、`AIndex`、`SealEngine`、archive、runtime、bench。
+- 引擎模块 `starbeam-engine` 不依赖 Paper：`BinaryStarMap`、`AIndex`、`PageTopology`、`SealEngine`、archive、runtime、bench。
 - 插件模块 `starbeam-paper` 负责世界/事件/BentoBox/CoreProtect/配置/区域/API/可视化/审计/追踪/命令/多语言；每个区域独立 `RegionService`。
 - 更细的模块地图、关键类、不变量与改动指南见 [MAINTAINING.md](MAINTAINING.md)；性能工程记录见 [IMPLEMENTATION.md](IMPLEMENTATION.md)。
 
@@ -372,7 +380,7 @@ boolean sealed = starbeam.isSealed(block.getLocation()); // 仅 fresh SEALED 为
 | `query(Location)` / `query(World,int,int,int)` | `SealQueryResult` | 按坐标路由；非区域 `UNAVAILABLE/OUT_OF_DOMAIN`；区域未加载 `PENDING/REGION_NOT_LOADED` |
 | `verdict(Location)` / `isSealed(Location)` | `SealVerdict` / `boolean` | 便捷；PENDING/UNAVAILABLE 一律 false |
 | `groupAt(Location)` | `Optional<GroupInfo>` | 所属群（非 A 格若只接触一个群也返回） |
-| `groups()` | `List<GroupInfo>` | 全部已加载区域的群；`GroupInfo` 字段：`regionId,id,verdict,size,rootX/Y/Z,anchorX/Y/Z` |
+| `groups()` | `List<GroupInfo>` | 全部已加载区域的群；`GroupInfo` 字段（1.1）：`regionId,id,verdict,size`（无 root/anchor） |
 | `regions()` | `List<RegionInfo>` | 全部绑定（含 UNLOADED）；字段：`id,world,originX/Y/Z,sizeX/Y/Z,owner,islandId,loaded,status,revision,epoch,groupCount,airCount`；`contains(x,y,z)` |
 | `regionAt(Location)` | `Optional<RegionInfo>` | 坐标归属（不依赖加载状态） |
 | `regionsOwnedBy(UUID)` | `List<RegionInfo>` | 按岛主绑定查找 |
@@ -380,9 +388,9 @@ boolean sealed = starbeam.isSealed(block.getLocation()); // 仅 fresh SEALED 为
 | `revision()` / `epoch()` / `status()` | `long/long/String` | 当前活动区域的运行时状态 |
 | `awaitCurrent(Location, timeoutMs)` | `SealQueryResult` | 非主线程阻塞至 fresh |
 
-`SealQueryResult` 字段：`verdict`、`reason`、`revision`、`epoch`、`observedRevision`、`requiredRevision`、`groupId`、`groupSize`、`rootX/Y/Z`、`anchorX/Y/Z`（世界坐标，无则 -1）、`a`、`barrier`、`columnHitMask`（+X=1,-X=2,+Y=4,-Y=8,+Z=16,-Z=32）、`allSixHit`。  
-`PENDING` 常见 reason：`STALE_REVISION`/`BASELINE_NOT_READY`/`RESYNC_REQUIRED`/`REGION_NOT_LOADED`/`TIMEOUT`；`UNAVAILABLE`：`OUT_OF_DOMAIN`/`WRONG_WORLD`/`INVALID_LOCATION`/`ENGINE_FAILED`/`ENGINE_CLOSED` 等。  
-线程建议：任何 `PENDING`/`UNAVAILABLE` 都不是安全结论；门禁应拒绝/延迟，待 fresh 再判定；不要在旧 revision 缓存上做安全决策。
+`SealQueryResult` 字段（1.1）：`verdict`、`reason`、`revision`、`epoch`、`observedRevision`、`requiredRevision`、`groupId`、`groupSize`、`a`、`barrier`、`columnHitMask`（+X=1,-X=2,+Y=4,-Y=8,+Z=16,-Z=32）、`allSixHit`、`groupsTouching`（**新增**：非 A 可通行格接触的群 id；A、PENDING、UNAVAILABLE 为空数组）。**1.1 已移除 `rootX/Y/Z`、`anchorX/Y/Z`**（引擎内部 `Current` 用不透明 `firstCell` 代表格；公共 API 不承诺稳定位置）。  
+`PENDING` 常见 reason：`STALE_REVISION`/`BASELINE_NOT_READY`/`RESYNC_REQUIRED`/`REGION_NOT_LOADED`/`TIMEOUT`；`UNAVAILABLE`：`OUT_OF_DOMAIN`/`WRONG_WORLD`/`INVALID_LOCATION`/`ENGINE_FAILED`/`ENGINE_CLOSED` 等。**1.1 当前未新增 `TOPOLOGY_PENDING`/`BOUNDARY_PENDING`**：引擎 `isOpen` 惰性精确；积压/未落定仍是 `STALE_REVISION` 等。  
+线程建议：任何 `PENDING`/`UNAVAILABLE` 都不是安全结论；门禁应拒绝/延迟，待 fresh 再判定；不要在旧 revision 缓存上做安全决策。结构落定后，引擎 `isOpen` 始终返回精确的 SEALED/OPEN（缓存未命中只增加查询耗时，不改变真值）；运行时不会把旧 revision 的 SEALED 当 Current。
 
 ### 5.4 接管模式 API（BlockStateOracle）
 
@@ -429,11 +437,12 @@ boolean takeover = starbeam.isTakeoverMode();
 
 ```powershell
 cd <clone-dir>
-mvn -o test                         # 103 tests: engine 82 + legacy 21
-mvn -o -pl starbeam-paper -am package -DskipTests   # -> dist/Starbeam-1.0.jar
+mvn -o test                         # 135 tests: core 9 + reference 12 + engine 93 + paper 21
+mvn -o -q clean package             # clean build（13:46 通过）-> starbeam-paper/target/Starbeam-1.1.jar / dist/Starbeam-1.1.jar
 ```
 
-- 版本：当前 **1.0**（父 pom + 5 子模块、`plugin.yml`、jar 名）。后续功能版本从 **1.1** 开始；发版流程见 [MAINTAINING.md](MAINTAINING.md) §6 与 [CHANGELOG.md](CHANGELOG.md)。
+- 版本：**1.1**（2026-12-21；`plugin.yml` 与全部 pom 模块 = 1.1；发布产物 `dist/Starbeam-1.1.jar` 379,063 B，SHA256 `846359a1c0918cf4ee2d899b99d0c861f2890c0c4e469670031b53860449b929`；`dist/Starbeam-1.0.jar` 保留为历史 1.0；`SHA256SUMS.txt` 已含二者，`v1.1` tag/commit 待 lead）。1.0 于 2026-12-20 发布（tag `v1.0`）。
+- 1.1 变更：无树页拓扑/群内多源洪水、A+ 并查集合并 + 纯 opening 快路径、两阶段 apply、B 惰性精确、群存档 v2（不兼容 v1）、`SyncCoalescer` + `FlushPolicy`、`TINY_GROUP_CELLS` 默认 512、API root/anchor 移除、variable-domain 越界修复。设计/决策见 [docs/10](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)、[docs/11](docs/11-v1.1-migration-and-plan.md)。
 - 依赖：Java 17 编译；Paper 1.20.1 API；可选 BentoBox 2.4.0 / CoreProtect 25.0（编译期 `provided`，不 shade）。Maven 从 PaperMC、CodeMC（BentoBox）与 PlayPro（CoreProtect）仓库解析依赖，仓库不包含第三方 jar；首次构建需联网下载依赖，之后可用 `mvn -o`。
 
 ### 6.2 基准与验证
@@ -445,8 +454,8 @@ java -Xmx2G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' dev.starbeam.engine.bench.ShapeBench benchmarks/shape-bench.csv
 ```
 
-- 性能记录：[IMPLEMENTATION.md](IMPLEMENTATION.md)、[SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)；原始数据 [benchmarks/shape-bench.csv](benchmarks/shape-bench.csv)/[benchmarks/shape-bench.txt](benchmarks/shape-bench.txt)、[benchmarks](benchmarks/)。
-- 测试分层：`mvn -o test`（103 个自动测试：engine 82 + legacy 21，无外部服务）；Jupiter 实机：`/starbeam regions`、`/starbeam at`、`/starbeam selftest`（测试区条件见 §4）、`/starbeam sbm-verify`、`/starbeam archivecheck`、`/starbeam api`、`/starbeam auditdeep`；BentoBox 布局/生命周期、接管、可视化、多语言用实机命令验证（见 [MAINTAINING.md](MAINTAINING.md) §4）。
+- 性能记录：[IMPLEMENTATION.md](IMPLEMENTATION.md)（1.1 当前 + 1.0 历史附录）、[SHAPE_BENCH.md](SHAPE_BENCH.md)（1.0 历史）、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)（1.0 历史）；**1.1 最终实测 [PERF.md](../benchmark-suite/results/v1.1/PERF.md)**（925 行、0 failures、57.2 s；最终源码 `8234971C…`；单次运行/共享机器、与 1.0 非同条件 A/B）、实机 [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md) 与几何探针 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)；1.0 原始数据 [benchmarks/shape-bench.csv](benchmarks/shape-bench.csv)/[benchmarks/shape-bench.txt](benchmarks/shape-bench.txt)、[benchmarks](benchmarks/)。
+- 测试分层：`mvn -o test`（**135** 个自动测试：core 9 + reference 12 + engine 93 + paper 21，无外部服务；最终 clean build `mvn -o -q clean package` 13:46 通过，surefire 0 failures/errors）；Jupiter 实机：`/starbeam regions`、`/starbeam at`、`/starbeam groups`、`/starbeam selftest`（测试区条件见 §4）、`/starbeam sbm-verify`、`/starbeam archivecheck`（群存档 v2）、`/starbeam api`、`/starbeam auditdeep`、`/starbeam runtime`（coalesce 统计）。**1.1 实机 smoke 已做**（最终 jar：selftest 8/8、auditdeep OK/MATCH、pause+notify 无 watchdog、box10；较早 13:06 jar：shell200/128/64、archive v2/SBM）；**未验证**：shell200 未在最终 jar 重跑、archive 冷重启未测、live 无 v1 档可测拒绝；1.0 的玻璃房/按岛/接管/多语言常规流程未在最终 1.1 jar 全量复跑（1.0 记录为历史）。
 - 本地测试服：作者用 Paper 1.20.1-196 + Java 17；启动示例 `java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`（**workdir 必须是服务器目录**）。RCON 工具 `tools/rcon.py` 从环境变量 `STARBEAM_RCON_HOST/PORT/PASSWORD` 读取凭据，不在仓库内保存密码。
 
 ### 6.3 文档与维护入口
@@ -454,15 +463,18 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 | 想了解 | 读这里 |
 |---|---|
 | 玩家/管理员/开发者使用、配置、命令、API | 本文件 |
-| 算法/优化/性能工程记录、各版本实现决策 | [IMPLEMENTATION.md](IMPLEMENTATION.md) |
+| **1.1 架构/无树页拓扑/高级洪水/B 解耦/存档 v2** | [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md) |
+| 1.1 迁移清单、实施状态、待实测/待决登记 | [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md) |
+| 1.1 几何探针（baseline 统计，非性能）/最终实测/实机 | [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)；[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（925 行、0 failures）；[live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（最终 jar selftest 8/8、pause+notify、box10；较早 jar shell200/128/64；局限见 §7） |
+| 算法/优化/性能工程记录、各版本实现决策 | [IMPLEMENTATION.md](IMPLEMENTATION.md)（1.1 当前 + 1.0 历史附录） |
 | 维护者手册：不变量、模块地图、改代码流程、陷阱、发版流程 | [MAINTAINING.md](MAINTAINING.md) |
 | 版本变更记录与下一版本 | [CHANGELOG.md](CHANGELOG.md) |
-| 多形状逐格基准方法与结果 | [SHAPE_BENCH.md](SHAPE_BENCH.md) |
-| 玻璃房审计与真实性能分析 | [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md) |
-| 性能来源说明（为什么这套实现能保持较低开销） | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
+| 多形状逐格基准方法与结果（1.0 历史） | [SHAPE_BENCH.md](SHAPE_BENCH.md) |
+| 玻璃房审计与真实性能分析（1.0 历史） | [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md) |
+| 性能来源说明（1.0 时代历史） | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
 | 与太空模组气密/O₂ 算法的源码对比（Galacticraft / Ad Astra / Northstar Redux） | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md)、[README](README.md) 对比节 |
 | 贡献指南 / 安全披露 / 第三方许可 | [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | 产品首页/快速开始 | [README.md](README.md) |
-| 早期设计讨论/ADR（历史资料；冲突时以本指南/实现/源码为准） | [docs/00](docs/00-requirements-and-decisions.md) … [docs/07](docs/07-open-questions.md)、[docs/adr](docs/adr/) |
+| 早期设计讨论/ADR（1.0 历史；冲突时以 docs/10、本指南/实现/源码为准） | [docs/00](docs/00-requirements-and-decisions.md) … [docs/07](docs/07-open-questions.md)、[docs/adr](docs/adr/)（ADR-005/007/009 已被 ADR-010 取代/修订） |
 
-**给未来的自己**：先读 [MAINTAINING.md](MAINTAINING.md) §1 五条不变量，再动 `SealEngine`/`BinaryStarMap`；任何新功能按“配置/策略身份 → 区域/加载 → 事件/分类 → 归档 → 命令/API → 三语 → 文档/CHANGELOG”顺序落地，保证 1.0 已验收的玻璃房/空岛/接管/可视化能力不回退。
+**给未来的自己**：先读 [MAINTAINING.md](MAINTAINING.md) §1 六条不变量，再动 `SealEngine`/`PageTopology`/`AIndex`；**不要复活 `armDir`/根/锚/树切/reroot/`B∩A`**；任何新功能按“配置/策略身份 → 区域/加载 → 事件/合并 → 归档 → 命令/API → 三语 → 文档/CHANGELOG”顺序落地，并用 `verify()`/`oraclePartition()` 与 1.1 基准守住 1.1 已验收的语义与性能；1.0 的玻璃房/空岛/接管/可视化能力不能回退。
