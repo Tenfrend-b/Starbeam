@@ -80,7 +80,7 @@ From the StarMap’s point of view, Starbeam’s ideal environment is a region w
 
 What matters is the **distribution of the StarMap itself**. As long as most blocks are `PASSABLE` and barriers are few, it makes no difference whether the terrain is void, water or passable lunar rock. The geometry probe covers the 17 official benchmark shapes: 3,137 non-empty pages, of which 3,136 are single-cavity pages – 99.968% of pages and 99.994% of A cells. Partial and edge pages, which are also single-cavity, contribute 30.73% of A cells. In the old 1024³/base0 placement, a cube-shaped shell with an edge length of 200 blocks compressed 7,762,392 A cells into 2,197 page-level component nodes and 6,084 cross-page edges. See [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md).
 
-If most surface blocks are classified as `BARRIER`, or a large part of the StarMap is dense barrier and mixed pages, the same detection still works, and its performance profile changes:
+If most surface blocks are classified as `BARRIER`, or a large part of the StarMap is dense barrier and mixed pages, the same detection still works, but its performance profile changes:
 
 - The initial map is no longer nearly empty; the initial scan needs to process existing terrain, mixed pages and barrier extremes, raising cold-start, `.sbm` size, memory and chunk-loading costs.
 - Terrain can form many pre-existing barriers, passable structures, caves, overhangs and cavities; A cells, groups and candidate rays come from terrain as well as buildings, and group counts and invalidation patterns change.
