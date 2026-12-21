@@ -5,7 +5,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Paper](https://img.shields.io/badge/Paper-1.20.1-2b6cb0.svg)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-1.1-2f855a.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1-2f855a.svg)](CHANGELOG.en.md)
 
 **A real-time maintenance and verdict engine for ultra-large-span airtight structures**
 
@@ -374,7 +374,7 @@ The table lists the main difficulties, handling and evidence for different struc
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for version history, per-round changes and upgrade notes.
+See [CHANGELOG.en.md](CHANGELOG.en.md) for version history, per-round changes and upgrade notes.
 
 ---
 
@@ -383,7 +383,7 @@ See [CHANGELOG.md](CHANGELOG.md) for version history, per-round changes and upgr
 ```text
 starbeam/
 ├── README.md / README.en.md                       # 简体中文 / English
-├── GUIDE.md / MAINTAINING.md / CHANGELOG.md / IMPLEMENTATION.md
+├── GUIDE.md / MAINTAINING.md / IMPLEMENTATION.md / CHANGELOG.en.md + CHANGELOG.zh-CN.md (bilingual; CHANGELOG.md is the language index)
 ├── GLASS_HOUSE_AUDIT.md / SHAPE_BENCH.md          # 1.0-era measurements and audits
 ├── LICENSE / THIRD_PARTY_NOTICES.md
 ├── benchmarks/                                    # 1.0 raw data and reproduction notes; 1.1 data in benchmark-suite/results/v1.1
@@ -409,7 +409,7 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 - **Seven modules**: `starbeam-core`, `starbeam-seal`, `starbeam-reference`, `starbeam-engine`, `starbeam-bridge`, `starbeam-standalone`, `starbeam-paper`.
 - **Headless host**: `java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`. `serve` provides interactive scenario commands, `run` executes a script, and `extreme` runs the R512 torus, available only in standalone. See [starbeam-standalone/README.md](starbeam-standalone/README.md).
 - **Benchmark entry points**: `dev.starbeam.engine.bench.EngineBench` and `ShapeBench`; Round 2 benchmark sources and scripts are under `benchmark-suite/results/v1.1/bench-round2/`. Quick results: [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md); per-shape percentiles: `bench-round2/ROUND2_NEW_TABLES.md`.
-- Release and version flow: [MAINTAINING.md](MAINTAINING.md); changes: [CHANGELOG.md](CHANGELOG.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md); security: [SECURITY.md](SECURITY.md). CI runs `mvn -B test` on push/PR and uploads the plugin jar.
+- Release and version flow: [MAINTAINING.md](MAINTAINING.md); changes: [CHANGELOG.en.md](CHANGELOG.en.md); contributions: [CONTRIBUTING.md](CONTRIBUTING.md); security: [SECURITY.md](SECURITY.md). CI runs `mvn -B test` on push/PR and uploads the plugin jar.
 
 ---
 
@@ -429,7 +429,7 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 | Mod minimal-cap matrix 17×4 | [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md) |
 | Geometry probe and page-topology statistics | [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
 | Paper live records | [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md), [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) |
-| Version history and upgrade notes | [CHANGELOG.md](CHANGELOG.md) |
+| Version history and upgrade notes | [CHANGELOG.en.md](CHANGELOG.en.md) |
 | Audit record for the space-mod comparison | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
 | 1.0-era historical records | [SHAPE_BENCH.md](SHAPE_BENCH.md), [GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md), [benchmarks/](benchmarks/README.md) |
 

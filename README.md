@@ -5,7 +5,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Paper](https://img.shields.io/badge/Paper-1.20.1-2b6cb0.svg)](https://papermc.io/)
 [![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://adoptium.net/)
-[![Version](https://img.shields.io/badge/version-1.1-2f855a.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1-2f855a.svg)](CHANGELOG.zh-CN.md)
 
 **面向超大跨度气密结构的实时维护与判定引擎**
 
@@ -374,7 +374,7 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 
 ## 更新日志
 
-版本历史、每轮变更与升级提示见 [CHANGELOG.md](CHANGELOG.md)。
+版本历史、每轮变更与升级提示见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
 
 ---
 
@@ -383,7 +383,7 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 ```text
 starbeam/
 ├── README.md / README.en.md                       # 简体中文 / English
-├── GUIDE.md / MAINTAINING.md / CHANGELOG.md / IMPLEMENTATION.md
+├── GUIDE.md / MAINTAINING.md / IMPLEMENTATION.md / CHANGELOG.zh-CN.md + CHANGELOG.en.md（双语；CHANGELOG.md 为语言索引）
 ├── GLASS_HOUSE_AUDIT.md / SHAPE_BENCH.md          # 1.0 时期实测与审计记录
 ├── LICENSE / THIRD_PARTY_NOTICES.md
 ├── benchmarks/                                    # 1.0 原始数据与复现说明；1.1 数据在 benchmark-suite/results/v1.1
@@ -409,7 +409,7 @@ mvn -o -q clean package                        # clean build；产物 target/ �
 - **模块共 7 个**：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`。
 - **无服务端宿主**：`java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`。`serve` 提供交互式场景命令；`run` 执行脚本；`extreme` 运行 R512 圆环，仅在 standalone 中提供。详见 [starbeam-standalone/README.md](starbeam-standalone/README.md)。
 - **基准入口**：`dev.starbeam.engine.bench.EngineBench`、`ShapeBench`；第二轮全量基准源码与脚本在 `benchmark-suite/results/v1.1/bench-round2/`。结果速查见 [ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)，逐形状分位见 `bench-round2/ROUND2_NEW_TABLES.md`。
-- 发布与版本流程见 [MAINTAINING.md](MAINTAINING.md)；变更记录见 [CHANGELOG.md](CHANGELOG.md)；贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题见 [SECURITY.md](SECURITY.md)。CI 在 push/PR 上运行 `mvn -B test` 并上传插件 jar。
+- 发布与版本流程见 [MAINTAINING.md](MAINTAINING.md)；变更记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)；贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题见 [SECURITY.md](SECURITY.md)。CI 在 push/PR 上运行 `mvn -B test` 并上传插件 jar。
 
 ---
 
@@ -429,7 +429,7 @@ mvn -o -q clean package                        # clean build；产物 target/ �
 | 模组最小上限矩阵 17×4 | [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md) |
 | 几何探针与页拓扑统计 | [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
 | Paper 实机记录 | [live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)、[stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) |
-| 版本历史与升级提示 | [CHANGELOG.md](CHANGELOG.md) |
+| 版本历史与升级提示 | [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md) |
 | 太空模组对比的审计记录 | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
 | 1.0 时期历史记录 | [SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)、[benchmarks/](benchmarks/README.md) |
 
