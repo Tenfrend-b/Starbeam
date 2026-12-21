@@ -1,20 +1,32 @@
 package dev.starbeam.paper;
 
 import dev.starbeam.paper.api.StarbeamAPI;
+import dev.starbeam.paper.compat.SchedulerCompat;
+import dev.starbeam.paper.compat.ServerCompat;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 import static dev.starbeam.paper.Messages.tr;
 
-/** Starbeam Paper plugin entry point. */
+/**
+ * Starbeam plugin entry point for the whole Bukkit family (Paper, Spigot, Bukkit/CraftBukkit,
+ * Purpur, Folia). The compiled classes only reference the Bukkit/Spigot API; Folia scheduling and
+ * Paper-only probes go through {@code dev.starbeam.paper.compat}.
+ */
 public final class StarbeamPlugin extends JavaPlugin {
     private DomainConfig config;
     private BentoBoxHook bento;
     private StarbeamService service;
     private CoreProtectBridge coreProtect;
     private StarbeamApiImpl api;
+    private SchedulerCompat scheduler;
 
     @Override
     public void onEnable() {
+        // Must exist before any component (service/listener/command) can schedule work. On Folia
+        // this reflects into GlobalRegionScheduler/AsyncScheduler; elsewhere it is the normal
+        // BukkitScheduler. Detection/resolution failures never abort plugin enable.
+        scheduler = SchedulerCompat.create(this);
+        getLogger().info("Scheduler backend: " + scheduler.describe());
         saveDefaultConfig();
         config = DomainConfig.load(getConfig());
         Messages.init(this, Messages.resolveLanguage(this, config.language));
@@ -52,7 +64,7 @@ public final class StarbeamPlugin extends JavaPlugin {
         }
         // BentoBox/BSkyBlock worlds are created after plugin enable; wait for the configured world
         // (and the BentoBox island manager) before building the full baseline.
-        getServer().getScheduler().runTaskLater(this, this::delayedInit, 20L);
+        scheduler.runLater(this::delayedInit, 20L);
     }
 
     private int initAttempts;
@@ -67,7 +79,7 @@ public final class StarbeamPlugin extends JavaPlugin {
             ok = service.init();
         } catch (StarbeamService.RegionLayoutException e) {
             getLogger().severe(tr("plugin.fatal_layout", e.getMessage()));
-            if (!getServer().isStopping()) {
+            if (!ServerCompat.isStopping(getServer())) {
                 try {
                     getServer().shutdown();
                 } catch (Throwable ignored) {
@@ -77,7 +89,7 @@ public final class StarbeamPlugin extends JavaPlugin {
         } catch (Throwable t) {
             getLogger().severe("Starbeam init failed: " + t);
             if (initAttempts < 60) {
-                getServer().getScheduler().runTaskLater(this, this::delayedInit, 20L);
+                scheduler.runLater(this::delayedInit, 20L);
             }
             return;
         }
@@ -86,7 +98,7 @@ public final class StarbeamPlugin extends JavaPlugin {
             return;
         }
         if (initAttempts < 60) {
-            getServer().getScheduler().runTaskLater(this, this::delayedInit, 20L);
+            scheduler.runLater(this::delayedInit, 20L);
         } else {
             getLogger().severe("Starbeam baseline failed after " + initAttempts + " attempts; commands will report not ready");
         }
@@ -116,5 +128,10 @@ public final class StarbeamPlugin extends JavaPlugin {
 
     public CoreProtectBridge coreProtect() {
         return coreProtect;
+    }
+
+    /** Shared scheduler adapter (Folia region schedulers or the classic BukkitScheduler). */
+    public SchedulerCompat scheduler() {
+        return scheduler;
     }
 }

@@ -3,7 +3,7 @@ package dev.starbeam.paper;
 import dev.starbeam.bridge.FlushPolicy;
 import dev.starbeam.bridge.SyncCoalescer;
 import dev.starbeam.bridge.WorldKey;
-import org.bukkit.Bukkit;
+import dev.starbeam.paper.compat.SchedulerCompat;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -25,12 +25,15 @@ import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
-import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.event.server.ServerCommandEvent;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Generic server-event bridge and the single entry point for event-driven world syncs (Bukkit
@@ -63,8 +66,21 @@ import java.util.Set;
  * 0-delay task queued from inside a running scheduler task in the SAME tick heartbeat, so calling
  * {@code runTask(flush)} from the deferred branch recursed infinitely on a paused worker. External
  * entry points (events, API notify, wake-ups) still use {@code runTask} for next-tick latency.
+ * Both map to {@link SchedulerCompat}: on Paper/Spigot/Purpur/Bukkit the ordinary BukkitScheduler,
+ * on Folia the GlobalRegionScheduler (delayed retries stay delayed by >= 1 tick there too).
  * While a region stays busy, retries back off 1&rarr;2&rarr;5&rarr;10 ticks; new work, an explicit
  * wake-up or draining pending resets the backoff.</p>
+ *
+ * <p><b>Folia threading.</b> On Folia block events arrive on the region thread that owns the
+ * changed block, so several region threads may enqueue concurrently while the flush task runs on
+ * the global region thread. Region-thread events therefore never take {@link #stateLock}: they
+ * append their packed key to a lock-free inbox and schedule one global wake task (CAS). The global
+ * thread drains the inbox under {@link #stateLock}, then runs the normal flush. Because region
+ * threads never block on {@link #stateLock}, the flush may safely wait for Folia region-thread
+ * world reads ({@code RegionService} routes block reads to the owning region thread): a region
+ * thread that is handling an event finishes the non-blocking inbox append and can then run the
+ * scheduled world-read task. The coalescer/policy state machine itself stays exactly the same
+ * single-threaded (global thread) state machine as on Paper.</p>
  */
 public final class StarbeamListener implements Listener, StarbeamService.SyncBridge {
     private final StarbeamPlugin plugin;
@@ -72,14 +88,21 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     private final PlacementPerfTracker tracker;
     private final SyncCoalescer coalescer;
     private final FlushPolicy flushPolicy = new FlushPolicy();
+    private final SchedulerCompat scheduler;
+    /** Serialises the coalescer/policy state machine; only ever acquired on the global/main thread. */
+    private final Object stateLock = new Object();
+    /** Folia-only lock-free inbox filled by region-thread events; drained on the global thread. */
+    private final ConcurrentLinkedQueue<Long> foliaInbox = new ConcurrentLinkedQueue<>();
+    private final AtomicBoolean foliaWakeQueued = new AtomicBoolean(false);
     /** Currently queued one-shot flush task (null while none is queued or while flush runs). */
-    private BukkitTask flushTask;
+    private SchedulerCompat.TaskHandle flushTask;
 
     public StarbeamListener(StarbeamPlugin plugin, StarbeamService service) {
         this.plugin = plugin;
         this.service = service;
         this.tracker = service.perfTracker();
         this.coalescer = new SyncCoalescer(Math.max(0, service.config().coalesceWindowMs) * 1_000_000L);
+        this.scheduler = plugin.scheduler() != null ? plugin.scheduler() : SchedulerCompat.create(plugin);
         service.attachSyncBridge(this);
     }
 
@@ -90,14 +113,25 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     }
 
     private void enqueue(int x, int y, int z) {
+        if (scheduler.isFolia()) {
+            // Region-thread event: do not read the region routing map from this thread and never
+            // block on stateLock (the global flush may be waiting for this very region thread to
+            // run a world read). Hand the key to the global inbox; routing is validated when the
+            // global thread drains it.
+            foliaInbox.add(WorldKey.pack(x, y, z));
+            requestFoliaWake();
+            return;
+        }
         // Routing only needs the configured region bindings: do NOT require service.ready() here.
         // A single-region runtime that is currently RESYNCING is not "ready", yet its block events
         // must be kept pending and replayed once it is quiescent again.
         if (service.localOf(x, y, z) < 0) {
             return;
         }
-        coalescer.enqueue(WorldKey.pack(x, y, z), System.nanoTime());
-        scheduleFlush();
+        synchronized (stateLock) {
+            coalescer.enqueue(WorldKey.pack(x, y, z), System.nanoTime());
+            scheduleFlushLocked();
+        }
     }
 
     private void enqueue(Location loc) {
@@ -114,20 +148,77 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
         if (locations == null || locations.isEmpty()) {
             return;
         }
-        long now = System.nanoTime();
-        boolean any = false;
-        for (int[] loc : locations) {
-            if (loc == null || loc.length < 3) {
-                continue;
+        if (scheduler.isFolia()) {
+            boolean any = false;
+            for (int[] loc : locations) {
+                if (loc == null || loc.length < 3) {
+                    continue;
+                }
+                foliaInbox.add(WorldKey.pack(loc[0], loc[1], loc[2]));
+                any = true;
             }
-            if (service.localOf(loc[0], loc[1], loc[2]) < 0) {
-                continue;
+            if (any) {
+                requestFoliaWake();
             }
-            coalescer.enqueue(WorldKey.pack(loc[0], loc[1], loc[2]), now);
-            any = true;
+            return;
         }
-        if (any) {
-            scheduleFlush();
+        long now = System.nanoTime();
+        synchronized (stateLock) {
+            boolean any = false;
+            for (int[] loc : locations) {
+                if (loc == null || loc.length < 3) {
+                    continue;
+                }
+                if (service.localOf(loc[0], loc[1], loc[2]) < 0) {
+                    continue;
+                }
+                coalescer.enqueue(WorldKey.pack(loc[0], loc[1], loc[2]), now);
+                any = true;
+            }
+            if (any) {
+                scheduleFlushLocked();
+            }
+        }
+    }
+
+    /**
+     * Folia: schedule a single global-thread wake that drains {@link #foliaInbox} and enters the
+     * normal {@link FlushPolicy} entry-point path. Region threads only do a CAS + scheduler call
+     * here, never touch the coalescer/policy state, and never block on {@link #stateLock}.
+     */
+    private void requestFoliaWake() {
+        if (foliaWakeQueued.compareAndSet(false, true)) {
+            try {
+                scheduler.run(this::drainFoliaInboxAndSchedule);
+            } catch (Throwable t) {
+                foliaWakeQueued.set(false);
+                plugin.getLogger().warning("event bridge could not schedule Folia inbox wake: " + t);
+            }
+        }
+    }
+
+    private void drainFoliaInboxAndSchedule() {
+        synchronized (stateLock) {
+            foliaWakeQueued.set(false);
+            drainInboxLocked();
+            if (!coalescer.isEmpty()) {
+                scheduleFlushLocked();
+            }
+        }
+    }
+
+    /** Drains the Folia inbox into the coalescer. Caller must hold {@link #stateLock}. */
+    private void drainInboxLocked() {
+        Long key;
+        long now = System.nanoTime();
+        while ((key = foliaInbox.poll()) != null) {
+            // Routing is validated on the global thread (never read the region-routing map from a
+            // Folia region thread). Positions outside every configured region are ignored.
+            int[] w = WorldKey.unpack(key);
+            if (service.localOf(w[0], w[1], w[2]) < 0) {
+                continue;
+            }
+            coalescer.enqueue(key, now);
         }
     }
 
@@ -136,7 +227,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
      * {@code runTask}. The policy dedupes while a next-tick flush is already queued, and expedites
      * a waiting delayed retry (the old delayed task is cancelled first so it cannot run twice).
      */
-    private void scheduleFlush() {
+    private void scheduleFlushLocked() {
         FlushPolicy.Action action = flushPolicy.onWork();
         if (action.kind() == FlushPolicy.Kind.NONE) {
             return;
@@ -151,7 +242,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
      * queued from inside a running scheduler task in the SAME tick heartbeat, so the old
      * {@code scheduleFlush()} call from the deferred branch recursed infinitely on a paused worker.
      */
-    private void scheduleRetry() {
+    private void scheduleRetryLocked() {
         FlushPolicy.Action action = flushPolicy.onRetryNeeded();
         if (action.kind() != FlushPolicy.Kind.DELAYED) {
             return;
@@ -168,8 +259,8 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     private void scheduleTask(int delayTicks) {
         try {
             flushTask = delayTicks <= 0
-                    ? Bukkit.getScheduler().runTask(plugin, this::flush)
-                    : Bukkit.getScheduler().runTaskLater(plugin, this::flush, delayTicks);
+                    ? scheduler.run(this::flush)
+                    : scheduler.runLater(this::flush, delayTicks);
         } catch (Throwable t) {
             flushTask = null;
             flushPolicy.onScheduleFailed();
@@ -178,7 +269,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     }
 
     private void cancelFlushTask() {
-        BukkitTask task = flushTask;
+        SchedulerCompat.TaskHandle task = flushTask;
         flushTask = null;
         if (task != null) {
             try {
@@ -189,18 +280,24 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     }
 
     private void flush() {
-        flushTask = null;
-        flushPolicy.onFlushStart();
-        try {
-            flushBody();
-        } catch (Throwable t) {
-            // Keep pending positions and retry with the flush-internal (delayed >= 1 tick) path.
-            plugin.getLogger().severe("event bridge flush failed (pending kept for retry): " + t);
-            t.printStackTrace();
-            if (!coalescer.isEmpty()) {
-                scheduleRetry();
-            } else {
-                flushPolicy.onDrained();
+        synchronized (stateLock) {
+            // Events that arrived on Folia region threads after the wake task ran are folded into
+            // this flush; their keys are not in the snapshot yet, so completeAttempt keeps them.
+            foliaWakeQueued.set(false);
+            drainInboxLocked();
+            flushTask = null;
+            flushPolicy.onFlushStart();
+            try {
+                flushBody();
+            } catch (Throwable t) {
+                // Keep pending positions and retry with the flush-internal (delayed >= 1 tick) path.
+                plugin.getLogger().severe("event bridge flush failed (pending kept for retry): " + t);
+                t.printStackTrace();
+                if (!coalescer.isEmpty()) {
+                    scheduleRetryLocked();
+                } else {
+                    flushPolicy.onDrained();
+                }
             }
         }
     }
@@ -233,7 +330,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
             if (coalescer.deferIdleTick(now)) {
                 logSlowWindow();
             }
-            scheduleRetry();
+            scheduleRetryLocked();
             return;
         }
 
@@ -280,7 +377,7 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
             logSlowWindow();
         }
         if (result.retryNeeded) {
-            scheduleRetry();
+            scheduleRetryLocked();
         } else {
             flushPolicy.onDrained();
         }
@@ -297,7 +394,10 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
     /** Diagnostics shown by {@code /starbeam status}; exposed through {@link StarbeamService}. */
     @Override
     public String statsLine() {
-        return coalescer.statsLine() + " backlog=" + service.syncBacklog();
+        synchronized (stateLock) {
+            return coalescer.statsLine() + " inbox=" + foliaInbox.size()
+                    + " backlog=" + service.syncBacklog();
+        }
     }
 
     /**
@@ -306,10 +406,13 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
      */
     @Override
     public void wake() {
-        if (coalescer.isEmpty()) {
-            return;
+        synchronized (stateLock) {
+            drainInboxLocked();
+            if (coalescer.isEmpty()) {
+                return;
+            }
+            scheduleFlushLocked();
         }
-        scheduleFlush();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -320,6 +423,31 @@ public final class StarbeamListener implements Listener, StarbeamService.SyncBri
                     e.getBlock().getZ(), e.getBlock().getType(), e.getBlockReplacedState().getType());
         }
         enqueue(e.getBlock());
+    }
+
+    /**
+     * Folia pre-shutdown hook: Folia halts region threads (and clears regionized world data) before
+     * calling onDisable, so the normal shutdown archive save cannot read world blocks. When the
+     * console runs {@code stop}/{@code restart}, save all archives NOW while the plugin is enabled
+     * and region threads are still alive. Paper keeps its onDisable save (this is a no-op there).
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onServerCommand(ServerCommandEvent e) {
+        if (!scheduler.isFolia() || e.getCommand() == null) {
+            return;
+        }
+        String cmd = e.getCommand().trim().toLowerCase(Locale.ROOT);
+        int sp = cmd.indexOf(' ');
+        if (sp >= 0) {
+            cmd = cmd.substring(0, sp);
+        }
+        if (cmd.equals("stop") || cmd.equals("restart") || cmd.equals("shutdown")) {
+            try {
+                service.saveArchivesBeforeShutdown("console command: " + cmd);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Pre-shutdown archive hook failed: " + t);
+            }
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

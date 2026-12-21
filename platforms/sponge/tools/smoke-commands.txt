@@ -1,0 +1,41 @@
+# Starbeam Sponge full-feature live smoke commands (RCON; console has all permissions).
+# Region under test: single mode, overworld, origin (-16,64,-16), size 48^3, test centre (8,88,8).
+starbeam help
+starbeam status
+starbeam regions
+starbeam region info default
+starbeam build room5
+starbeam at 8 88 8
+starbeam groups
+starbeam selftest
+starbeam at 8 88 8
+starbeam set 10 88 8 GLASS
+starbeam at 8 88 8
+starbeam oracle demo on
+starbeam oracle status
+starbeam oracle stats
+starbeam at 8 88 8
+starbeam oracle clear
+starbeam at 8 88 8
+starbeam audit
+starbeam auditdeep
+starbeam glass 8
+starbeam save
+starbeam archivecheck
+starbeam sbm-save
+starbeam sbm-info
+starbeam sbm-verify
+starbeam perf on
+starbeam perf report
+starbeam perf off
+starbeam perf csv
+starbeam viz 8 5
+starbeam viz stop
+starbeam api
+starbeam runtime pause
+starbeam runtime resume
+starbeam region unload default
+starbeam region load default
+starbeam region reload default
+starbeam reload
+starbeam at 8 88 8

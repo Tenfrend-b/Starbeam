@@ -5,6 +5,7 @@ import dev.starbeam.engine.SealEngine;
 import dev.starbeam.engine.runtime.StarbeamRuntime;
 import static dev.starbeam.paper.Messages.tr;
 import dev.starbeam.paper.api.BlockStateOracle;
+import dev.starbeam.paper.compat.SchedulerCompat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -94,6 +95,7 @@ public final class StarbeamService {
     }
 
     private final JavaPlugin plugin;
+    private final SchedulerCompat scheduler;
     private final DomainConfig cfg;
     private final BentoBoxHook bento;
     private final BlockStateOracleRegistry oracles;
@@ -160,6 +162,8 @@ public final class StarbeamService {
 
     public StarbeamService(JavaPlugin plugin, DomainConfig cfg, BentoBoxHook bento) {
         this.plugin = plugin;
+        SchedulerCompat shared = plugin instanceof StarbeamPlugin sp ? sp.scheduler() : null;
+        this.scheduler = shared != null ? shared : SchedulerCompat.create(plugin);
         this.cfg = cfg;
         this.bento = bento;
         this.oracles = new BlockStateOracleRegistry(plugin);
@@ -741,7 +745,7 @@ public final class StarbeamService {
             plugin.getLogger().warning("Event-style sync deferred without a registered bridge; retrying "
                     + retry.size() + " position(s) next tick");
             try {
-                plugin.getServer().getScheduler().runTaskLater(plugin, () -> queueWorldSync(retry), 1L);
+                scheduler.runLater(() -> queueWorldSync(retry), 1L);
             } catch (Throwable t) {
                 plugin.getLogger().warning("Could not schedule event-sync retry: " + t);
             }
@@ -889,6 +893,18 @@ public final class StarbeamService {
         lastBatchAtMillis = System.currentTimeMillis();
         wakeSyncBridge(); // synchronous edit finished quiescent: flush any pending events promptly
         return res;
+    }
+
+    /**
+     * Material at a world coordinate, read on the owning region thread on Folia. Returns null when
+     * the coordinate is not covered by a loaded region (or the world is unavailable).
+     */
+    public org.bukkit.Material materialAt(int wx, int wy, int wz) {
+        Region r = regionAt(world, wx, wy, wz);
+        if (r == null || r.service == null) {
+            return null;
+        }
+        return r.service.materialAt(wx, wy, wz);
     }
 
     public SealEngine.BatchResult clearArea(int cx, int cy, int cz, int radius) {
@@ -1167,7 +1183,7 @@ public final class StarbeamService {
         if (!plugin.isEnabled()) {
             return;
         }
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        scheduler.run(() -> {
             if (!initialized || world == null) {
                 return;
             }
@@ -1379,15 +1395,60 @@ public final class StarbeamService {
         return new File(new File(plugin.getDataFolder(), cfg.archiveDirectory), "latest.tsv");
     }
 
+    /**
+     * Folia pre-shutdown hook, invoked from the console {@code stop}/{@code restart} command while
+     * the plugin is still enabled and region threads are still ticking. Saves .sbm + group archives
+     * with the same B-boundary material data as Paper's shutdown save. (Paper does not need this
+     * because its main thread keeps world access during onDisable.)
+     */
+    public synchronized void saveArchivesBeforeShutdown(String reason) {
+        for (Region r : new ArrayList<>(regions.values())) {
+            RegionService s = r.service;
+            if (s == null || !s.ready()) {
+                continue;
+            }
+            try {
+                String sbm = s.saveSbm();
+                String archive = s.saveArchive();
+                s.setArchivedForShutdown(true);
+                plugin.getLogger().info("Pre-shutdown archive save for " + r.id + " (" + reason + "): "
+                        + archive + "; " + sbm);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Pre-shutdown archive save failed for " + r.id
+                        + " (" + reason + "): " + t);
+            }
+        }
+    }
+
     /** Called on plugin disable: save every loaded region, then release runtimes/maps. */
     public void shutdown() {
+        boolean foliaShutdown = scheduler.isFolia() && !plugin.isEnabled();
         for (Region r : new ArrayList<>(regions.values())) {
             if (r.service != null) {
-                try {
-                    r.service.saveSbm();
-                    r.service.saveArchive();
-                } catch (Throwable t) {
-                    plugin.getLogger().warning("Shutdown archive save failed for " + r.id + ": " + t);
+                if (foliaShutdown && r.service.archivedForShutdown()) {
+                    // Already saved by saveArchivesBeforeShutdown while region threads were alive.
+                } else if (foliaShutdown) {
+                    // No pre-shutdown hook fired (e.g. Bukkit.shutdown()/signal): Folia has already
+                    // halted region threads, so only a world-read-free archive is possible here.
+                    try {
+                        r.service.saveSbm();
+                    } catch (Throwable t) {
+                        plugin.getLogger().warning("Shutdown sbm save failed for " + r.id + ": " + t);
+                    }
+                    try {
+                        plugin.getLogger().info("Shutdown archive save for " + r.id
+                                + " (region threads already halted; world-read-free archive): "
+                                + r.service.saveArchiveWithoutWorld());
+                    } catch (Throwable t) {
+                        plugin.getLogger().warning("Shutdown archive save failed for " + r.id + ": " + t);
+                    }
+                } else {
+                    try {
+                        r.service.saveSbm();
+                        r.service.saveArchive();
+                    } catch (Throwable t) {
+                        plugin.getLogger().warning("Shutdown archive save failed for " + r.id + ": " + t);
+                    }
                 }
                 try {
                     if (r.service.runtime() != null) {

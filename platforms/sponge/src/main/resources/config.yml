@@ -1,0 +1,125 @@
+# Starbeam 1.1 Sponge adapter configuration (schema-compatible with the Paper adapter's config.yml).
+# UI/command language preset: zh-CN (简体中文), zh-TW (繁體中文), en (English).
+# Priority: environment variable STARBEAM_LANG > JVM property -Dstarbeam.lang > this setting.
+# Editable language files are copied to config/starbeam/lang/<code>.yml on first start.
+language: zh-CN
+
+# A star map is one logical domain; in "single" mode it is one map for this world.
+# In "islands"/"multi" mode every world-coordinate region has its own independent map.
+domain:
+  world: minecraft:overworld
+  # World position of local (0,0,0).
+  origin-x: 0
+  origin-y: 64
+  origin-z: 0
+  # BentoBox island auto-origin is a Bukkit-era integration and is NOT available on Sponge;
+  # accepted for config compatibility, ignored (use explicit origins / regions.list).
+  auto-origin-from-island: false
+  # Per-map extents: 16..1024, rounded up to 16-cell page granularity. X/Y/Z independent.
+  # Sponge default is 128^3 = 2,097,152 cells so the baseline scan stays quick at spawn; raise
+  # this (up to 1024^3, memory permitting) to cover a bigger base. The initial scan is synchronous
+  # on the server thread and costs O(sizeX*sizeY*sizeZ) live block reads.
+  size-x: 128
+  size-y: 128
+  size-z: 128
+
+# Legacy single-mode baseline scan box from Paper's config. Kept for config compatibility;
+# the shared host scans the full region extents above.
+scan:
+  center-x: 64
+  center-y: 128
+  center-z: 64
+  radius: 64
+  min-y: 64
+  max-y: 191
+
+# Test structures are built high and horizontally away from the existing A groups.
+# Must lie inside the region (single mode: origin..origin+size-1). Sponge default region is
+# (0,64,0)+128^3, so the default test centre is (48,96,48).
+test:
+  center-x: 48
+  center-y: 96
+  center-z: 48
+
+# ---------------------------------------------------------------------------
+# Multi-star-map regions
+#   mode: single  -> legacy one-map domain above
+#         islands -> on Sponge there is no BentoBox, so this behaves like "multi"
+#         multi   -> explicit regions.list (one independent map per region)
+# Regions are world-coordinate boxes. A block change is routed ONLY to the map containing that
+# world coordinate. Each region owns an independent A/group state, worker runtime, .sbm and
+# group archive. Regions may overlap; the first matching binding wins routing.
+# ---------------------------------------------------------------------------
+regions:
+  mode: single
+  # Default region extents for explicit entries that omit size-x/y/z (16..1024, 16-page granularity).
+  size-x: 256
+  size-y: 256
+  size-z: 256
+  # Default Y origin for explicit entries that omit origin-y.
+  y-origin: -64
+  margin: 16
+  # true: load all bindings at startup. false: lazy load on demand / command / API.
+  preload: false
+  # Owner UUIDs whose regions are loaded at startup even when preload=false.
+  preload-owners: []
+  # Explicit regions (also usable without BentoBox in "multi" mode). First match wins routing.
+  # list:
+  #   - id: spawn
+  #     world: minecraft:overworld
+  #     origin-x: -64
+  #     origin-y: 0
+  #     origin-z: -64
+  #     size-x: 128
+  #     size-y: 128
+  #     size-z: 128
+  #     owner: "00000000-0000-0000-0000-000000000000"
+  #     # optional per-region test build centre (world coords) for /starbeam build
+  #     test-x: 0
+  #     test-y: 96
+  #     test-z: 0
+  list: []
+
+# Passability policy — identical semantics to the Paper adapter.
+#   passable-list: air + policy.extra-passable are PASSABLE, all others BARRIER.
+#   barrier-list:  ONLY policy.barrier-list blocks are BARRIER; every other block is PASSABLE.
+#   An empty barrier-list = everything passable.
+# Water/lava are BARRIER in passable-list mode unless listed in extra-passable.
+policy:
+  mode: passable-list
+  extra-passable: []
+  barrier-list: []
+
+# Group archive (latest.tsv / groups-rev<rev>.tsv) and binary star map (.sbm v2).
+# Stored under <plugin data dir>/regions/<id>/ (archive) and <data dir>/regions/<id>/starmap/domain.sbm.
+# archive.directory / archive.sbm-file are accepted for Paper config compatibility; the shared
+# runtime's per-region layout above is used on Sponge.
+archive:
+  enabled: true
+  directory: group-archive
+  sbm-file: starmap/domain.sbm
+  sbm-deflate: true
+  # true: try a validated .sbm warm-load first and fall back to a world scan on mismatch/corruption.
+  sbm-warm-load: false
+
+debug:
+  auto-audit: true
+  log-batches: true
+
+runtime:
+  # Bounded per-region worker queue. Queue overflow fences that region (RESYNCING/PENDING).
+  queue-capacity: 1024
+  # Soft coalescing window (ms) for the event bridge while a region's worker is backlogged.
+  coalesce-window-ms: 250
+  # Sponge-specific: server ticks between platform host ticks (1 = every tick). Larger values
+  # batch event notifications for longer; queries stay PENDING until the next tick applies them.
+  tick-interval: 1
+
+# Per-placement performance tracking (diagnostics; optionally for one player).
+diagnostics:
+  # Player name to track; empty = off. Tracks main-thread event-sync cost and async engine batch
+  # cost per placed block; logs a summary every track-log-every samples and slow outliers.
+  track-player: ""
+  track-log-every: 25
+  track-slow-sync-ms: 5.0
+  track-slow-engine-ms: 25.0

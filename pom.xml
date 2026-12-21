@@ -20,6 +20,7 @@
     <module>starbeam-bridge</module>
     <module>starbeam-standalone</module>
     <module>starbeam-paper</module>
+    <module>starbeam-platform</module>
   </modules>
 
   <properties>

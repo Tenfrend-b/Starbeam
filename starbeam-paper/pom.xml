@@ -10,17 +10,30 @@
   </parent>
 
   <artifactId>starbeam-paper</artifactId>
-  <name>Starbeam Paper Plugin</name>
-  <description>Paper 1.20.1 plugin: server event bridge, test commands and BentoBox/CoreProtect hooks.</description>
+  <name>Starbeam Bukkit-family Plugin</name>
+  <description>Universal Bukkit-family plugin (Paper, Spigot, Bukkit/CraftBukkit, Purpur, Folia): server event bridge, test commands and BentoBox/CoreProtect hooks.</description>
 
   <properties>
-    <paper.version>1.20.1-R0.1-SNAPSHOT</paper.version>
+    <!-- Matrix axes. Override on the command line (see scripts/build-bukkit-matrix.ps1):
+           -Dmc.version=1.20.4               target Minecraft line AND Spigot API artifact prefix
+           -Dmc.api.version=1.20             written to plugin.yml as api-version (major.minor line)
+           -Dspigot.version=<exact>          optional explicit Spigot API version override
+           -Dartifact.name=Starbeam-1.1-mc1.20.4
+         The default build (no -D) remains the 1.20.1 baseline artifact Starbeam-1.1.jar. -->
+    <mc.version>1.20.1</mc.version>
+    <mc.api.version>1.20</mc.api.version>
+    <!-- Compile against the Spigot/Bukkit API only (never Paper API): one and the same jar must
+         link on Paper, Spigot, Bukkit/CraftBukkit, Purpur and Folia. Paper baseline feature
+         detection/scheduling is done reflectively at runtime (see compat.SchedulerCompat). -->
+    <spigot.version>${mc.version}-R0.1-SNAPSHOT</spigot.version>
+    <artifact.name>Starbeam-${project.version}</artifact.name>
   </properties>
 
   <repositories>
+    <!-- Spigot API (org.spigotmc:spigot-api) snapshots are published by SpigotMC here. -->
     <repository>
-      <id>papermc-repo</id>
-      <url>https://repo.papermc.io/repository/maven-public/</url>
+      <id>spigotmc-repo</id>
+      <url>https://hub.spigotmc.org/nexus/content/repositories/snapshots/</url>
     </repository>
     <!-- BentoBox API (world.bentobox:bentobox) is published by the BentoBoxWorld project via CodeMC. -->
     <repository>
@@ -51,10 +64,12 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Bukkit/Spigot API only, provided by every Bukkit-family server. Not shaded and never
+         linked at runtime to a Paper-only class: the plugin source uses org.bukkit.* only. -->
     <dependency>
-      <groupId>io.papermc.paper</groupId>
-      <artifactId>paper-api</artifactId>
-      <version>${paper.version}</version>
+      <groupId>org.spigotmc</groupId>
+      <artifactId>spigot-api</artifactId>
+      <version>${spigot.version}</version>
       <scope>provided</scope>
     </dependency>
     <!-- Optional CoreProtect integration. Compile only against CoreProtect's PreLogEvent API;
@@ -87,7 +102,24 @@
   </dependencies>
 
   <build>
-    <finalName>Starbeam-${project.version}</finalName>
+    <finalName>${artifact.name}</finalName>
+    <resources>
+      <!-- Only plugin.yml is filtered (api-version follows the target MC line); config/lang stay verbatim. -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>plugin.yml</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>plugin.yml</exclude>
+        </excludes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

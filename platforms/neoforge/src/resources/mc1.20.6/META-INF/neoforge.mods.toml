@@ -1,0 +1,23 @@
+# Starbeam 1.1 - NeoForge adapter metadata for Minecraft 1.20.6 (NeoForge 20.6.144).
+# 20.6+ reads META-INF/neoforge.mods.toml.
+modLoader="javafml"
+loaderVersion="[3,)"
+license="GPL-3.0-only"
+issueTrackerURL="https://github.com/StarbeamProject/starbeam/issues"
+
+[[mods]]
+    modId="starbeam"
+    version="1.1"
+    displayName="Starbeam"
+    authors="Starbeam Project"
+    description='''
+    Starbeam 1.1 sealed-volume queries for NeoForge. Embeds the host-neutral Starbeam engine and
+    PlatformHost; exposes StarbeamPlatformAPI and takeover oracles to other mods.
+    '''
+
+[[dependencies.starbeam]]
+    modId="neoforge"
+    type="required"
+    versionRange="[20.6.144,)"
+    ordering="NONE"
+    side="BOTH"

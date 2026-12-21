@@ -15,6 +15,7 @@ import dev.starbeam.engine.archive.SbmV2Writer;
 import dev.starbeam.engine.runtime.SealQueryResult;
 import dev.starbeam.engine.runtime.StarbeamRuntime;
 import dev.starbeam.paper.api.BlockClassification;
+import dev.starbeam.paper.compat.SchedulerCompat;
 import org.bukkit.Bukkit;
 import org.bukkit.ChunkSnapshot;
 import org.bukkit.Location;
@@ -31,11 +32,15 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Owns the domain engine and translates between the Paper world (world coordinates, Materials)
@@ -70,6 +75,9 @@ public final class RegionService {
     private final BentoBoxHook bento;
     private final BlockStateOracleRegistry oracles;
     private final PlacementPerfTracker perfTracker;
+    private final SchedulerCompat scheduler;
+    /** Safety timeout for one region-thread round trip (chunk load + world read/write). */
+    private static final long REGION_CALL_TIMEOUT_MS = 120_000L;
     private World world;
     private BinaryStarMap map;
     private SealEngine engine;
@@ -110,10 +118,57 @@ public final class RegionService {
         this.bento = bento;
         this.oracles = oracles;
         this.perfTracker = perfTracker;
+        SchedulerCompat shared = plugin instanceof StarbeamPlugin sp ? sp.scheduler() : null;
+        this.scheduler = shared != null ? shared : SchedulerCompat.create(plugin);
         this.world = Bukkit.getWorld(cfg.world);
         this.originX = cfg.originX;
         this.originY = cfg.originY;
         this.originZ = cfg.originZ;
+    }
+
+    // Folia region-thread world access helpers -------------------------------------------------
+
+    private static long chunkKey(int chunkX, int chunkZ) {
+        return (((long) chunkX) << 32) ^ (chunkZ & 0xFFFFFFFFL);
+    }
+
+    /** Result of scanning one chunk on its Folia region thread (or inline on Paper). */
+    private static final class ChunkScan {
+        final long[] barriers;
+        final long localCount;
+
+        ChunkScan(long[] barriers, long localCount) {
+            this.barriers = barriers;
+            this.localCount = localCount;
+        }
+    }
+
+    /** Result of applying all block edits that belong to one chunk on its region thread. */
+    private static final class ChunkEditResult {
+        final Map<Long, Material> oldTypes;
+        final Map<Long, Material> finalTypes;
+        /** Oracle-resolved final classification, only when takeover mode was active. */
+        final Map<Long, Boolean> desiredBarrier;
+        final int changedBlocks;
+
+        ChunkEditResult(Map<Long, Material> oldTypes, Map<Long, Material> finalTypes,
+                        Map<Long, Boolean> desiredBarrier, int changedBlocks) {
+            this.oldTypes = oldTypes;
+            this.finalTypes = finalTypes;
+            this.desiredBarrier = desiredBarrier;
+            this.changedBlocks = changedBlocks;
+        }
+    }
+
+    /** Material + desired classification read for one position on its region thread. */
+    private static final class BlockReadState {
+        final Material actual;
+        final boolean desiredBarrier;
+
+        BlockReadState(Material actual, boolean desiredBarrier) {
+            this.actual = actual;
+            this.desiredBarrier = desiredBarrier;
+        }
     }
 
     public boolean ready() {
@@ -399,38 +454,61 @@ public final class RegionService {
         int maxY = Math.min(world.getMaxHeight() - 1, cfg.scanMaxY);
         long localCount = 0;
         long barrierCells = 0;
-        for (int cx = (minX >> 4); cx <= (maxX >> 4); cx++) {
-            for (int cz = (minZ >> 4); cz <= (maxZ >> 4); cz++) {
-                world.getChunkAt(cx, cz);
-                ChunkSnapshot snap = world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false);
-                int wx0 = cx << 4;
-                int wz0 = cz << 4;
-                for (int wx = Math.max(minX, wx0); wx <= Math.min(maxX, wx0 + 15); wx++) {
-                    int lx = wx - originX;
-                    if (lx < 0 || lx >= cfg.domainSizeX) {
-                        continue;
-                    }
-                    int lxLocal = wx & 15;
-                    for (int wz = Math.max(minZ, wz0); wz <= Math.min(maxZ, wz0 + 15); wz++) {
-                        int lz = wz - originZ;
-                    if (lz < 0 || lz >= cfg.domainSizeZ) {
+        if (!scheduler.isFolia()) {
+            for (int cx = (minX >> 4); cx <= (maxX >> 4); cx++) {
+                for (int cz = (minZ >> 4); cz <= (maxZ >> 4); cz++) {
+                    world.getChunkAt(cx, cz);
+                    ChunkSnapshot snap = world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false);
+                    int wx0 = cx << 4;
+                    int wz0 = cz << 4;
+                    for (int wx = Math.max(minX, wx0); wx <= Math.min(maxX, wx0 + 15); wx++) {
+                        int lx = wx - originX;
+                        if (lx < 0 || lx >= cfg.domainSizeX) {
                             continue;
                         }
-                        int lzLocal = wz & 15;
-                        for (int wy = minY; wy <= maxY; wy++) {
-                            int ly = wy - originY;
-                            if (ly < 0 || ly >= cfg.domainSizeY) {
+                        int lxLocal = wx & 15;
+                        for (int wz = Math.max(minZ, wz0); wz <= Math.min(maxZ, wz0 + 15); wz++) {
+                            int lz = wz - originZ;
+                            if (lz < 0 || lz >= cfg.domainSizeZ) {
                                 continue;
                             }
-                            Material type = snap.getBlockType(lxLocal, wy, lzLocal);
-                            if (desiredBarrierAt(wx, wy, wz, type)) {
-                                map.setBarrier(lx, ly, lz, true);
-                                barrierCells++;
+                            int lzLocal = wz & 15;
+                            for (int wy = minY; wy <= maxY; wy++) {
+                                int ly = wy - originY;
+                                if (ly < 0 || ly >= cfg.domainSizeY) {
+                                    continue;
+                                }
+                                Material type = snap.getBlockType(lxLocal, wy, lzLocal);
+                                if (desiredBarrierAt(wx, wy, wz, type)) {
+                                    map.setBarrier(lx, ly, lz, true);
+                                    barrierCells++;
+                                }
+                                localCount++;
                             }
-                            localCount++;
                         }
                     }
                 }
+            }
+        } else {
+            // Folia: chunk load + snapshot + classification for EVERY chunk runs on the region
+            // thread that owns that chunk. The global thread only aggregates the immutable
+            // barrier-coordinate arrays into the StarMap (no world access here).
+            final int fMinX = minX, fMaxX = maxX, fMinY = minY, fMaxY = maxY, fMinZ = minZ, fMaxZ = maxZ;
+            List<CompletableFuture<ChunkScan>> scans = new ArrayList<>();
+            for (int cx = (minX >> 4); cx <= (maxX >> 4); cx++) {
+                for (int cz = (minZ >> 4); cz <= (maxZ >> 4); cz++) {
+                    final int fcx = cx, fcz = cz;
+                    scans.add(scheduler.callAtRegionAsync(world, fcx << 4, fcz << 4,
+                            () -> scanChunkBaseline(fcx, fcz, fMinX, fMaxX, fMinY, fMaxY, fMinZ, fMaxZ)));
+                }
+            }
+            for (CompletableFuture<ChunkScan> scan : scans) {
+                ChunkScan cs = SchedulerCompat.await(scan, REGION_CALL_TIMEOUT_MS, "baseline chunk scan");
+                for (long local : cs.barriers) {
+                    map.setBarrier(BinaryStarMap.px(local), BinaryStarMap.py(local), BinaryStarMap.pz(local), true);
+                }
+                barrierCells += cs.barriers.length;
+                localCount += cs.localCount;
             }
         }
         long t1 = System.nanoTime();
@@ -451,6 +529,51 @@ public final class RegionService {
             plugin.getLogger().info("Runtime baseline resync -> rev=" + rev + " " + runtime.statsLine());
         }
         lastBuild = "baseline";
+    }
+
+    /**
+     * Folia baseline helper: runs on the region thread owning (cx, cz). Loads the chunk (now legal
+     * on its owning region thread), takes an immutable snapshot and classifies every in-domain
+     * block, returning packed local coordinates of barrier cells. No shared mutable state is
+     * touched here; the caller aggregates the result on the global thread.
+     */
+    private ChunkScan scanChunkBaseline(int cx, int cz, int minX, int maxX, int minY, int maxY,
+                                        int minZ, int maxZ) {
+        ChunkSnapshot snap = world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false);
+        int wx0 = cx << 4;
+        int wz0 = cz << 4;
+        long[] found = new long[256];
+        int n = 0;
+        long localCount = 0;
+        for (int wx = Math.max(minX, wx0); wx <= Math.min(maxX, wx0 + 15); wx++) {
+            int lx = wx - originX;
+            if (lx < 0 || lx >= cfg.domainSizeX) {
+                continue;
+            }
+            int lxLocal = wx & 15;
+            for (int wz = Math.max(minZ, wz0); wz <= Math.min(maxZ, wz0 + 15); wz++) {
+                int lz = wz - originZ;
+                if (lz < 0 || lz >= cfg.domainSizeZ) {
+                    continue;
+                }
+                int lzLocal = wz & 15;
+                for (int wy = minY; wy <= maxY; wy++) {
+                    int ly = wy - originY;
+                    if (ly < 0 || ly >= cfg.domainSizeY) {
+                        continue;
+                    }
+                    Material type = snap.getBlockType(lxLocal, wy, lzLocal);
+                    if (desiredBarrierAt(wx, wy, wz, type)) {
+                        if (n == found.length) {
+                            found = Arrays.copyOf(found, found.length * 2);
+                        }
+                        found[n++] = BinaryStarMap.pack(lx, ly, lz);
+                    }
+                    localCount++;
+                }
+            }
+        }
+        return new ChunkScan(Arrays.copyOf(found, n), localCount);
     }
 
     // ------------------------------------------------------------------
@@ -477,27 +600,75 @@ public final class RegionService {
         }
         List<EngineChange> changes = new ArrayList<>();
         int changedBlocks = 0;
+        Map<Long, Boolean> desiredBarriers = null;
         // A batch may edit the same coordinate several times (e.g. clear then build). The engine
         // accepts at most one target state per coordinate per batch, so compute the net old->final
         // transition from the actual world block before and after all edits.
         Map<Long, Material> oldTypes = new LinkedHashMap<>();
         Map<Long, Material> finalTypes = new LinkedHashMap<>();
         Map<Long, int[]> coords = new LinkedHashMap<>();
-        for (WorldEdit e : edits) {
-            long local = localOf(e.x, e.y, e.z);
-            if (local < 0) {
-                continue;
+        if (!scheduler.isFolia()) {
+            for (WorldEdit e : edits) {
+                long local = localOf(e.x, e.y, e.z);
+                if (local < 0) {
+                    continue;
+                }
+                Block b = world.getBlockAt(e.x, e.y, e.z);
+                if (!oldTypes.containsKey(local)) {
+                    oldTypes.put(local, b.getType());
+                    coords.put(local, new int[]{e.x, e.y, e.z});
+                }
+                if (b.getType() != e.material) {
+                    b.setBlockData(e.material.createBlockData(), false);
+                    changedBlocks++;
+                }
+                finalTypes.put(local, e.material);
             }
-            Block b = world.getBlockAt(e.x, e.y, e.z);
-            if (!oldTypes.containsKey(local)) {
-                oldTypes.put(local, b.getType());
-                coords.put(local, new int[]{e.x, e.y, e.z});
+        } else {
+            // Folia: ALL block reads and writes are executed on the region thread owning each
+            // edited chunk. Chunks in different regions are processed concurrently; the global
+            // thread only merges the per-chunk old/final material maps and submits the batch.
+            Map<Long, List<WorldEdit>> byChunk = new LinkedHashMap<>();
+            for (WorldEdit e : edits) {
+                if (localOf(e.x, e.y, e.z) < 0) {
+                    continue;
+                }
+                byChunk.computeIfAbsent(chunkKey(e.x >> 4, e.z >> 4), k -> new ArrayList<>()).add(e);
             }
-            if (b.getType() != e.material) {
-                b.setBlockData(e.material.createBlockData(), false);
-                changedBlocks++;
+            Map<Long, CompletableFuture<ChunkEditResult>> tasks = new LinkedHashMap<>();
+            for (Map.Entry<Long, List<WorldEdit>> en : byChunk.entrySet()) {
+                long ck = en.getKey();
+                int cx = (int) (ck >> 32), cz = (int) ck;
+                final List<WorldEdit> chunkEdits = en.getValue();
+                tasks.put(ck, scheduler.callAtRegionAsync(world, cx << 4, cz << 4,
+                        () -> applyChunkEdits(chunkEdits)));
             }
-            finalTypes.put(local, e.material);
+            Map<Long, ChunkEditResult> results = new HashMap<>();
+            for (Map.Entry<Long, CompletableFuture<ChunkEditResult>> en : tasks.entrySet()) {
+                ChunkEditResult r = SchedulerCompat.await(en.getValue(), REGION_CALL_TIMEOUT_MS, "world edit");
+                results.put(en.getKey(), r);
+                changedBlocks += r.changedBlocks;
+                if (r.desiredBarrier != null) {
+                    if (desiredBarriers == null) {
+                        desiredBarriers = new LinkedHashMap<>();
+                    }
+                    desiredBarriers.putAll(r.desiredBarrier);
+                }
+            }
+            // Merge in original edit order so oldTypes/coords/finalTypes iterate deterministically
+            // exactly like the single-threaded Paper path.
+            for (WorldEdit e : edits) {
+                long local = localOf(e.x, e.y, e.z);
+                if (local < 0) {
+                    continue;
+                }
+                ChunkEditResult r = results.get(chunkKey(e.x >> 4, e.z >> 4));
+                if (!oldTypes.containsKey(local)) {
+                    oldTypes.put(local, r.oldTypes.get(local));
+                    coords.put(local, new int[]{e.x, e.y, e.z});
+                }
+                finalTypes.put(local, r.finalTypes.get(local));
+            }
         }
         for (Map.Entry<Long, Material> en : finalTypes.entrySet()) {
             long local = en.getKey();
@@ -512,7 +683,9 @@ public final class RegionService {
                 // material swap that stays BARRIER) is a strict no-op for the engine.
                 int[] w = coords.get(local);
                 boolean oldBarrier = map.isBarrier(local);
-                boolean desiredBarrier = desiredBarrierAt(w[0], w[1], w[2], material);
+                boolean desiredBarrier = desiredBarriers != null && desiredBarriers.containsKey(local)
+                        ? desiredBarriers.get(local)
+                        : desiredBarrierAt(w[0], w[1], w[2], material);
                 if (oldBarrier != desiredBarrier) {
                     changes.add(desiredBarrier
                             ? EngineChange.barrier(w[0] - originX, w[1] - originY, w[2] - originZ)
@@ -550,6 +723,41 @@ public final class RegionService {
     }
 
     /**
+     * Folia helper: runs on the region thread owning this chunk. Applies all edits in order,
+     * capturing the old material at first touch and the final material per position; when takeover
+     * mode is active the oracle's desired classification is also resolved on this region thread
+     * (so an oracle that reads the world is on the owning thread too).
+     */
+    private ChunkEditResult applyChunkEdits(List<WorldEdit> edits) {
+        Map<Long, Material> olds = new LinkedHashMap<>();
+        Map<Long, Material> finals = new LinkedHashMap<>();
+        Map<Long, int[]> coords = new LinkedHashMap<>();
+        int changed = 0;
+        for (WorldEdit e : edits) {
+            long local = localOf(e.x, e.y, e.z);
+            Block b = world.getBlockAt(e.x, e.y, e.z);
+            if (!olds.containsKey(local)) {
+                olds.put(local, b.getType());
+                coords.put(local, new int[]{e.x, e.y, e.z});
+            }
+            if (b.getType() != e.material) {
+                b.setBlockData(e.material.createBlockData(), false);
+                changed++;
+            }
+            finals.put(local, e.material);
+        }
+        Map<Long, Boolean> desired = null;
+        if (takeoverActive()) {
+            desired = new LinkedHashMap<>();
+            for (Map.Entry<Long, Material> en : finals.entrySet()) {
+                int[] w = coords.get(en.getKey());
+                desired.put(en.getKey(), desiredBarrierAt(w[0], w[1], w[2], en.getValue()));
+            }
+        }
+        return new ChunkEditResult(olds, finals, desired, changed);
+    }
+
+    /**
      * Feeds a world change reported by an event. oldMaterial may be null when only the target state
      * is known (CoreProtect pre-log event); in that case the current StarMap classification is old.
      */
@@ -569,8 +777,10 @@ public final class RegionService {
             return null;
         }
         if (takeoverActive()) {
-            Material current = world.getBlockAt(wx, wy, wz).getType();
-            boolean desiredBarrier = desiredBarrierAt(wx, wy, wz, current);
+            // Folia: the live block read + oracle classification happen on the owning region
+            // thread; Paper keeps the call inline on the main thread.
+            BlockReadState state = readBlockState(wx, wy, wz);
+            boolean desiredBarrier = state.desiredBarrier;
             if (map.isBarrier(local) == desiredBarrier) {
                 return null; // same classification (decoration/barrier swap): no engine work
             }
@@ -606,6 +816,26 @@ public final class RegionService {
         }
         lastBatchAtMillis = System.currentTimeMillis();
         return null;
+    }
+
+    /** Reads one block and resolves its desired classification on the owning region thread (Folia). */
+    private BlockReadState readBlockState(int wx, int wy, int wz) {
+        if (!scheduler.isFolia()) {
+            Material actual = world.getBlockAt(wx, wy, wz).getType();
+            return new BlockReadState(actual, desiredBarrierAt(wx, wy, wz, actual));
+        }
+        return scheduler.callAtRegion(world, wx, wz, () -> {
+            Material actual = world.getBlockAt(wx, wy, wz).getType();
+            return new BlockReadState(actual, desiredBarrierAt(wx, wy, wz, actual));
+        });
+    }
+
+    /** Material at a world coordinate; the world read is routed to the owning region on Folia. */
+    public Material materialAt(int wx, int wy, int wz) {
+        if (!scheduler.isFolia()) {
+            return world.getBlockAt(wx, wy, wz).getType();
+        }
+        return scheduler.callAtRegion(world, wx, wz, () -> world.getBlockAt(wx, wy, wz).getType());
     }
 
     private void onBatchApplied(int requested, SealEngine.BatchResult r, int changedBlocks) {
@@ -771,6 +1001,7 @@ public final class RegionService {
             return out;
         }
         java.util.LinkedHashSet<Long> seen = new java.util.LinkedHashSet<>();
+        List<int[]> unique = new ArrayList<>();
         List<EngineChange> cs = new ArrayList<>();
         List<int[]> toggledLocs = new ArrayList<>();
         syncEvents++;
@@ -781,16 +1012,51 @@ public final class RegionService {
                 out.skipped++;
                 continue;
             }
-            Material actual = world.getBlockAt(loc[0], loc[1], loc[2]).getType();
-            boolean desiredBarrier = desiredBarrierAt(loc[0], loc[1], loc[2], actual);
-            if (map.isBarrier(local) == desiredBarrier) {
+            unique.add(loc);
+        }
+        Map<Long, BlockReadState> reads;
+        if (!scheduler.isFolia()) {
+            reads = new HashMap<>();
+            for (int[] loc : unique) {
+                long local = localOf(loc[0], loc[1], loc[2]);
+                Material actual = world.getBlockAt(loc[0], loc[1], loc[2]).getType();
+                reads.put(local, new BlockReadState(actual, desiredBarrierAt(loc[0], loc[1], loc[2], actual)));
+            }
+        } else {
+            // Folia: every world read + desired classification runs on the region thread owning
+            // that chunk (chunks in different regions are read concurrently). The map diff and
+            // runtime submission stay on the global thread, exactly like the Paper path.
+            Map<Long, List<int[]>> byChunk = new LinkedHashMap<>();
+            for (int[] loc : unique) {
+                byChunk.computeIfAbsent(chunkKey(loc[0] >> 4, loc[2] >> 4), k -> new ArrayList<>()).add(loc);
+            }
+            Map<Long, CompletableFuture<Map<Long, BlockReadState>>> tasks = new LinkedHashMap<>();
+            for (Map.Entry<Long, List<int[]>> en : byChunk.entrySet()) {
+                long ck = en.getKey();
+                int cx = (int) (ck >> 32), cz = (int) ck;
+                final List<int[]> chunkLocs = en.getValue();
+                tasks.put(ck, scheduler.callAtRegionAsync(world, cx << 4, cz << 4,
+                        () -> readChunkBlockStates(chunkLocs)));
+            }
+            reads = new HashMap<>();
+            for (Map.Entry<Long, CompletableFuture<Map<Long, BlockReadState>>> en : tasks.entrySet()) {
+                reads.putAll(SchedulerCompat.await(en.getValue(), REGION_CALL_TIMEOUT_MS, "event sync world read"));
+            }
+        }
+        for (int[] loc : unique) {
+            long local = localOf(loc[0], loc[1], loc[2]);
+            BlockReadState state = reads.get(local);
+            if (state == null) {
+                throw new IllegalStateException("missing region read result for " + loc[0] + "," + loc[1] + "," + loc[2]);
+            }
+            if (map.isBarrier(local) == state.desiredBarrier) {
                 // Same classification (e.g. PASSABLE -> another PASSABLE decoration, or a
                 // BARRIER material swap): no engine change, no group update, no runtime batch.
                 syncSameClassIgnored++;
                 out.noChanges++;
             } else {
                 syncToggles++;
-                cs.add(desiredBarrier
+                cs.add(state.desiredBarrier
                         ? EngineChange.barrier(loc[0] - originX, loc[1] - originY, loc[2] - originZ)
                         : EngineChange.passable(loc[0] - originX, loc[1] - originY, loc[2] - originZ));
                 toggledLocs.add(loc);
@@ -833,6 +1099,17 @@ public final class RegionService {
                     + (sr.status == StarbeamRuntime.SubmitStatus.OVERLOADED
                     ? " | region fenced: run /starbeam reload or /starbeam region reload <id> to rescan the world; pending positions are kept until then"
                     : ""));
+        }
+        return out;
+    }
+
+    /** Folia helper: reads and classifies the given positions on the region thread owning their chunk. */
+    private Map<Long, BlockReadState> readChunkBlockStates(List<int[]> chunkLocs) {
+        Map<Long, BlockReadState> out = new LinkedHashMap<>();
+        for (int[] loc : chunkLocs) {
+            Material actual = world.getBlockAt(loc[0], loc[1], loc[2]).getType();
+            out.put(localOf(loc[0], loc[1], loc[2]),
+                    new BlockReadState(actual, desiredBarrierAt(loc[0], loc[1], loc[2], actual)));
         }
         return out;
     }
@@ -1188,13 +1465,32 @@ public final class RegionService {
         }
         runtime.pauseWorker();
         try {
-        GroupArchive.Archive ar = GroupArchive.export(engine, local -> {
-            int[] w = worldOf(local);
-            if (!world.isChunkLoaded(w[0] >> 4, w[2] >> 4)) {
-                world.getChunkAt(w[0] >> 4, w[2] >> 4);
-            }
-            return world.getBlockAt(w[0], w[1], w[2]).getType().name();
-        });
+            // B-boundary material lookup: inline on Paper; preloaded via region-thread reads on Folia.
+            return writeArchive(GroupArchive.export(engine, archiveMaterialLookup()));
+        } finally {
+            runtime.resumeWorker();
+        }
+    }
+
+    /**
+     * World-read-free group archive for Folia's shutdown path. Folia halts its region scheduler and
+     * clears regionized world data before calling {@code onDisable}, so no world access is possible
+     * there. This writes the full groups/pages/edges archive without the optional B material names;
+     * normally the pre-shutdown hook has already saved the full archive while the plugin was enabled.
+     */
+    public synchronized String saveArchiveWithoutWorld() throws IOException {
+        if (runtime == null || !ready()) {
+            return "not running: " + (runtime == null ? "runtime=null" : runtime.statsLine());
+        }
+        runtime.pauseWorker();
+        try {
+            return writeArchive(GroupArchive.export(engine, null));
+        } finally {
+            runtime.resumeWorker();
+        }
+    }
+
+    private String writeArchive(GroupArchive.Archive ar) throws IOException {
         ar.world = cfg.world;
         ar.originX = originX;
         ar.originY = originY;
@@ -1218,9 +1514,114 @@ public final class RegionService {
         Files.writeString(versioned.toPath(), text, StandardCharsets.UTF_8);
         return "group archive saved: groups=" + ar.groups.size() + " revision=" + pubRev
                 + " file=" + archiveFile().getPath();
-        } finally {
-            runtime.resumeWorker();
+    }
+
+    /** True once the pre-shutdown hook saved this region's archives while the plugin was enabled. */
+    private volatile boolean archivedForShutdown;
+
+    public boolean archivedForShutdown() {
+        return archivedForShutdown;
+    }
+
+    public void setArchivedForShutdown(boolean value) {
+        this.archivedForShutdown = value;
+    }
+
+    /**
+     * B-boundary material lookup for {@link GroupArchive#export}. On Paper the lookup reads inline
+     * on the main thread (unchanged). On Folia boundary cells are collected first, their material
+     * names are read on the region thread owning each chunk, and the engine export only consults
+     * the preloaded immutable map - no world access from the global thread.
+     */
+    private GroupArchive.BTypeLookup archiveMaterialLookup() {
+        if (!scheduler.isFolia()) {
+            return local -> {
+                int[] w = worldOf(local);
+                if (!world.isChunkLoaded(w[0] >> 4, w[2] >> 4)) {
+                    world.getChunkAt(w[0] >> 4, w[2] >> 4);
+                }
+                return world.getBlockAt(w[0], w[1], w[2]).getType().name();
+            };
         }
+        LinkedHashSet<Long> locals = new LinkedHashSet<>();
+        synchronized (engine) {
+            for (int g : engine.groupIds()) {
+                SealEngine.Boundary b = engine.boundaryOf(g);
+                if (b != null && b.cells != null) {
+                    for (long p : b.cells) {
+                        locals.add(p);
+                    }
+                }
+            }
+        }
+        // RegionScheduler.run is plugin-gated on Folia, so during onDisable (plugin already marked
+        // disabled) it throws IllegalPluginAccessException. The chunk-load callback path is not
+        // plugin-gated and completes on the region thread that loads the chunk, which keeps
+        // shutdown archive saving functional with the same B-boundary material data as Paper.
+        Map<Long, String> names = plugin.isEnabled()
+                ? readMaterialNames(new ArrayList<>(locals))
+                : readMaterialNamesViaChunkLoad(new ArrayList<>(locals));
+        return local -> names.getOrDefault(local, "-");
+    }
+
+    /** Folia helper: reads material names for local positions on their owning region threads. */
+    private Map<Long, String> readMaterialNames(List<Long> locals) {
+        Map<Long, String> out = new HashMap<>();
+        Map<Long, List<Long>> byChunk = new LinkedHashMap<>();
+        for (long local : locals) {
+            int[] w = worldOf(local);
+            byChunk.computeIfAbsent(chunkKey(w[0] >> 4, w[2] >> 4), k -> new ArrayList<>()).add(local);
+        }
+        Map<Long, CompletableFuture<Map<Long, String>>> tasks = new LinkedHashMap<>();
+        for (Map.Entry<Long, List<Long>> en : byChunk.entrySet()) {
+            long ck = en.getKey();
+            int cx = (int) (ck >> 32), cz = (int) ck;
+            final List<Long> chunkLocals = en.getValue();
+            tasks.put(ck, scheduler.callAtRegionAsync(world, cx << 4, cz << 4, () -> {
+                Map<Long, String> names = new HashMap<>();
+                for (long local : chunkLocals) {
+                    int[] w = worldOf(local);
+                    names.put(local, world.getBlockAt(w[0], w[1], w[2]).getType().name());
+                }
+                return names;
+            }));
+        }
+        for (Map.Entry<Long, CompletableFuture<Map<Long, String>>> en : tasks.entrySet()) {
+            out.putAll(SchedulerCompat.await(en.getValue(), REGION_CALL_TIMEOUT_MS, "archive material read"));
+        }
+        return out;
+    }
+
+    /**
+     * Shutdown-safe Folia variant of {@link #readMaterialNames}: awaits async chunk loads and reads
+     * the boundary materials inside the chunk-load completion callback (region thread), without
+     * scheduling through the plugin-gated {@code RegionScheduler}.
+     */
+    private Map<Long, String> readMaterialNamesViaChunkLoad(List<Long> locals) {
+        Map<Long, String> out = new HashMap<>();
+        Map<Long, List<Long>> byChunk = new LinkedHashMap<>();
+        for (long local : locals) {
+            int[] w = worldOf(local);
+            byChunk.computeIfAbsent(chunkKey(w[0] >> 4, w[2] >> 4), k -> new ArrayList<>()).add(local);
+        }
+        Map<Long, CompletableFuture<Map<Long, String>>> tasks = new LinkedHashMap<>();
+        for (Map.Entry<Long, List<Long>> en : byChunk.entrySet()) {
+            long ck = en.getKey();
+            int cx = (int) (ck >> 32), cz = (int) ck;
+            final List<Long> chunkLocals = en.getValue();
+            tasks.put(ck, scheduler.callAfterChunkLoadAsync(world, cx << 4, cz << 4, chunk -> {
+                Map<Long, String> names = new HashMap<>();
+                for (long local : chunkLocals) {
+                    int[] w = worldOf(local);
+                    names.put(local, chunk.getBlock(w[0] & 15, w[1], w[2] & 15).getType().name());
+                }
+                return names;
+            }));
+        }
+        for (Map.Entry<Long, CompletableFuture<Map<Long, String>>> en : tasks.entrySet()) {
+            out.putAll(SchedulerCompat.await(en.getValue(), REGION_CALL_TIMEOUT_MS, "shutdown archive material read"));
+        }
+        return out;
     }
 
     public synchronized String checkArchive() throws IOException {
@@ -1360,9 +1761,14 @@ public final class RegionService {
         int z0 = Math.max(originZ, cz - r), z1 = Math.min(originZ + cfg.domainSizeZ - 1, cz + r);
         int dx = x1 - x0 + 1, dy = y1 - y0 + 1, dz = z1 - z0 + 1;
         Material[] mats = new Material[dx * dy * dz];
+        Map<Long, ChunkSnapshot> snapshots = loadChunkSnapshots(x0 >> 4, x1 >> 4, z0 >> 4, z1 >> 4);
         for (int chunkX = (x0 >> 4); chunkX <= (x1 >> 4); chunkX++) {
             for (int chunkZ = (z0 >> 4); chunkZ <= (z1 >> 4); chunkZ++) {
-                ChunkSnapshot snap = world.getChunkAt(chunkX, chunkZ).getChunkSnapshot(false, false, false);
+                ChunkSnapshot snap = snapshots.get(chunkKey(chunkX, chunkZ));
+                if (snap == null) {
+                    throw new IllegalStateException("missing chunk snapshot for glass audit chunk "
+                            + chunkX + "," + chunkZ);
+                }
                 for (int x = Math.max(x0, chunkX << 4); x <= Math.min(x1, (chunkX << 4) + 15); x++) {
                     for (int z = Math.max(z0, chunkZ << 4); z <= Math.min(z1, (chunkZ << 4) + 15); z++) {
                         int base = (((z - z0) * dy) * dx) + (x - x0);
@@ -1520,6 +1926,36 @@ public final class RegionService {
         }
         if (!out.aNotEnclosedSamples.isEmpty()) {
             out.lines.add("A cells not flood-enclosed samples: " + sample(out.aNotEnclosedSamples, 12));
+        }
+        return out;
+    }
+
+    /**
+     * Loads immutable chunk snapshots. Paper/Spigot/Purpur/Bukkit load them inline on the caller
+     * thread; on Folia each {@code getChunkAt + getChunkSnapshot} runs on the region thread owning
+     * that chunk (with an async chunk load first because region scheduler tasks require the chunk
+     * to be loaded).
+     */
+    private Map<Long, ChunkSnapshot> loadChunkSnapshots(int chunkX0, int chunkX1, int chunkZ0, int chunkZ1) {
+        Map<Long, ChunkSnapshot> out = new HashMap<>();
+        if (!scheduler.isFolia()) {
+            for (int cx = chunkX0; cx <= chunkX1; cx++) {
+                for (int cz = chunkZ0; cz <= chunkZ1; cz++) {
+                    out.put(chunkKey(cx, cz), world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false));
+                }
+            }
+            return out;
+        }
+        Map<Long, CompletableFuture<ChunkSnapshot>> tasks = new LinkedHashMap<>();
+        for (int cx = chunkX0; cx <= chunkX1; cx++) {
+            for (int cz = chunkZ0; cz <= chunkZ1; cz++) {
+                final int fcx = cx, fcz = cz;
+                tasks.put(chunkKey(cx, cz), scheduler.callAtRegionAsync(world, cx << 4, cz << 4,
+                        () -> world.getChunkAt(fcx, fcz).getChunkSnapshot(false, false, false)));
+            }
+        }
+        for (Map.Entry<Long, CompletableFuture<ChunkSnapshot>> en : tasks.entrySet()) {
+            out.put(en.getKey(), SchedulerCompat.await(en.getValue(), REGION_CALL_TIMEOUT_MS, "glass audit chunk snapshot"));
         }
         return out;
     }

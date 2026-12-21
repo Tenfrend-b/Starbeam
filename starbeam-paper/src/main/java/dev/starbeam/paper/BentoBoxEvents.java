@@ -1,5 +1,6 @@
 package dev.starbeam.paper;
 
+import dev.starbeam.paper.compat.ServerCompat;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -42,13 +43,15 @@ public final class BentoBoxEvents implements Listener {
                 + " -> scheduling region lifecycle update");
         // Give blueprint paste / deletion cleanup a few ticks to finish, then rebuild the complete
         // resident baseline from the actual world. Queries are PENDING during the resync.
-        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+        // Global region scheduler on Folia (RegionService routes every world read to the owning
+        // region thread), the normal BukkitScheduler elsewhere.
+        plugin.scheduler().runLater(() -> {
             try {
                 String result = service.onBentoIslandEvent(reasonName, worldName, islandId);
                 plugin.getLogger().info("BentoBox region update (" + reasonName + "): " + result);
             } catch (StarbeamService.RegionLayoutException e) {
                 plugin.getLogger().severe("BentoBox region layout became invalid; server shutdown requested: " + e.getMessage());
-                if (!plugin.getServer().isStopping()) {
+                if (!ServerCompat.isStopping(plugin.getServer())) {
                     plugin.getServer().shutdown();
                 }
             } catch (Throwable t) {

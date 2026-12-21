@@ -124,8 +124,9 @@ Starbeam 的判定与维护流程：
 - **查询数据**：`GroupInfo(regionId, id, verdict, size)`；`SealQueryResult` 提供 `groupsTouching`，表示非 A 可通行格接触的群 id；引擎 `SealQueryResult.Current` 用不透明代表格 `firstCell` 标识群。`PENDING` reason 为既有集合，如 `STALE_REVISION`；`TOPOLOGY_PENDING` 与 `BOUNDARY_PENDING` 是未启用的设计选项。
 - **归档**：`.sbm` v2 二进制星图归档与独立群存档 **v2**，格式为 `#STARBEAM-GROUP-ARCHIVE v2`。群存档保存 A 成员、页拓扑记录、规范 `EDGE` 与可选 B 段，绑定 epoch、policy、world、origin 与尺寸；原子写、严格校验、warm-load、关服自动保存，支持可变 X/Y/Z 尺寸。
 - **事件输入**：Bukkit 方块事件、CoreProtect pre-log 桥与外部通知；FAWE/WorldEdit、异步批处理或自定义机制修改世界后，可用 `notifyBlockChanged(s)` 提交受影响坐标。
-- **共享桥模块**：`starbeam-bridge` 提供 `SyncCoalescer`、`FlushPolicy`、`WorldKey`，由 Paper 插件与无服务端宿主 `starbeam-standalone` 共用同一份实现。
-- **文档与测试**：架构见 [docs/10](docs/10-v1.1-architecture.md)、[docs/12](docs/12-round2-algorithms.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)；使用与集成见 [GUIDE.md](GUIDE.md)；实现记录见 [IMPLEMENTATION.md](IMPLEMENTATION.md)；维护与发版见 [MAINTAINING.md](MAINTAINING.md)。仓库共 **172** 个自动测试。
+- **共享桥模块**：`starbeam-bridge` 提供 `SyncCoalescer`、`FlushPolicy`、`WorldKey`，由 Paper 插件、无服务端宿主 `starbeam-standalone` 与各平台适配器共用同一份实现。
+- **共享服务层与多平台**：`starbeam-platform` 提供多区域与路由、区域配置、完整方块事件桥、接管 oracle、完整命令服务、群存档 v2 与 `.sbm`、审计、逐次性能追踪、i18n、玻璃房审计与可视化数据；Sponge、Fabric、Forge、NeoForge 适配器完整接入，Bukkit 系由 Paper 插件提供同等功能与 API。外部模组/插件通过各平台的 `StarbeamAPI` 或平台 API 注册接管者、查询、通知与接管状态。
+- **文档与测试**：架构见 [docs/10](docs/10-v1.1-architecture.md)、[docs/12](docs/12-round2-algorithms.md)、[ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)；使用与集成见 [GUIDE.md](GUIDE.md)；实现记录见 [IMPLEMENTATION.md](IMPLEMENTATION.md)；维护与发版见 [MAINTAINING.md](MAINTAINING.md)。仓库共 **213** 个自动测试。
 
 ---
 
@@ -184,12 +185,13 @@ policy:
 ### 环境与兼容性
 
 - **主目标平台**：Paper，当前版本 **1.1**；Paper 1.20.1 为主要验证基准，Java 17。
-- **Bukkit 系分发**：同一个 Bukkit 系通用 jar 按 MC 版本覆盖 Paper、Spigot、Bukkit、Purpur、Folia；Folia 使用反射调度适配，属于尽力支持。
-- **其他平台分发**：Sponge、Fabric、Forge、NeoForge 提供独立适配器，基于纯 Java 引擎与 `starbeam-platform` 宿主 API，支持接管模式与桥接 API；属于非 Paper 分发版本，不保证全部功能或实机验证。
+- **Bukkit 系分发**：同一个 Bukkit 系通用 jar 按 MC 版本覆盖 Paper、Spigot、Bukkit、Purpur、Folia；Folia 的 world 读写按坐标路由到 owning region thread，已实机验证完整流程。
+- **其他平台分发**：Sponge、Fabric、Forge、NeoForge 提供独立适配器，与 Paper 共用纯 Java 引擎与 `starbeam-platform` 完整服务层，支持多区域、完整命令集、群存档与 `.sbm`、审计、逐次性能追踪、接管模式与可视化；平台差异只在世界读写、事件、调度、命令发送与粒子等宿主层。Paper 生态专属的 BentoBox/CoreProtect/`island` 集成不适用于其他平台。
 - **MC 版本**：支持 1.20.1、1.20.4、1.20.6、26.1.x（以 26.1.2 构建）、26.2、26.3；1.21.x 暂不支持。Java 要求：1.20.1/1.20.4 为 17，1.20.6 为 21，26.x 为 25。各平台实际覆盖的版本、对应 jar 与验证范围见 [dist/PLATFORMS.md](dist/PLATFORMS.md)。
 - 可选集成：BentoBox/BSkyBlock 按岛绑定，CoreProtect CE 补充事件源；两者以 `provided` 方式编译，不随 jar 分发。
 - 归档：群存档 v2 与 `.sbm` v2 为当前格式；旧版 v1 群存档被明确拒绝，需要从 `.sbm` 或真实世界重建，暂无离线 v1→v2 迁移工具。群 id 在变更后重新分配，不保证跨 revision 稳定。
 - 区域为轴对齐世界坐标盒；跨区域边界的连通空间不会合并到同一群。
+- **实机验证范围**：Paper 1.20.1、Folia 1.20.1、Sponge 1.20.6、Fabric 1.20.1、Forge 1.20.1 与 NeoForge 6 个版本已完成实机验证；其余平台/版本完成编译、单测与结构校验，详见 [dist/PLATFORMS.md](dist/PLATFORMS.md)。
 
 ---
 
@@ -314,7 +316,7 @@ Starbeam 的工作原理与其他插件不同：它先**寻找可能成为气密
 - **事件覆盖依赖**：模组周期全扫天然看到最新世界；Starbeam 需要 Bukkit 事件、CoreProtect 或 `notifyBlockChanged(s)`。绕过所有通知的修改在重扫或加载时才被看见。
 - **冷启动**：首次加载区域需要完整世界扫描；大区域可能触发 Paper Watchdog。`.sbm` warm-load 与懒加载、卸载可以缓解，冷启动仍比模组重。
 - **内存**：Starbeam 用常驻内存换取更新速度；小房间、少量机器时模组更省。1024³ 稠密页的理论上限约 9 GiB，不能保证任意 1024³ 高密度形状都在 2 GB heap 内运行。
-- **平台覆盖与活动结构**：以 Paper 为主要目标，同时提供 Bukkit 系通用 jar 与 Sponge、Fabric、Forge、NeoForge 适配器；均面向固定世界坐标区域，不跟随 Create 移动 contraption。非 Paper 平台属于分发适配，不保证全部功能与实机验证。
+- **平台覆盖与活动结构**：以 Paper 为主要目标，同时提供 Bukkit 系通用 jar 与 Sponge、Fabric、Forge、NeoForge 适配器；各平台共享同一套引擎与完整服务层功能，均面向固定世界坐标区域，不跟随 Create 移动 contraption。Paper 专属的 BentoBox/CoreProtect/`island` 集成不适用于其他平台。
 - **星封与物理封闭的语义差异**：星封按六向视线定义，不保证 flood fill 封闭；可能出现在 A 中但 flood 可通外部的 OPEN 格。需要严格物理封闭时，可结合 `/starbeam glass` 的 flood 审计。
 
 Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法上限的局部氧气服务；Starbeam 解决整片区域的实时增量密封索引与可编程查询。它在持续编辑的大空间、多房间、多岛和 API 场景中提供不同能力；在逐面几何、氧气玩法、零冷启动与整合包平台方面，模组方案更直接。

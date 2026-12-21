@@ -65,8 +65,9 @@ public final class CoreProtectBridge implements Listener {
             // world (the authoritative state) and lets the runtime submit the target delta.
             // On the main thread the trigger joins the event bridge's coalescing pending set:
             // backlogged regions keep/merge the position and diff the final world once quiescent.
-            plugin.getServer().getScheduler().runTask(plugin,
-                    () -> service.queueWorldSync(java.util.List.of(new int[]{x, y, z})));
+            // Next-tick global task (on Folia the GlobalRegionScheduler can be called from this
+            // async CoreProtect thread; elsewhere this is BukkitScheduler#runTask).
+            plugin.scheduler().run(() -> service.queueWorldSync(java.util.List.of(new int[]{x, y, z})));
             applied++;
         } catch (Throwable t) {
             ignored++;

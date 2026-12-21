@@ -19,6 +19,10 @@ platforms/_scaffold/
 platforms/**/.cache/
 platforms/**/.jdk/
 platforms/**/.gradle/
+platforms/**/.gradle-home*/
+platforms/**/.gradle-native/
+platforms/**/.maven/
 platforms/**/build/
 platforms/**/run/
 platforms/**/target/
+platforms/**/v*/run/

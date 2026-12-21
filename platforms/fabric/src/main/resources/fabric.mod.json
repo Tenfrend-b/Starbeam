@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "starbeam",
+  "version": "${version}",
+  "name": "Starbeam",
+  "description": "Starbeam 1.1 airtight-enclosure engine embedded through the shared starbeam-platform service: multi-region overworld/dimension hosts, full block-write coverage via a LevelChunk.setBlockState Mixin plus event/watcher fallbacks, /starbeam admin commands (status/groups/set/break/build/audit/save/archive/sbm/regions/oracle/perf/glass/viz/...), group archives v2 and .sbm, glass-house audit and particle visualization, perf tracking, i18n, and the StarbeamFabric API with takeover oracles.",
+  "authors": [
+    "Starbeam"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.starbeam.fabric.StarbeamFabricMod"
+    ]
+  },
+  "mixins": [
+    "starbeam.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_dep}",
+    "minecraft": "${mc_dep}",
+    "java": ">=${java_dep}",
+    "fabric-api": ">=${fabric_api_dep}"
+  },
+  "custom": {
+    "starbeam:target": {
+      "minecraft": "${mc_version}",
+      "fabricApi": "${fabric_api_version}",
+      "fabricLoader": "${loader_version}"
+    }
+  }
+}

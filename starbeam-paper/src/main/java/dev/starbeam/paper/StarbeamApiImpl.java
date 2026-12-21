@@ -315,12 +315,12 @@ final class StarbeamApiImpl implements StarbeamAPI {
         // (an unloaded region is rebuilt from the real world when loaded again). On the main thread
         // the positions join the listener's coalescing pending set, so a backlogged worker never
         // loses them (they are merged and diffed once the region is quiescent).
-        plugin.getServer().getScheduler().runTask(plugin, () -> service.queueWorldSync(coords));
+        plugin.scheduler().run(() -> service.queueWorldSync(coords));
     }
 
     @Override
     public void requestResync() {
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        plugin.scheduler().run(() -> {
             plugin.getLogger().info("API requestResync -> rebuilding loaded region baselines");
             service.rebuildBaseline();
         });
