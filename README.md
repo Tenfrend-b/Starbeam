@@ -185,7 +185,7 @@ policy:
 
 ## 大跨度与高性能实测
 
-> 最新速查：[ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。完整报告：[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) 与 [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)。优势边界：[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。算法：[docs/12-round2-algorithms.md](docs/12-round2-algorithms.md)。
+> 最新速查：[ROUND2_PERF_SUMMARY.md](../benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。完整报告：[ROUND2_BENCH.md](../benchmark-suite/results/v1.1/ROUND2_BENCH.md) 与 [SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)。能力边界：[DEGRADATION.md](../benchmark-suite/results/v1.1/DEGRADATION.md)。算法：[docs/12-round2-algorithms.md](docs/12-round2-algorithms.md)。
 
 **读数方式**：表中 **p50 / p95 / p99 是单次玩家放置或破坏方块的操作耗时**，单位 ms；**总耗时是 n 次操作累计的流程时间，不是一次卡顿**。逐块流程的每次平均等于总耗时除以 n。整批操作单独标明，一行是一次完整批次的耗时；总耗时对应 n 批或 n 步。以下数据来自最终引擎 `SealEngine.java` SHA256 `31E58568…D206` 的纯 Java 探针，官方 17 形状摆放；`shell200` 是边长 200 格的正立方体空壳，使用 208³ 域、2,197 页与约 2,366 个本地块，A=7,762,392，1 群。数据在共享机器上采集，样本数与负载见报告；`verify` 与 oracle 不计入耗时。
 
@@ -287,7 +287,7 @@ policy:
 
 Starbeam 的工作原理与其他插件不同：它先**寻找可能成为气密结构的区域**，再在这些区域上做气密性验证并长期维护。多数太空模组直接从机器或气源出发做洪水探测。Starbeam 在部分情况下也使用与模组相似的洪水算法；由于预先确定了气密性可能存在的区域，洪水始终在稳定、可预期的预算内。本插件使用洪水算法时会优先对一个页内的连通块进行拓扑探测。如果一个块内只含有一个空腔，就会使用**高级洪水**：向四周一次性传播，相当于整个空腔的洪水；在大跨度建筑下，这非常高效地增加了洪水的传播效率。官方 17 形状的几何探针中，99.968% 的非空页只含有一个空腔，覆盖 99.994% 的星封空气；边长 200 格的正立方体空壳把 7,762,392 格星封空气归约为 2,197 个页。这种面向候选区域的洪水合并，极大提升了探测效率。
 
-### Starbeam 的优势
+### Starbeam 的特点
 
 - **面向超大跨度结构**：边长 200 格的正立方体空壳有 7.76M A 格，由 16³ 页内的 ownership block 与块图维护；整面隔墙逐块砌 39,204 步总 1.58 s，快否定命中 99.57%；室内单格 A−1 p50 0.043 ms、门洞关闭 2.85 ms、单管截面切断 0.184 ms。
 - **全区域、任意位置、多群**：不依赖制氧机；同一区域可有任意多个互不相连的房间、管道、夹层；`groups()` 列出全部群。
