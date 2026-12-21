@@ -1,0 +1,51 @@
+# Starbeam 1.1 standalone example scenario (run with: java -jar Starbeam-1.1-standalone.jar run examples/scenario.txt)
+# World is 64^3, one region r0, room side 9 at (32,32,32): shell 386 blocks, interior A=343.
+
+status
+room 32 32 32 9
+query 32 32 32
+groups
+
+# Event-style break through the tick bridge: pending at tick 1, submitted on tick 1, applied by the worker.
+break 32 32 36
+tick
+drain
+query 32 32 32
+verify
+
+# Restore through the bridge.
+place 32 32 36
+tick
+drain
+query 32 32 32
+verify
+
+# Hold the runtime worker: an accepted batch stays queued, so API queries are PENDING.
+pause r0
+break 28 32 32
+tick
+query 32 32 32
+drain 1200
+resume r0
+tick
+drain
+query 32 32 32
+
+# Archive round trip (save writes groups.tsv + world.sbm into --work-dir or save <dir>).
+save
+destroy 32 32 32 9
+query 32 32 32
+load
+query 32 32 32
+verify
+
+# Stepwise per-block build/destroy, then a batch and an event-stress loop.
+stepbuild 32 32 32 9
+query 32 32 32
+stepdestroy 32 32 32 9
+query 32 32 32
+batch 500 7
+stress 200 3
+status
+groups
+quit

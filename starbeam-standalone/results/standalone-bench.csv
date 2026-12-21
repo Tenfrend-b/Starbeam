@@ -1,0 +1,25 @@
+scope,phase,ops,total_ms,ops_per_s,p50_ms,p95_ms,p99_ms,max_ms,engine_ms,batches,toggles,note
+small,baseline,0,0.8672,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,grid=64 room=9 worldCells=262144 regions=1 queue=64 boot=scan+engineIndex+runtimeStart
+small,build_batch,1,7.7322,129.3293,0.0000,0.0000,0.0000,0.0000,4.7609,1,386,toggles=386 changedBlocks=386 A=343 groups=1 sealed=1 verify=1
+small,destroy_batch,1,7.3053,136.8869,0.0000,0.0000,0.0000,0.0000,4.8989,1,386,toggles=386 A=0 groups=0 sealed=0
+small,build_step,386,59.4789,6489.6963,0.1203,0.2605,0.3645,0.5033,18.8205,386,386,one direct batch per block; A=343 groups=1 sealed=1
+small,destroy_step,386,38.8077,9946.4797,0.0556,0.3913,0.5903,0.9965,18.2581,386,386,one direct batch per block; A=0 groups=0 sealed=0
+small,direct_toggle,200,39.1851,5103.9808,0.1868,0.3767,0.4143,0.5370,24.5437,200,200,direct setBlock break+place per wall cell (await applied); sealed=1 A=343
+small,bridge_toggle_baseline,200,278.5611,717.9753,1.4370,2.0729,2.5468,5.5342,31.0844,200,200,event break/place + tick flush + drain each; no backlog; sealed=1 A=343 engineMs=sum(lastApplyNanos)
+small,bridge_toggle_coalesced,201,2.7729,72487.2877,0.0000,0.0000,0.0000,0.0000,0.0000,2,200,worker paused during burst; events=201 distinctPending=100 peakPending=100 enqueuedDelta=101 duplicates=100 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 sealed=1 A=343 pending=0
+small,query,2000,4.5246,442028.0246,0.0013,0.0037,0.0167,0.1256,0.0000,0,0,tryCurrent(local) at room centre -> Current SEALED
+small,verify,1,1.3377,747.5518,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,engine.verify()+oraclePartition; ok=1 A=343 groups=1
+small,archive_save,2,86.6289,23.0870,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,groupsMs=30.74 sbmMs=55.89 groupsBytes=9719 sbmBytes=4832
+small,archive_load,2,113.9385,17.5533,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,sbmMs=42.13 groupsMs=71.81 sealed=1 verify=1 A=343 groups=1
+large,baseline,0,4.6440,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,grid=256 room=17 worldCells=16777216 regions=1 queue=64 boot=scan+engineIndex+runtimeStart
+large,build_batch,1,13.6832,73.0823,0.0000,0.0000,0.0000,0.0000,7.8846,1,1538,toggles=1538 changedBlocks=1538 A=3375 groups=1 sealed=1 verify=1
+large,destroy_batch,1,16.5424,60.4507,0.0000,0.0000,0.0000,0.0000,14.3558,1,1538,toggles=1538 A=0 groups=0 sealed=0
+large,build_step,1538,130.6104,11775.4788,0.0696,0.1325,0.1774,0.6957,28.7571,1538,1538,one direct batch per block; A=3375 groups=1 sealed=1
+large,destroy_step,1538,193.8552,7933.7567,0.0770,0.3319,0.5842,6.2317,89.9916,1538,1538,one direct batch per block; A=0 groups=0 sealed=0
+large,direct_toggle,600,120.3252,4986.4866,0.1444,0.5138,0.7254,1.1000,75.3443,600,600,direct setBlock break+place per wall cell (await applied); sealed=1 A=3375
+large,bridge_toggle_baseline,600,834.7465,718.7811,1.2361,2.2552,2.5456,4.5314,98.4187,600,600,event break/place + tick flush + drain each; no backlog; sealed=1 A=3375 engineMs=sum(lastApplyNanos)
+large,bridge_toggle_coalesced,601,1.3710,438366.1561,0.0000,0.0000,0.0000,0.0000,0.0000,2,600,worker paused during burst; events=601 distinctPending=300 peakPending=300 enqueuedDelta=301 duplicates=300 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 sealed=1 A=3375 pending=0
+large,query,2000,0.9349,2139266.2317,0.0004,0.0006,0.0015,0.0279,0.0000,0,0,tryCurrent(local) at room centre -> Current SEALED
+large,verify,1,12.4992,80.0051,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,engine.verify()+oraclePartition; ok=1 A=3375 groups=1
+large,archive_save,2,21.8440,91.5583,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,groupsMs=11.87 sbmMs=9.97 groupsBytes=77559 sbmBytes=20960
+large,archive_load,2,381.6189,5.2408,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,sbmMs=196.08 groupsMs=185.54 sealed=1 verify=1 A=3375 groups=1
