@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>dev.starbeam</groupId>
+  <artifactId>starbeam-sponge</artifactId>
+  <version>1.1</version>
+  <packaging>jar</packaging>
+
+  <name>Starbeam / Sponge adapter</name>
+  <description>
+    SpongeAPI plugin that embeds the pure-Java starbeam-platform PlatformHost: Sponge world access,
+    block-change notifications, a server tick task, StarbeamPlatformAPI exposure (static accessor +
+    Sponge service) and the takeover/oracle API.
+  </description>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <maven.compiler.release>17</maven.compiler.release>
+    <spongeapi.version>11.0.0</spongeapi.version>
+    <mc.version>1.20.1</mc.version>
+    <starbeam.version>1.1</starbeam.version>
+    <junit.version>5.12.2</junit.version>
+    <sponge.repo>https://repo.spongepowered.org/repository/maven-public/</sponge.repo>
+  </properties>
+
+  <repositories>
+    <repository>
+      <id>sponge</id>
+      <name>SpongePowered Maven repository (releases + snapshots)</name>
+      <url>${sponge.repo}</url>
+      <releases>
+        <enabled>true</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <!-- SpongeAPI is PROVIDED: the Sponge server ships its own matching API implementation. -->
+    <dependency>
+      <groupId>org.spongepowered</groupId>
+      <artifactId>spongeapi</artifactId>
+      <version>${spongeapi.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Embedded pure-Java runtime (starbeam-platform + transitively starbeam-engine/starbeam-core),
+         shaded below. Build/install those reactor modules first: see build.ps1 or README.md. -->
+    <dependency>
+      <groupId>dev.starbeam</groupId>
+      <artifactId>starbeam-platform</artifactId>
+      <version>${starbeam.version}</version>
+    </dependency>
+    <!-- YAML parsing for config.yml. SpongeAPI 11 exposes SnakeYAML transitively, but the newer
+         SpongeAPI snapshots exclude it from the compile classpath; the Sponge server ships its own
+         copy at runtime, so declare it provided (never shaded) for a consistent build. -->
+    <dependency>
+      <groupId>org.yaml</groupId>
+      <artifactId>snakeyaml</artifactId>
+      <version>2.2</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>Starbeam-${starbeam.version}-sponge-mc${mc.version}</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>${maven.compiler.release}</release>
+          <encoding>${project.build.sourceEncoding}</encoding>
+          <parameters>true</parameters>
+          <!-- SpongeAPI ships a javax.annotation.processing.Processor; we do not need it. -->
+          <proc>none</proc>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+        <configuration>
+          <useModulePath>false</useModulePath>
+          <trimStackTrace>false</trimStackTrace>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Implementation-Title>Starbeam Sponge Adapter</Implementation-Title>
+              <Implementation-Version>${starbeam.version}</Implementation-Version>
+              <Starbeam-Minecraft>${mc.version}</Starbeam-Minecraft>
+              <Starbeam-SpongeAPI>${spongeapi.version}</Starbeam-SpongeAPI>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <includes>
+                  <include>dev.starbeam:starbeam-platform</include>
+                  <include>dev.starbeam:starbeam-engine</include>
+                  <include>dev.starbeam:starbeam-core</include>
+                  <include>dev.starbeam:starbeam-bridge</include>
+                </includes>
+              </artifactSet>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>module-info.class</exclude>
+                    <exclude>META-INF/versions/*/module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                  <manifestEntries>
+                    <Implementation-Title>Starbeam Sponge Adapter</Implementation-Title>
+                    <Implementation-Version>${starbeam.version}</Implementation-Version>
+                    <Starbeam-Minecraft>${mc.version}</Starbeam-Minecraft>
+                    <Starbeam-SpongeAPI>${spongeapi.version}</Starbeam-SpongeAPI>
+                  </manifestEntries>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- Default build: plain `mvn package` targets MC 1.20.1 (API 11.0.0), Java 17 bytecode. -->
+    <profile>
+      <id>mc1.20.1</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <properties>
+        <mc.version>1.20.1</mc.version>
+        <spongeapi.version>11.0.0</spongeapi.version>
+        <maven.compiler.release>17</maven.compiler.release>
+      </properties>
+    </profile>
+    <profile>
+      <id>mc1.20.4</id>
+      <properties>
+        <mc.version>1.20.4</mc.version>
+        <spongeapi.version>11.0.0</spongeapi.version>
+        <maven.compiler.release>17</maven.compiler.release>
+      </properties>
+    </profile>
+    <profile>
+      <id>mc1.20.6</id>
+      <properties>
+        <mc.version>1.20.6</mc.version>
+        <spongeapi.version>11.0.0</spongeapi.version>
+        <maven.compiler.release>21</maven.compiler.release>
+      </properties>
+    </profile>
+    <profile>
+      <id>mc26.1.2</id>
+      <properties>
+        <mc.version>26.1.2</mc.version>
+        <spongeapi.version>19.0.0-SNAPSHOT</spongeapi.version>
+        <maven.compiler.release>25</maven.compiler.release>
+      </properties>
+    </profile>
+    <profile>
+      <id>mc26.2</id>
+      <properties>
+        <mc.version>26.2</mc.version>
+        <spongeapi.version>20.0.0-SNAPSHOT</spongeapi.version>
+        <maven.compiler.release>25</maven.compiler.release>
+      </properties>
+    </profile>
+    <profile>
+      <id>mc26.3</id>
+      <properties>
+        <mc.version>26.3</mc.version>
+        <spongeapi.version>21.0.0-SNAPSHOT</spongeapi.version>
+        <maven.compiler.release>25</maven.compiler.release>
+      </properties>
+    </profile>
+  </profiles>
+</project>

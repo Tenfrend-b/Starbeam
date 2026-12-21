@@ -1,0 +1,22 @@
+# Oracle takeover + set/break/archive evidence (run after smoke-commands.txt).
+# Builds a fresh stone room5 at the test centre (8,88,8), turns one +X wall block (10,88,8) into GLASS
+# (still a barrier under the default air-only policy), then enables the demo takeover oracle
+# (only STONE is BARRIER) which must open the seal; clearing the oracle restores SEALED.
+starbeam build room5
+starbeam at 8 88 8
+starbeam set 10 88 8 GLASS
+starbeam at 8 88 8
+starbeam oracle demo on
+starbeam at 8 88 8
+starbeam oracle status
+starbeam oracle clear
+starbeam at 8 88 8
+starbeam break 10 88 8
+starbeam at 8 88 8
+starbeam set 10 88 8 STONE
+starbeam at 8 88 8
+starbeam archiveload
+starbeam sbm-load
+starbeam at 8 88 8
+starbeam notify 8 88 8
+starbeam at 8 88 8
