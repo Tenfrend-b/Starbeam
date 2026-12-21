@@ -13,3 +13,12 @@ jupiter-region-archive-backup/
 # local server / secrets
 .env
 rcon-password.txt
+
+# platform adapter local build caches and toolchains (not distributed)
+platforms/_scaffold/
+platforms/**/.cache/
+platforms/**/.jdk/
+platforms/**/.gradle/
+platforms/**/build/
+platforms/**/run/
+platforms/**/target/

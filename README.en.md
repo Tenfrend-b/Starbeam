@@ -25,7 +25,13 @@
 
 ---
 
-Starbeam is a real-time maintenance and verdict engine for **ultra-large-span airtight structures** on Paper 1.20.1. It combines a **resident StarMap with dynamic air groups** to maintain an entire world region through single-block incremental updates, answer **whether the air at any coordinate is fully enclosed**, and give other plugins query, region management, takeover classification, visualisation, audit and performance-tracking capabilities. It pursues both large span and high performance: a cube-shaped shell with an edge length of 200 blocks holds 7,762,392 cells of sealed air and needs only 2,197 16³ pages and about 2,366 page-local blocks to maintain; ordinary single-cell edits inside the room have a p50 of about 0.01 to 0.05 ms, and closing a doorway to split the large group takes about 2.85 ms.
+## Acknowledgements
+
+> Thanks to the Starlight team and their Starlight mod. Starlight showed me that the performance cost of sky light can be made very small. That led me to think of the six faces along X, Y and Z as a kind of unusual “sky”. This is what guided me to propose the concept of **star-closed air**. From star-closed air I gradually built groups, boundary trees, pages and other concepts; early structures such as boundary trees were not carried into the current version because their performance was not good enough. But it was Starlight that gave this project its initial direction. My sincere thanks to the Starlight team and their work: their effort sparked the original inspiration. Without Starlight, there would be no Starbeam.
+
+---
+
+Starbeam is a real-time maintenance and verdict engine for **ultra-large-span airtight structures** across the Minecraft ecosystem, with Paper as its primary target: it combines a **resident StarMap with dynamic air groups** to maintain an entire world region through single-block incremental updates, answer **whether the air at any coordinate is fully enclosed**, and give other plugins query, region management, takeover classification, visualisation, audit and performance-tracking capabilities. It pursues both large span and high performance: a cube-shaped shell with an edge length of 200 blocks holds 7,762,392 cells of sealed air and needs only 2,197 16³ pages and about 2,366 page-local blocks to maintain; ordinary single-cell edits inside the room have a p50 of about 0.01 to 0.05 ms, and closing a doorway to split the large group takes about 2.85 ms.
 
 The question it answers is “**which air in this region belongs to which sealed group, and is that group airtight right now?**” Buildings can be added block by block, opened, blown up, demolished or redecorated; Starbeam keeps the index current and returns answers with explicit freshness semantics.
 
@@ -34,6 +40,7 @@ Starbeam’s core idea is to **maintain an airtightness structure**: first find 
 ## Contents
 
 - [A note from the author](#a-note-from-the-author)
+- [Acknowledgements](#acknowledgements)
 - [How it works](#how-it-works)
 - [Where Starbeam fits best: worlds whose StarMap is mostly empty](#where-starbeam-fits-best-worlds-whose-starmap-is-mostly-empty)
 - [Features](#features)
@@ -176,7 +183,10 @@ policy:
 
 ### Requirements and compatibility
 
-- Paper **1.20.1**, Java **17**; current version **1.1**.
+- **Primary target**: Paper, current version **1.1**; Paper 1.20.1 is the main verification baseline on Java 17.
+- **Bukkit-family distribution**: one universal Bukkit-family jar per MC version covers Paper, Spigot, Bukkit, Purpur and Folia; Folia uses a reflective scheduler adapter and is best-effort.
+- **Other platform distributions**: Sponge, Fabric, Forge and NeoForge have separate adapters built on the pure-Java engine and the `starbeam-platform` host API, with takeover mode and bridge APIs. These are non-Paper distributions; full feature parity and live runtime verification are not guaranteed.
+- **MC versions**: 1.20.1, 1.20.4, 1.20.6, 26.1.x (built as 26.1.2), 26.2 and 26.3 are supported; 1.21.x is not included for now. Java requirements: 17 for 1.20.1/1.20.4, 21 for 1.20.6, 25 for 26.x. See [dist/PLATFORMS.md](dist/PLATFORMS.md) for the platform/version matrix, jars and verification scope.
 - Optional integrations: BentoBox/BSkyBlock for per-island binding and CoreProtect CE as an extra event source. Both are compile-time `provided` dependencies and are not bundled in the jar.
 - Archives: group archive v2 and `.sbm` v2 are the current formats. Older v1 group archives are rejected explicitly and must be rebuilt from `.sbm` or the real world; no offline v1→v2 migration tool exists. Group ids are reassigned after changes and are not stable across revisions.
 - Regions are axis-aligned world-coordinate boxes; connected space across a region boundary is not merged into one group.
@@ -292,7 +302,7 @@ Starbeam’s working principle differs from other plugins: it first **finds regi
 - **Built for ultra-large-span structures**: a cube-shaped shell with an edge length of 200 blocks has 7.76M A cells, maintained through ownership blocks in 16³ pages and the block graph. A 39,204-step block-by-block partition wall build takes 1.58 s in total with a 99.57% fast-negation hit rate; interior A−1 p50 0.043 ms, doorway close 2.85 ms, single-pipe cross-section cut 0.184 ms.
 - **Whole region, any position, many groups**: no oxygen machine is required; one region can contain any number of disconnected rooms, ducts and cavities; `groups()` lists them all.
 - **Freshness and explicit state**: revision/epoch freshness gates; `PENDING` explicitly means the answer has not caught up; backlog coalesces to the final state and never diffs a stale StarMap.
-- **Programmable and extensible**: Paper plugin API, multiple regions, archives, takeover oracle, visualisation, audits and per-edit tracking; not limited to oxygen machines.
+- **Programmable and extensible**: Paper plugin API, platform-host API, multiple regions, archives, takeover oracle, visualisation, audits and per-edit tracking; not limited to oxygen machines.
 - **Idle cost**: no periodic scans when nothing changes, so there is no ongoing CPU cost; however, the StarMap, group index and page structures stay resident in memory, which increases memory usage.
 
 Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](../benchmark-suite/results/kernel-mincap-all/REPORT.md).
@@ -304,7 +314,7 @@ Mod-side data and the full comparison are in [kernel-mincap-all/REPORT.md](../be
 - **Event coverage dependency**: mods see the latest world through periodic full scans; Starbeam needs Bukkit events, CoreProtect or `notifyBlockChanged(s)`. Edits that bypass every notification are noticed only on rescan or load.
 - **Cold start**: the first load of a region needs a full world scan, and large regions may trigger Paper’s Watchdog. `.sbm` warm-load, lazy loading and unloading help, but cold start is still heavier than a mod.
 - **Memory**: Starbeam trades resident memory for update speed; a mod uses less for small rooms and few machines. A dense 1024³ has a theoretical ceiling around 9 GiB, so arbitrary dense 1024³ shapes are not guaranteed to fit a 2 GB heap.
-- **Platform and moving structures**: a Paper plugin, not a Forge/NeoForge mod; it works on fixed world-coordinate regions and does not follow Create moving contraptions.
+- **Platform coverage and moving structures**: Paper is the primary target, with a universal Bukkit-family jar and Sponge, Fabric, Forge and NeoForge adapters; all work on fixed world-coordinate regions and do not follow Create moving contraptions. Non-Paper platforms are distribution adapters; full feature parity and live runtime verification are not guaranteed.
 - **Star closure vs physical enclosure**: star closure is defined by six-direction sight lines and does not guarantee flood-fill enclosure; A cells can belong to an OPEN group reachable from outside. For strict physical enclosure, combine with the flood audit of `/starbeam glass`.
 
 Starbeam and space mods have different responsibilities: mods typically solve local oxygen service with machines and gameplay caps; Starbeam solves real-time incremental airtightness indexing and programmable queries for a whole region. It brings different capabilities to continuously edited large spaces, multi-room builds, multiple islands and API-driven gameplay; mods are more direct for per-face geometry, oxygen gameplay, zero cold start and modpack platforms.
@@ -394,6 +404,8 @@ starbeam/
 ├── starbeam-bridge/                               # pure Java shared bridge: SyncCoalescer / FlushPolicy / WorldKey
 ├── starbeam-standalone/                           # headless host, virtual world, CLI, bench, geometries, extreme
 ├── starbeam-paper/                                # Paper plugin: regions, events, API, visualisation, audits, tracking, i18n
+├── starbeam-platform/                             # platform-neutral host API, tick-driven runtime, takeover oracle and local bridge
+├── platforms/                                     # Sponge / Fabric / Forge / NeoForge adapter sources and build scripts
 ├── starbeam-core/ starbeam-seal/ starbeam-reference/   # early contracts and reference implementations
 └── pom.xml
 ```
