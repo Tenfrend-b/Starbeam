@@ -173,7 +173,7 @@ policy:
 
 ## 典型性能数据
 
-> **1.1 最终实测（引擎）**：[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C…E17E1F7`、mtime 13:32:20；`V11Bench`；`perf.csv` **925 行、0 failures**、57.2 s；Windows 11 / 16 逻辑 CPU / Java 21.0.4 / `-Xmx3G -XX:+UseSerialGC`；200³ 壳在 1024³ 域 base 0，**不是** 1.0 `EngineBench` 的居中摆放）。**1.1 实机 smoke**：[live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1；最终 jar 13:40:34）。几何统计见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。**1.0 数字来自不同时间/探针/域摆放，仅作量级参考，不是同条件 A/B。** 完整表格、逐次值、计数器、方法与局限以 PERF.md 为准；下面是摘要。
+> **1.1 最终实测（引擎）**：[PERF.md](../benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C…E17E1F7`、mtime 13:32:20；`V11Bench`；`perf.csv` **925 行、0 failures**、57.2 s；Windows 11 / 16 逻辑 CPU / Java 21.0.4 / `-Xmx3G -XX:+UseSerialGC`；200³ 壳在 1024³ 域 base 0，**不是** 1.0 `EngineBench` 的居中摆放）。**场景说明**：[SCENARIOS.md](../benchmark-suite/results/v1.1/SCENARIOS.md)（房间、改动与体积：每一种形状是什么、玩家做什么动作、受影响方块与空气体积前后、模组对照与待补表）。**1.1 实机 smoke**：[live-smoke/REPORT.md](../benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1；最终 jar 13:40:34）。几何统计见 [PAGE_TOPOLOGY.md](../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。**1.0 数字来自不同时间/探针/域摆放，仅作量级参考，不是同条件 A/B。** 完整表格、逐次值、计数器、方法与局限以 PERF.md 为准；下面是摘要。
 
 ### 200³ 壳（A=7,762,392；1 群）— 与 1.0 参考的量级对照
 
