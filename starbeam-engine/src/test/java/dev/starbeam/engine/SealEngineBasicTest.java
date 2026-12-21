@@ -23,8 +23,8 @@ class SealEngineBasicTest {
         assertEquals(6, b.size);
         assertEquals(6, b.barrier);
         assertEquals(0, b.passable);
-        assertEquals(p(10, 10, 10), e.rootOf(g));
-        assertTrue(e.anchorOf(g) >= 0);
+        assertEquals(p(10, 10, 10), e.firstCellOf(g));
+        assertEquals(1, e.groupMembers(g).length);
         assertEquals(63, e.map().columnMask(10, 10, 10));
     }
 
@@ -185,7 +185,7 @@ class SealEngineBasicTest {
     }
 
     @Test
-    void v18_rootRemoval_createsCandidatesAndMergesBack() {
+    void v18_centerRemoval_keepsRoomConnected() {
         SealEngine e = empty();
         List<EngineChange> shell = new ArrayList<>();
         for (int x = 0; x <= 3; x++) {
@@ -200,17 +200,15 @@ class SealEngineBasicTest {
         }
         setBatch(e, shell);
         int g = e.groupIds().get(0);
-        // root at the centre (1,1,1); anchor a barrier neighbour (0,1,1)
-        e.testRebuildTree(g, p(1, 1, 1), p(0, 1, 1));
-        assertOk(e);
+        // Delete a corner of the 2x2x2 interior: the seven survivors remain one connected group.
         setBatch(e, List.of(EngineChange.barrier(1, 1, 1)));
         assertEquals(7, e.aCount());
-        assertEquals(1, e.groupIds().size(), "three candidate subtrees must heal via B∩A contacts");
+        assertEquals(1, e.groupIds().size(), "removing one interior cell must not split the room");
         assertSealed(e);
     }
 
     @Test
-    void v29_newAoccupiesRootAnchor_repairsTree() {
+    void v29_newAadjacentToOldA_mergesAndStaysValid() {
         SealEngine e = empty();
         // T3: p=(10,10,10), six barriers at distance 2 along the axes -> A={p}, OPEN.
         for (int d = 0; d < 6; d++) {
@@ -220,22 +218,14 @@ class SealEngineBasicTest {
         }
         assertEquals(1, e.aCount());
         int g = e.groupIds().get(0);
-        long root = e.rootOf(g);
-        long anchor = e.anchorOf(g);
-        assertTrue(root == p(10, 10, 10));
-        assertEquals(p(11, 10, 10), anchor, "first B neighbour +X is the anchor");
         // Make the anchor cell itself star-closed by giving it barriers on the other five sides.
         setBatch(e, List.of(
                 EngineChange.barrier(11, 12, 10), EngineChange.barrier(11, 8, 10),
                 EngineChange.barrier(11, 10, 12), EngineChange.barrier(11, 10, 8)
         ));
-        // Both p and the new cell are A, adjacent -> must be one group, and root's anchor must be valid.
+        // Both p and the new cell are A, adjacent -> must be one group (no root/anchor to repair).
         assertEquals(2, e.aCount());
         assertEquals(1, e.groupIds().size(), "new A cell adjacent to old A must merge");
-        int g2 = e.groupIds().get(0);
-        long anchor2 = e.anchorOf(g2);
-        assertTrue(anchor2 >= 0);
-        assertFalse(e.isA(anchor2), "root anchor must not be an A cell after repair");
         assertOk(e);
     }
 

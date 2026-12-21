@@ -111,11 +111,11 @@ public final class EngineBench {
                 r.opNames.add(name);
                 if (verbose) {
                     System.out.println(String.format(Locale.ROOT,
-                            "%-24s %8.3f ms  toggles=%d A+%d A-%d split=%d merges=%d reroot=%d groups=%d"
-                                    + " [splitCut=%.1f contactScan=%.1f merge=%.1f addBuild=%.1f]",
+                            "%-24s %8.3f ms  toggles=%d A+%d A-%d splitAttempts=%d splits=%d merges=%d groups=%d"
+                                    + " [floods=%d visitedCells=%d visitedPages=%d bulkComps=%d rebuiltPages=%d]",
                             name, ns / 1_000_000.0, br.actualToggles, br.addedA, br.removedA, br.splitAttempts,
-                            br.merges, br.rerootSteps, br.groupsAfter, br.splitCutNanos / 1e6,
-                            br.contactScanNanos / 1e6, br.mergeNanos / 1e6, br.additionNanos / 1e6));
+                            br.splits, br.merges, br.groupsAfter, br.floodRuns, br.floodVisitedCells,
+                            br.floodVisitedPages, br.floodBulkComponents, br.pagesRebuilt));
                 }
             } catch (Throwable ex) {
                 r.error = name + " at " + x + "," + y + "," + z + ": " + ex;

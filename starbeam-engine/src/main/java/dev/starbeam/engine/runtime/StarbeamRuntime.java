@@ -152,6 +152,11 @@ public final class StarbeamRuntime implements AutoCloseable {
         return queueCapacity;
     }
 
+    /** Current number of queued commands (cheap backlog signal for listener coalescing). */
+    public int queueSize() {
+        return queue.size();
+    }
+
     public long lastApplyNanos() {
         return lastApplyNanos;
     }
@@ -467,15 +472,14 @@ public final class StarbeamRuntime implements AutoCloseable {
                 if (a) {
                     int g = eng.groupOf(localPacked);
                     boolean open = eng.isOpen(g);
-                    long root = eng.rootOf(g);
-                    long anchor = eng.anchorOf(g);
+                    long firstCell = eng.firstCellOf(g);
                     return new SealQueryResult.Current(open ? "OPEN" : "SEALED", null, app, acc, pub.epoch(),
-                            g, root, anchor, eng.sizeOf(g), true, barrier, hit, allSix, new int[0], pub.revision());
+                            g, firstCell, eng.sizeOf(g), true, barrier, hit, allSix, new int[0], pub.revision());
                 }
                 int[] touching = eng.groupsTouching(localPacked);
                 // Non-A: docs/04 point table. BARRIER -> TARGET_NOT_PASSABLE; PASSABLE non-A -> NOT_STAR_CLOSED.
                 String reason = barrier ? "TARGET_NOT_PASSABLE" : "NOT_STAR_CLOSED";
-                return new SealQueryResult.Current("OPEN", reason, app, acc, pub.epoch(), -1, -1L, -1L, 0,
+                return new SealQueryResult.Current("OPEN", reason, app, acc, pub.epoch(), -1, -1L, 0,
                         false, barrier, hit, allSix, touching, pub.revision());
             } catch (Throwable t) {
                 return new SealQueryResult.Unavailable("INCONSISTENT_SNAPSHOT", app, acc, pub.epoch());

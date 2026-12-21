@@ -10,11 +10,11 @@ import java.util.Random;
 import static dev.starbeam.engine.EngineTestSupport.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Random differential tests against the independent BFS partition oracle + tree verification. */
+/** Random differential tests against the independent BFS partition oracle + structural verification. */
 class SealEngineRandomTest {
 
     @Test
-    void randomTogglesInSmallRegion_matchOracleAndTreeInvariants() {
+    void randomTogglesInSmallRegion_matchOracleAndStructuralInvariants() {
         Random rnd = new Random(0x5EA1BEEFL);
         for (int trial = 0; trial < 25; trial++) {
             SealEngine e = empty();

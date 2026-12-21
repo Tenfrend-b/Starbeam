@@ -3,98 +3,486 @@ package dev.starbeam.engine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * Binary seal-group engine with tree-driven splits/merges (ADR-006, ADR-009).
+ * Binary seal-group engine, Starbeam 1.1: <b>tree-free flood / page-topology engine</b>.
+ *
+ * <p><b>Path B prototype — two-level ownership.</b> The A index value is
+ * {@code (blockId << 32) | indexInBlock}: a cell points at a page-local ownership <em>block</em>
+ * (one 6-connected local component of its 16<sup>3</sup> page, see {@link PageBlocks}) and a block
+ * points at its global group ({@code blockOwner}). This is transparent to the public API: the
+ * values and member views are exactly those of the 1.1 engine. The difference is mutation cost:
+ * <ul>
+ *   <li>a true split traverses the block graph (nodes = page-local components, edges = cross-page
+ *       A-A contacts) and re-owns whole blocks; no survivor cell value is rewritten and no member
+ *       list is rebuilt;</li>
+ *   <li>a merge splices per-group block lists and re-points the absorbed blocks' owner;</li>
+ *   <li>only pages whose A set actually changed are re-partitioned (at most 4096 cells/page), and
+ *       cross-page adjacency lists are rebuilt lazily for the pages a flood expands.</li>
+ * </ul>
  *
  * <h2>Data model</h2>
  * <ul>
- *   <li>{@code A} = PASSABLE cells with six-direction HIT. Groups are the 6-connected components of A.</li>
- *   <li>A_tree: every A cell stores {@code armDir} (piston-arm orientation). A stable group has one root
- *       whose arm points to a boundary cell; every other A cell points to its parent A.</li>
- *   <li>A_set: per-group member lists (the "set" view used for all group/member work); B is always
- *       computed from A, never from the tree.</li>
+ *   <li>{@code A} = PASSABLE cells with six-direction HIT. Groups are the 6-connected components of
+ *       A (unchanged from 1.0).</li>
+ *   <li>There is no tree, no root/anchor, no arm direction. Every live group owns a list of
+ *       ownership blocks; each block owns a list of cells. A group's cells are the concatenation
+ *       of its blocks' cell lists.</li>
+ *   <li>Every 16<sup>3</sup> page can lazily maintain its <em>local topology</em>
+ *       ({@link PageTopology}): the 6-connected components of A restricted to that page (1..8
+ *       components), their sizes/labels, and - derived on the fly from labels - cross-page
+ *       adjacency. The ownership partition ({@link PageBlocks}) is always kept for every non-empty
+ *       page; {@link PageTopology} remains the lazily built flood/archive view. Pages with one
+ *       local component are "single cavity" (including partial / edge
+ *       pages); pages with 9+ local components are {@code COMPLEX} and expose no graph nodes
+ *       (floods degrade to per-cell traversal there); pages of small groups are never maintained
+ *       and floods use a cell-level fallback.</li>
  * </ul>
  *
- * <h2>Batch algorithm (primary, path A)</h2>
- * Delete: for every removed A cell x, surviving A neighbours whose arm points to x lose their tree
- * parent; their subtrees become candidate groups. Contacts between candidate/main groups are found by
- * scanning A-A adjacency (the equivalent of B∩A); each contact closure is merged with reroot. Any
- * contact is repaired, so even "false" splits heal. Additions: new A cells first form new trees, then
- * the same B∩A closure decides whether they are independent or merge into existing groups.
+ * <h2>Mutation</h2>
+ * <ul>
+ *   <li><b>A+</b>: find connected components among the newly created A cells; create one group per
+ *       component; scan the new cells' 6-neighbours for A-A contacts and union adjacent groups;
+ *       splice block lists into a preferred base group. No flood, no B materialisation, no page
+ *       topology rebuild (changed pages are just invalidated).</li>
+ *   <li><b>A-</b>: detach removed cells with O(1) swap-removes inside their block's cell list
+ *       (using the old block/index), then re-partition only the pages that lost A cells. Large
+ *       groups detect splits with a <em>block-graph flood</em>: surviving blocks adjacent to
+ *       removed cells are multi-source seeds; cross-page adjacency lists are rebuilt lazily per
+ *       dirty page; union-find over seed classes stops early as soon as all seeds are connected.
+ *       If not all seeds connect, the visited blocks are bucketed into exact components and group
+ *       ids are reassigned per block. Small groups use an exact cell-level BFS fallback.</li>
+ *   <li><b>Mixed batches</b>: all removals/splits are processed first on the post-toggle A state,
+ *       then all additions/merges, inside one synchronized batch. The final partition is exact.</li>
+ * </ul>
  *
- * <p>This is a single-writer mutable engine. The public methods are synchronized so that a reader
- * thread (plugin query) never observes a half-applied batch. Full snapshot/COW and archive layers are
- * built on top of this class.</p>
+ * <h2>B (open/SEALED) is lazy and decoupled</h2>
+ * Split detection reads A only. {@link #isOpen(int)} is evaluated on demand from a cached per-cell
+ * boundary contribution {@code c(p)} (0..6, dense pages) and a per-group open flag; A changes
+ * invalidate only the contributions/groups that can actually be affected. {@code applyChanges}
+ * never scans B. {@link #boundaryOf(int)} is an on-demand diagnostic.
+ *
+ * <p>This is a single-writer mutable engine; public methods are synchronized so a reader thread
+ * never observes a half-applied batch.</p>
  */
 public final class SealEngine {
-    private static final int SMALL = 256;
-    private static final int DIR_NONE = 7;
+    /**
+     * Groups with fewer A cells than this skip maintained page topology; floods for them use an
+ * exact cell-level multi-source BFS over their blocks' cell lists. 4096 is the capacity of one 16^3
+     * page, so every group large enough to span pages (and every 32k/64^3 room where page-level
+     * bulk filling pays off) stays on the maintained path. Tunable constant.
+     */
+    static final int TINY_GROUP_CELLS_DEFAULT = 512;
+    /**
+     * Groups below this many A cells skip maintained page topology and use an exact cell-level BFS.
+     * Tunable via {@code -Dstarbeam.engine.tinyGroupCells=N}; the default 512 keeps tiny rooms
+     * (box5=125, box8=512) on the cheap cell path while box10=1000, net4=2808, sphere9=3071,
+     * box16=4096 and dumbbell=892 use lazy page topology.
+     */
+    static final int TINY_GROUP_CELLS = Integer.getInteger("starbeam.engine.tinyGroupCells", TINY_GROUP_CELLS_DEFAULT);
+    /** Local-component threshold: a page with 1..8 local components is maintained; >=9 is COMPLEX. */
+    static final int MAX_MULTI_COMPONENTS = 8;
+    /**
+     * Fast-negation switch ({@code true} by default): a group that loses exactly one A cell runs
+     * the 26-neighbour non-split witness first; when it succeeds the split flood and the page
+     * re-partition are skipped. Set to {@code false} to force the exact path for A/B measurement
+     * (no counter is reported as a miss while disabled).
+     */
+    public static final String FAST_NEGATION_PROPERTY = "starbeam.engine.fastNegation";
+
     private static final long MISSING = Long.MIN_VALUE;
 
+    private static final long[] PACK_DELTA = {1L, -1L, 1L << 20, -(1L << 20), 1L << 10, -(1L << 10)};
+    /** Local-index deltas for +X,-X,+Y,-Y,+Z,-Z inside a 16^3 page. */
+    private static final int[] LOCAL_DELTA = {1, -1, 256, -256, 16, -16};
+
+    // ------------------------------------------------------------------
+    // fast-negation witness: the 3x3x3 shell around a removed cell (27 slots, centre unused).
+    // Slot index = (dx+1) + 3*(dy+1) + 9*(dz+1); the six face slots have |dx|+|dy|+|dz| = 1.
+    // ------------------------------------------------------------------
+    static final int SHELL_CENTRE = 13;
+    static final long SHELL_FACE_BITS = (1L << 4) | (1L << 10) | (1L << 12) | (1L << 14) | (1L << 16) | (1L << 22);
+    static final long[] SHELL_PACK_OFFSET = new long[27];
+    static final long[] SHELL_ADJ = new long[27];
+
+    static {
+        for (int i = 0; i < 27; i++) {
+            int dx = (i % 3) - 1;
+            int dy = ((i / 3) % 3) - 1;
+            int dz = (i / 9) - 1;
+            SHELL_PACK_OFFSET[i] = dx + ((long) dz << 10) + ((long) dy << 20);
+            long adj = 0L;
+            for (int d = 0; d < 6; d++) {
+                int nx = dx + (d == 0 ? 1 : d == 1 ? -1 : 0);
+                int ny = dy + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                int nz = dz + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                if (nx < -1 || nx > 1 || ny < -1 || ny > 1 || nz < -1 || nz > 1) {
+                    continue;
+                }
+                int ni = (nx + 1) + 3 * (ny + 1) + 9 * (nz + 1);
+                adj |= 1L << ni;
+            }
+            SHELL_ADJ[i] = adj;
+        }
+    }
+
     private final BinaryStarMap map;
-    private final AIndex a;
-    private long[] gRoot = new long[64];
+    private AIndex a;
+    private final int pagesX;
+    private final int pagesZ;
+    private final int pagesTotal;
+    /** Whether single-A- removals of one group try the 26-neighbour fast-negation witness first. */
+    private boolean fastNegationEnabled;
+
+    // ------------------------------------------------------------------
+    // group table (live group iff gSize[g] > 0; its cells are the union of its blocks)
+    // ------------------------------------------------------------------
     private int[] gSize = new int[64];
-    private LongList[] gMembers = new LongList[64];
-    /** Cached group open verdict and whether it is valid for the current batch. */
+    /** Intrusive doubly linked list of ownership blocks per group; -1 = empty. */
+    private int[] gBlockHead = new int[64];
+    private int[] gBlockTail = new int[64];
+    /** Cached group open verdict and whether it is valid for the current state. */
     private boolean[] openValid = new boolean[64];
     private boolean[] openFlag = new boolean[64];
     private int[] freeIds = new int[64];
     private int freeCount;
     private int nextGroupId;
     private int activeGroups;
-    /** Group id that must not be reused while a split is creating candidate groups. */
-    private int avoidGroupId = -1;
-    private boolean avoidSkipped;
+
+    // ------------------------------------------------------------------
+    // Path B prototype: two-level ownership.  cell -> block -> group.
+    //
+    // A block is one local component of one 16^3 page (or, transiently during an A+ batch, a
+    // flat "temp" block holding a freshly created new-cell component before its pages are
+    // re-partitioned).  The high 32 bits of an AIndex value are the block id and the low 32 bits
+    // are the cell's index inside that block's cell list.  Splits and merges only change
+    // blockOwner / splice per-group block lists; cells are never relabelled for them.
+    // ------------------------------------------------------------------
+    private static final int WARM_TOPOLOGY_PAGE_LIMIT =
+            Integer.getInteger("starbeam.engine.warmTopologyPages", 128);
+    private int blockNextId;
+    private int liveBlockCount;
+    private int[] blockOwner = new int[256];
+    private int[] blockPage = new int[256];
+    private LongList[] blockCells = new LongList[256];
+    private int[] blockPrev = new int[256];
+    private int[] blockNext = new int[256];
+    private int[][] blockAdj = new int[256][];
+    private int[] freeBlocks = new int[64];
+    private int freeBlockCount;
+    private int[] blockFloodStamp = new int[256];
+    private int[] blockFloodClass = new int[256];
+    /** Authored page-local ownership partition; null iff page has no A cells. */
+    private final PageBlocks[] pageBlocks;
+    /** Pages whose block adjacency lists are stale (touched page or one of its face neighbours). */
+    private final boolean[] pageAdjDirty;
+    private final LongList dirtyAdjList = new LongList(32);
+    private int dirtyAdjPages;
+    /** Reused scratch for page re-partitioning during applyChanges / baseline build. */
+    private final int[] reblockLabels = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockCells = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockQueue = new int[PageTopology.PAGE_CELLS];
+    private final int[] reblockOffsets = new int[PageTopology.PAGE_CELLS + 1];
+    private final int[] reblockSizes = new int[PageTopology.PAGE_CELLS];
+
+    // ------------------------------------------------------------------
+    // lazy page topology
+    // ------------------------------------------------------------------
+    private final PageTopology[] pageTopo;
+    private final boolean[] pageDirty;
+    private final LongList dirtyTopologyList = new LongList(32);
+    private int dirtyTopologyPages;
+    private int topoSinglePages;
+    private int topoMultiPages;
+    private int topoComplexPages;
+    /** Packed base position (xBase | zBase<<10 | yBase<<20) of each page. */
+    private final long[] pageBase;
+    /** Per-page transient flood token for counting distinct visited pages / complex pages. */
+    private final int[] pageFloodToken;
+    private int floodToken;
+    /** Single-threaded scratch arrays reused by page topology builds. */
+    private final int[] pageLocalScratch = new int[PageTopology.PAGE_CELLS];
+    private final int[] pageBuildQueue = new int[PageTopology.PAGE_CELLS];
+
+    // ------------------------------------------------------------------
+    // metrics / revision
+    // ------------------------------------------------------------------
     private long revision;
     private long totalBatches;
     private long lastBatchNanos;
+    private long lastFlaggedRays;
     private long lastAddedA;
     private long lastRemovedA;
-    private long lastSplitAttempts;
-    private long lastMergeCount;
-    private long lastRerootSteps;
     private long lastFallbackCount;
-    private long lastFlaggedRays;
-    private long lastAnchorRepairs;
-    private long contactEdgesScanned;
-    private long lastOrientVisited;
-    private long lastOrientMaxStack;
-    /** Reusable DFS stack: a 200^3 solid DFS can hold ~4M pending cells; reallocating it per edit
-     * caused repeated multi-MB copies/GC and made later breaks several times slower. */
-    private long[] orientStack = new long[1 << 16];
-    private final int[] pageStack = new int[4096];
-    private final ThreadLocal<int[]> workerPageStack = ThreadLocal.withInitial(() -> new int[4096]);
-    private final ThreadLocal<byte[]> workerOpenTmp = ThreadLocal.withInitial(() -> new byte[4096]);
-    private final ThreadLocal<int[]> workerVisitedList = ThreadLocal.withInitial(() -> new int[4096]);
-    /** Dedicated small pool for page-parallel orientation; keeps server common pool untouched. */
-    private java.util.concurrent.ForkJoinPool orientPool;
+    private long lastSplitAttempts;
+    private long lastSplits;
+    private long lastMergeCount;
+    private long lastFloodRuns;
+    private long lastFloodVisitedCells;
+    private long lastFloodVisitedPages;
+    private long lastFloodBulkComponents;
+    private long lastPagesRebuilt;
+    private long topologyBuilds;
 
-    public synchronized long lastOrientVisited() {
-        return lastOrientVisited;
-    }
-
-    public synchronized long lastOrientMaxStack() {
-        return lastOrientMaxStack;
-    }
+    // merge DSU scratch (group ids are dense enough for array-indexed lazy init)
+    private int[] mParent = new int[64];
+    private int[] mSize = new int[64];
+    private int[] mStamp = new int[64];
+    private int mToken;
+    private int[] mBase = new int[64];
+    private int[] mBaseStamp = new int[64];
+    private int mBaseToken;
 
     public SealEngine(BinaryStarMap map) {
         this.map = map;
+        this.pagesX = map.pagesX();
+        this.pagesZ = map.pagesZ();
+        this.pagesTotal = map.pagesTotal();
         this.a = new AIndex(map);
-        Arrays.fill(gRoot, -1L);
+        this.a.setPageListener(this::pageChanged);
+        this.fastNegationEnabled = Boolean.parseBoolean(System.getProperty(FAST_NEGATION_PROPERTY, "true"));
+        this.pageTopo = new PageTopology[pagesTotal];
+        this.pageDirty = new boolean[pagesTotal];
+        this.pageBase = new long[pagesTotal];
+        this.pageFloodToken = new int[pagesTotal];
+        this.pageBlocks = new PageBlocks[pagesTotal];
+        this.pageAdjDirty = new boolean[pagesTotal];
+        Arrays.fill(gBlockHead, -1);
+        Arrays.fill(gBlockTail, -1);
+        Arrays.fill(blockOwner, -1);
+        Arrays.fill(blockPage, -1);
+        Arrays.fill(blockPrev, -1);
+        Arrays.fill(blockNext, -1);
+        for (int page = 0; page < pagesTotal; page++) {
+            int xb = (page % pagesX) << 4;
+            int rest = page / pagesX;
+            int zb = (rest % pagesZ) << 4;
+            int yb = (rest / pagesZ) << 4;
+            pageBase[page] = BinaryStarMap.pack(xb, yb, zb);
+        }
     }
 
     public BinaryStarMap map() {
         return map;
     }
 
-    /** Per-domain bounds helpers (the static BinaryStarMap.inBounds is the 1024 maximum layout). */
+    /** Enables/disables the single-A- fast-negation witness for subsequent batches. */
+    public synchronized void setFastNegationEnabled(boolean enabled) {
+        this.fastNegationEnabled = enabled;
+    }
+
+    public synchronized boolean fastNegationEnabled() {
+        return fastNegationEnabled;
+    }
+
+    // ------------------------------------------------------------------
+    // basic helpers
+    // ------------------------------------------------------------------
+    /** AIndex value encoding: high 32 bits = tag (block id in steady state), low 32 = index. */
+    private static long encode(int tag, int index) {
+        return ((long) tag << 32) | (index & 0xFFFFFFFFL);
+    }
+
+    private static int tagOf(long v) {
+        return (int) (v >>> 32);
+    }
+
+    private static int indexOf(long v) {
+        return (int) v;
+    }
+
+    /** Owner group of an AIndex value, or -1 for MISSING / a free block. */
+    private int ownerOfValue(long v) {
+        if (v == MISSING) {
+            return -1;
+        }
+        int b = tagOf(v);
+        return (b >= 0 && b < blockOwner.length) ? blockOwner[b] : -1;
+    }
+
+    /** Internal group lookup (no synchronization): -1 when not A. */
+    private int aGroup(long p) {
+        return ownerOfValue(a.get(p, MISSING));
+    }
+
+    private boolean live(int g) {
+        return g >= 0 && g < gSize.length && gSize[g] > 0;
+    }
+
+    private void ensureGroupCapacity(int id) {
+        if (id >= gSize.length) {
+            int old = gSize.length;
+            int newCap = Math.max(id + 1, old + (old >> 1));
+            gSize = Arrays.copyOf(gSize, newCap);
+            gBlockHead = Arrays.copyOf(gBlockHead, newCap);
+            Arrays.fill(gBlockHead, old, newCap, -1);
+            gBlockTail = Arrays.copyOf(gBlockTail, newCap);
+            Arrays.fill(gBlockTail, old, newCap, -1);
+            openValid = Arrays.copyOf(openValid, newCap);
+            openFlag = Arrays.copyOf(openFlag, newCap);
+        }
+    }
+
+    private void ensureBlockCapacity(int id) {
+        int old = blockOwner.length;
+        if (id < old) {
+            return;
+        }
+        int newCap = Math.max(id + 1, old + (old >> 1));
+        blockOwner = Arrays.copyOf(blockOwner, newCap);
+        Arrays.fill(blockOwner, old, newCap, -1);
+        blockPage = Arrays.copyOf(blockPage, newCap);
+        Arrays.fill(blockPage, old, newCap, -1);
+        blockCells = Arrays.copyOf(blockCells, newCap);
+        blockPrev = Arrays.copyOf(blockPrev, newCap);
+        Arrays.fill(blockPrev, old, newCap, -1);
+        blockNext = Arrays.copyOf(blockNext, newCap);
+        Arrays.fill(blockNext, old, newCap, -1);
+        blockAdj = Arrays.copyOf(blockAdj, newCap);
+        blockFloodStamp = Arrays.copyOf(blockFloodStamp, newCap);
+        blockFloodClass = Arrays.copyOf(blockFloodClass, newCap);
+    }
+
+    private int allocGroupId() {
+        int id;
+        if (freeCount > 0) {
+            id = freeIds[--freeCount];
+        } else {
+            id = nextGroupId++;
+        }
+        ensureGroupCapacity(id);
+        return id;
+    }
+
+    private void pushFreeId(int g) {
+        if (freeCount == freeIds.length) {
+            freeIds = Arrays.copyOf(freeIds, freeIds.length * 2);
+        }
+        freeIds[freeCount++] = g;
+    }
+
+    /** Frees a live group id (its block list must already be empty; open cache reset). */
+    private void freeGroup(int g) {
+        if (gBlockHead[g] != -1) {
+            throw new IllegalStateException("freeing group " + g + " while it still owns blocks");
+        }
+        gBlockHead[g] = -1;
+        gBlockTail[g] = -1;
+        gSize[g] = 0;
+        openValid[g] = false;
+        openFlag[g] = false;
+        pushFreeId(g);
+        activeGroups--;
+    }
+
+    // ------------------------------------------------------------------
+    // block table helpers
+    // ------------------------------------------------------------------
+    private void appendBlockToGroup(int g, int b) {
+        int tail = gBlockTail[g];
+        blockOwner[b] = g;
+        blockNext[b] = -1;
+        blockPrev[b] = tail;
+        if (tail >= 0) {
+            blockNext[tail] = b;
+        } else {
+            gBlockHead[g] = b;
+        }
+        gBlockTail[g] = b;
+    }
+
+    /** Unlinks block b from the list of its current owner (does not touch blockOwner). */
+    private void unlinkBlock(int b) {
+        int g = blockOwner[b];
+        int prev = blockPrev[b];
+        int next = blockNext[b];
+        if (prev >= 0) {
+            blockNext[prev] = next;
+        } else if (g >= 0) {
+            gBlockHead[g] = next;
+        }
+        if (next >= 0) {
+            blockPrev[next] = prev;
+        } else if (g >= 0) {
+            gBlockTail[g] = prev;
+        }
+        blockPrev[b] = -1;
+        blockNext[b] = -1;
+    }
+
+    /**
+     * Allocates a block. {@code cells} is adopted (exact-size array) and its length is the block
+     * size. {@code page} is -1 for transient flat temp blocks, otherwise the owning page.
+     */
+    private int newBlock(int page, int owner, long[] cells, int n) {
+        int id;
+        if (freeBlockCount > 0) {
+            id = freeBlocks[--freeBlockCount];
+        } else {
+            id = blockNextId++;
+        }
+        ensureBlockCapacity(id);
+        blockOwner[id] = owner;
+        blockPage[id] = page;
+        blockCells[id] = new LongList(cells, n);
+        blockAdj[id] = null;
+        blockPrev[id] = -1;
+        blockNext[id] = -1;
+        liveBlockCount++;
+        if (owner >= 0) {
+            appendBlockToGroup(owner, id);
+        }
+        return id;
+    }
+
+    private void freeBlock(int b) {
+        if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+            throw new IllegalStateException("freeing dead block " + b);
+        }
+        if (blockOwner[b] >= 0) {
+            unlinkBlock(b);
+        }
+        blockOwner[b] = -1;
+        blockPage[b] = -1;
+        blockCells[b] = null;
+        blockAdj[b] = null;
+        blockPrev[b] = -1;
+        blockNext[b] = -1;
+        liveBlockCount--;
+        if (freeBlockCount == freeBlocks.length) {
+            freeBlocks = Arrays.copyOf(freeBlocks, freeBlocks.length * 2);
+        }
+        freeBlocks[freeBlockCount++] = b;
+    }
+
+    /**
+     * Creates a new group from a freshly found connected cell set. A single transient flat block
+     * owns the cells until the pages touched by the batch are re-partitioned at the end of addA.
+     */
+    private int createGroupFromCells(LongList members, LongList tempBlocks) {
+        int id = allocGroupId();
+        ensureGroupCapacity(id);
+        gBlockHead[id] = -1;
+        gBlockTail[id] = -1;
+        gSize[id] = members.size();
+        openValid[id] = false;
+        openFlag[id] = false;
+        activeGroups++;
+        long[] cells = members.toArray();
+        int b = newBlock(-1, id, cells, cells.length);
+        tempBlocks.add(b);
+        for (int i = 0; i < cells.length; i++) {
+            a.put(cells[i], encode(b, i));
+        }
+        return id;
+    }
+
+    public synchronized long revision() {
+        return revision;
+    }
+
     private boolean inBounds(long p) {
         return map.contains(p);
     }
@@ -103,97 +491,926 @@ public final class SealEngine {
         return map.contains(x, y, z);
     }
 
-    private int pageBaseX(int page) {
-        return (page % map.pagesX()) << 4;
-    }
-
-    private int pageBaseZ(int page) {
-        return ((page / map.pagesX()) % map.pagesZ()) << 4;
-    }
-
-    private int pageBaseY(int page) {
-        return ((page / map.pagesX()) / map.pagesZ()) << 4;
-    }
-
-    public synchronized long revision() {
-        return revision;
+    /**
+     * Domain-aware 6-neighbour, or -1 when the neighbour is outside the map domain.
+     * {@link BinaryStarMap#offset(long, int)} is static and only knows the 1024^3 maximum layout,
+     * so on a variable-sized domain (e.g. 224x320x224) it returns a packed position beyond the
+     * map's real extent instead of -1. Every engine neighbour step must therefore re-check with
+     * {@code map.contains} before indexing pages/AIndex.
+     */
+    private long neighbor(long p, int d) {
+        long q = BinaryStarMap.offset(p, d);
+        return (q >= 0 && map.contains(q)) ? q : -1L;
     }
 
     // ------------------------------------------------------------------
-    // A index encoding: value = (group << 35) | (armDir << 32) | memberIndex
+    // two-level ownership: page partition, reblocking and cross-page adjacency
     // ------------------------------------------------------------------
-    private static long info(int group, int dir, int index) {
-        return ((long) group << 35) | ((long) (dir & 7) << 32) | (index & 0xFFFFFFFFL);
+    /**
+     * Computes the canonical local-component partition of {@code page}'s current A cells into the
+     * reblock scratch arrays. Returns the component count. {@code reblockLabels} is scratch only
+     * (-1 non-A, -2 pending A, >= 0 component index); it is not persisted.
+     */
+    private int computePagePartition(int page) {
+        int cnt = a.collectPageLocals(page, pageLocalScratch);
+        if (cnt == 0) {
+            reblockOffsets[0] = 0;
+            return 0;
+        }
+        int[] labels = reblockLabels;
+        Arrays.fill(labels, -1);
+        for (int i = 0; i < cnt; i++) {
+            labels[pageLocalScratch[i]] = -2;
+        }
+        int[] q = reblockQueue;
+        int compCount = 0;
+        int pos = 0;
+        for (int i = 0; i < cnt; i++) {
+            int start = pageLocalScratch[i];
+            if (labels[start] != -2) {
+                continue;
+            }
+            int c = compCount++;
+            reblockOffsets[c] = pos;
+            int head = 0;
+            int tail = 0;
+            q[tail++] = start;
+            labels[start] = c;
+            while (head < tail) {
+                int li = q[head++];
+                reblockCells[pos++] = li;
+                if ((li & 15) != 15) {
+                    int ni = li + 1;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if ((li & 15) != 0) {
+                    int ni = li - 1;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 15) {
+                    int ni = li + 256;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 0) {
+                    int ni = li - 256;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 15) {
+                    int ni = li + 16;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 0) {
+                    int ni = li - 16;
+                    if (labels[ni] == -2) {
+                        labels[ni] = c;
+                        q[tail++] = ni;
+                    }
+                }
+            }
+            reblockSizes[c] = pos - reblockOffsets[c];
+        }
+        reblockOffsets[compCount] = pos;
+        return compCount;
     }
 
-    private static int infoGroup(long v) {
-        return (int) (v >>> 35);
-    }
-
-    private static int infoDir(long v) {
-        return (int) ((v >>> 32) & 7);
-    }
-
-    private static int infoIndex(long v) {
-        return (int) v;
-    }
-
-    private void ensureGroupCapacity(int id) {
-        if (id >= gRoot.length) {
-            int newCap = Math.max(id + 1, gRoot.length + (gRoot.length >> 1));
-            int oldCap = gRoot.length;
-            gRoot = Arrays.copyOf(gRoot, newCap);
-            gSize = Arrays.copyOf(gSize, newCap);
-            gMembers = Arrays.copyOf(gMembers, newCap);
-            openValid = Arrays.copyOf(openValid, newCap);
-            openFlag = Arrays.copyOf(openFlag, newCap);
-            Arrays.fill(gRoot, oldCap, newCap, -1L);
+    private void markAdjDirty(int page) {
+        if (!pageAdjDirty[page]) {
+            pageAdjDirty[page] = true;
+            dirtyAdjList.add(page);
+            dirtyAdjPages++;
         }
     }
 
-    private int allocGroupId() {
-        int id;
-        while (true) {
-            if (freeCount > 0) {
-                id = freeIds[--freeCount];
+    /** Marks a re-partitioned page and its face-neighbour pages: their adjacency lists are stale. */
+    private void markAdjDirtyAround(int page) {
+        markAdjDirty(page);
+        int px = page % pagesX;
+        int rest = page / pagesX;
+        int pz = rest % pagesZ;
+        int py = rest / pagesZ;
+        if (px + 1 < pagesX) {
+            markAdjDirty(page + 1);
+        }
+        if (px > 0) {
+            markAdjDirty(page - 1);
+        }
+        if (pz + 1 < pagesZ) {
+            markAdjDirty(page + pagesX);
+        }
+        if (pz > 0) {
+            markAdjDirty(page - pagesX);
+        }
+        int slice = pagesX * pagesZ;
+        int pyCount = pagesTotal / slice;
+        if (py + 1 < pyCount) {
+            markAdjDirty(page + slice);
+        }
+        if (py > 0) {
+            markAdjDirty(page - slice);
+        }
+    }
+
+    /**
+     * Re-partitions all pages in {@code pages} whose A set changed. Cells in those pages get new
+     * block ids / indices (at most 4096 per page). Group ownership of each new local component is
+     * read from any of its cells' old block, so callers must keep old blocks/owners intact until
+     * this runs. {@code result} may be null.
+     */
+    private void reblockPages(LongList pages, BatchResult result) {
+        int np = pages.size();
+        if (np == 0) {
+            return;
+        }
+        long[] raw = pages.raw();
+        Arrays.sort(raw, 0, np);
+        int uniq = 0;
+        for (int i = 0; i < np; i++) {
+            if (uniq == 0 || raw[uniq - 1] != raw[i]) {
+                raw[uniq++] = raw[i];
+            }
+        }
+        np = uniq;
+        int[][] newCells = new int[np][];
+        int[][] newOffsets = new int[np][];
+        int[][] newOwners = new int[np][];
+        int[] compCounts = new int[np];
+        // Pass 1: partition + read owners while the old block table is still intact.
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = computePagePartition(page);
+            compCounts[pi] = k;
+            if (k == 0) {
+                continue;
+            }
+            int total = reblockOffsets[k];
+            int[] cells = Arrays.copyOf(reblockCells, total);
+            int[] offs = Arrays.copyOf(reblockOffsets, k + 1);
+            int[] owners = new int[k];
+            for (int c = 0; c < k; c++) {
+                long p = packLocal(page, cells[offs[c]]);
+                int owner = ownerOfValue(a.get(p, MISSING));
+                if (owner < 0) {
+                    throw new IllegalStateException("no owner for A cell " + p + " while reblocking page " + page);
+                }
+                owners[c] = owner;
+            }
+            newCells[pi] = cells;
+            newOffsets[pi] = offs;
+            newOwners[pi] = owners;
+        }
+        // Pass 2: free the old blocks of all touched pages before reusing block ids.
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            PageBlocks old = pageBlocks[page];
+            if (old != null) {
+                for (int b : old.blockIds) {
+                    freeBlock(b);
+                }
+                pageBlocks[page] = null;
+            }
+        }
+        // Pass 3: allocate new page-local blocks and rewrite the cells' AIndex values.
+        long relabelled = 0;
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = compCounts[pi];
+            if (k == 0) {
+                pageBlocks[page] = null;
+                markAdjDirtyAround(page);
+                continue;
+            }
+            int[] cells = newCells[pi];
+            int[] offs = newOffsets[pi];
+            int[] owners = newOwners[pi];
+            int[] blockIds = new int[k];
+            int total = offs[k];
+            for (int c = 0; c < k; c++) {
+                int from = offs[c];
+                int to = offs[c + 1];
+                long[] global = new long[to - from];
+                for (int j = from; j < to; j++) {
+                    global[j - from] = packLocal(page, cells[j]);
+                }
+                int b = newBlock(page, owners[c], global, global.length);
+                blockIds[c] = b;
+                for (int j = 0; j < global.length; j++) {
+                    a.put(global[j], encode(b, j));
+                }
+            }
+            pageBlocks[page] = new PageBlocks(blockIds, total);
+            relabelled += total;
+            markAdjDirtyAround(page);
+        }
+        if (result != null) {
+            result.ownerPagesReblocked += np;
+            result.ownerCellsReblocked += relabelled;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // A+ incremental ownership update (no full-page scan / no whole-page rewrite)
+    // ------------------------------------------------------------------
+    private static int ufFind(int[] parent, int x) {
+        int r = x;
+        while (parent[r] != r) {
+            r = parent[r];
+        }
+        while (parent[x] != r) {
+            int p = parent[x];
+            parent[x] = r;
+            x = p;
+        }
+        return r;
+    }
+
+    private static void ufUnion(int[] parent, int[] weight, int a, int b) {
+        int ra = ufFind(parent, a);
+        int rb = ufFind(parent, b);
+        if (ra == rb) {
+            return;
+        }
+        if (weight[ra] < weight[rb]) {
+            int t = ra;
+            ra = rb;
+            rb = t;
+        }
+        parent[rb] = ra;
+        weight[ra] += weight[rb];
+    }
+
+    /**
+     * A+ incremental ownership update. Adding A cells can only merge local components, never split
+     * one, so for each page that gained cells we run a small union-find over "existing page blocks
+     * + new cells" using only the new cells' 6-neighbours:
+     * <ul>
+     *   <li>a component with no old block creates one new block for its new cells;</li>
+     *   <li>a component with one old block appends the new cells to it (old cells untouched);</li>
+     *   <li>a component bridging several old blocks keeps the largest one as survivor, appends the
+     *       new cells and all cells of the absorbed blocks, and rewrites only the absorbed blocks'
+     *       cell tags/indexes (union-by-size; no whole-page rescan/rewrite).</li>
+     * </ul>
+     * {@code blockOwner}, per-group block lists and {@code gSize} are already final: A+ contact
+     * merges (mergeGroups) ran before this call. Adjacency is only marked dirty for the page and
+     * its face neighbours and rebuilt lazily by the next flood. Caller frees the transient flat
+     * temp blocks after this returns.
+     */
+    private void incrementalPageAdd(LongList plus, BatchResult result) {
+        int pn = plus.size();
+        if (pn == 0) {
+            return;
+        }
+        Map<Integer, LongList> byPage = new HashMap<>();
+        LongList pages = new LongList(Math.max(8, pn / 8 + 4));
+        LongSet seenPages = new LongSet(Math.max(16, pn / 4 + 8));
+        for (int i = 0; i < pn; i++) {
+            long p = plus.get(i);
+            int page = a.pageOf(p);
+            LongList fl = byPage.get(page);
+            if (fl == null) {
+                fl = new LongList(8);
+                byPage.put(page, fl);
+            }
+            fl.add(p);
+            if (seenPages.add(page)) {
+                pages.add(page);
+            }
+        }
+        int np = pages.size();
+        // block id -> local node index for the page currently being processed (-1 elsewhere).
+        int[] blockToNode = new int[Math.max(16, blockNextId)];
+        Arrays.fill(blockToNode, -1);
+        int[] parent = new int[16];
+        int[] weight = new int[16];
+        int[] nextOld = new int[16];
+        int[] nextNew = new int[16];
+        int[] headOld = new int[16];
+        int[] headNew = new int[16];
+        int[] rootOf = new int[16];
+        // Position -> new-cell node. Keys are unique across pages, so one map serves the batch.
+        LongLongMap newMap = new LongLongMap(Math.max(8, pn * 2 + 4));
+        long rewritten = 0;
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) pages.get(pi);
+            LongList fresh = byPage.get(page);
+            int n = fresh.size();
+            PageBlocks pb = pageBlocks[page];
+            int k = pb == null ? 0 : pb.blockIds.length;
+            int nodes = k + n;
+            if (parent.length < nodes) {
+                int cap = Math.max(nodes, parent.length * 2);
+                parent = new int[cap];
+                weight = new int[cap];
+                nextOld = new int[cap];
+                nextNew = new int[cap];
+                headOld = new int[cap];
+                headNew = new int[cap];
+                rootOf = new int[cap];
+            }
+            Arrays.fill(headOld, 0, nodes, -1);
+            Arrays.fill(headNew, 0, nodes, -1);
+            for (int c = 0; c < k; c++) {
+                int b = pb.blockIds[c];
+                parent[c] = c;
+                weight[c] = blockCells[b].size();
+                blockToNode[b] = c;
+            }
+            for (int i = 0; i < n; i++) {
+                int node = k + i;
+                parent[node] = node;
+                weight[node] = 1;
+            }
+            // Position -> new-cell node for this page (new cells' AIndex tags are still temp tags).
+            for (int i = 0; i < n; i++) {
+                newMap.put(fresh.get(i), k + i);
+            }
+            for (int i = 0; i < n; i++) {
+                long p = fresh.get(i);
+                int ni = k + i;
+                for (int d = 0; d < 6; d++) {
+                    long q = neighbor(p, d);
+                    if (q < 0 || a.pageOf(q) != page) {
+                        continue; // cross-page contacts are adjacency edges, not page-local unions
+                    }
+                    long v = a.get(q, MISSING);
+                    if (v == MISSING) {
+                        continue;
+                    }
+                    int qb = tagOf(v);
+                    int qnode = (qb >= 0 && qb < blockToNode.length) ? blockToNode[qb] : -1;
+                    if (qnode >= 0) {
+                        ufUnion(parent, weight, ni, qnode);
+                    } else {
+                        long nn = newMap.get(q, Long.MIN_VALUE);
+                        if (nn != Long.MIN_VALUE) {
+                            ufUnion(parent, weight, ni, (int) nn);
+                        }
+                    }
+                }
+            }
+            // Group nodes by DSU root with intrusive linked lists (O(nodes), no per-root scans).
+            for (int c = 0; c < k; c++) {
+                int r = ufFind(parent, c);
+                rootOf[c] = r;
+                nextOld[c] = headOld[r];
+                headOld[r] = c;
+            }
+            for (int i = 0; i < n; i++) {
+                int node = k + i;
+                int r = ufFind(parent, node);
+                rootOf[node] = r;
+                nextNew[i] = headNew[r];
+                headNew[r] = i;
+            }
+            LongList newBlockIds = null;
+            LongList absorbedIds = null;
+            for (int r = 0; r < nodes; r++) {
+                int ho = headOld[r];
+                int hn = headNew[r];
+                if ((ho < 0 && hn < 0) || rootOf[r] != r) {
+                    continue;
+                }
+                int survivorNode = -1;
+                int survivorSize = -1;
+                int owner = -1;
+                for (int c = ho; c >= 0; c = nextOld[c]) {
+                    int b = pb.blockIds[c];
+                    int bsize = blockCells[b].size();
+                    if (bsize > survivorSize
+                            || (bsize == survivorSize && (survivorNode < 0 || b < pb.blockIds[survivorNode]))) {
+                        survivorSize = bsize;
+                        survivorNode = c;
+                    }
+                    int bo = blockOwner[b];
+                    if (owner < 0) {
+                        owner = bo;
+                    } else if (owner != bo) {
+                        throw new IllegalStateException("A+ local component mixes group owners in page " + page);
+                    }
+                }
+                if (hn >= 0) {
+                    int no = aGroup(fresh.get(hn));
+                    if (owner < 0) {
+                        owner = no;
+                    } else if (owner != no) {
+                        throw new IllegalStateException("A+ new cells owner mismatch in page " + page);
+                    }
+                }
+                if (owner < 0) {
+                    throw new IllegalStateException("A+ component without owner in page " + page);
+                }
+                if (survivorNode < 0) {
+                    // All-new component: allocate one page-local block for its new cells.
+                    int cnt = 0;
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        cnt++;
+                    }
+                    long[] cells = new long[cnt];
+                    int j = 0;
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        cells[j++] = fresh.get(i);
+                    }
+                    int b = newBlock(page, owner, cells, cnt);
+                    if (newBlockIds == null) {
+                        newBlockIds = new LongList(4);
+                    }
+                    newBlockIds.add(b);
+                    for (int t = 0; t < cnt; t++) {
+                        a.put(cells[t], encode(b, t));
+                    }
+                    rewritten += cnt;
+                } else {
+                    // Keep the largest old block; absorb the other old blocks (rewrite their cells
+                    // only) and append the new cells. Old cells of the survivor are untouched.
+                    int sb = pb.blockIds[survivorNode];
+                    LongList sCells = blockCells[sb];
+                    for (int c = ho; c >= 0; c = nextOld[c]) {
+                        if (c == survivorNode) {
+                            continue;
+                        }
+                        int b = pb.blockIds[c];
+                        LongList m = blockCells[b];
+                        int start = sCells.size();
+                        long[] mraw = m.raw();
+                        int mn = m.size();
+                        sCells.addAll(m);
+                        for (int j = 0; j < mn; j++) {
+                            a.put(mraw[j], encode(sb, start + j));
+                        }
+                        rewritten += mn;
+                        freeBlock(b);
+                        // The freed id may be reused by a new block later in this same page; keep
+                        // it out of blockToNode and out of the surviving-old-ids filter.
+                        blockToNode[b] = -1;
+                        if (absorbedIds == null) {
+                            absorbedIds = new LongList(4);
+                        }
+                        absorbedIds.add(b);
+                    }
+                    for (int i = hn; i >= 0; i = nextNew[i]) {
+                        long p = fresh.get(i);
+                        int idx = sCells.size();
+                        sCells.add(p);
+                        a.put(p, encode(sb, idx));
+                        rewritten++;
+                    }
+                }
+            }
+            if (absorbedIds == null && newBlockIds == null) {
+                // Pure append: the page's block ids are unchanged; just bump the cell count.
+                pb.aCount += n;
             } else {
-                id = nextGroupId++;
+                // Rebuild this page's block id list: surviving old blocks (absorbed ones were
+                // freed) followed by freshly created all-new blocks. Order is not significant.
+                LongList ids = new LongList(k + (newBlockIds == null ? 0 : newBlockIds.size()));
+                for (int c = 0; c < k; c++) {
+                    int b = pb.blockIds[c];
+                    if (blockCells[b] != null && (absorbedIds == null || absorbedIds.indexOf(b) < 0)) {
+                        ids.add(b);
+                    }
+                }
+                if (newBlockIds != null) {
+                    for (int i = 0; i < newBlockIds.size(); i++) {
+                        ids.add(newBlockIds.get(i));
+                    }
+                }
+                int[] idArr = new int[ids.size()];
+                for (int i = 0; i < idArr.length; i++) {
+                    idArr[i] = (int) ids.get(i);
+                }
+                pageBlocks[page] = new PageBlocks(idArr, (pb == null ? 0 : pb.aCount) + n);
             }
-            if (id != avoidGroupId) {
-                break;
+            for (int c = 0; c < k; c++) {
+                blockToNode[pb.blockIds[c]] = -1;
             }
-            // The removed root's old id is reserved for the duration of this split; do not reuse it.
-            avoidSkipped = true;
+            markAdjDirtyAround(page);
         }
-        ensureGroupCapacity(id);
-        return id;
+        result.ownerPagesReblocked += np;
+        result.ownerCellsReblocked += rewritten;
     }
 
-    private int createGroup(long root, LongList members) {
-        int id = allocGroupId();
-        int size = members == null ? 1 : members.size();
-        gRoot[id] = root;
-        gSize[id] = size;
-        gMembers[id] = size > 1 ? members : null;
-        openValid[id] = false;
-        openFlag[id] = false;
-        activeGroups++;
-        return id;
-    }
-
-    private void freeGroup(int g) {
-        gRoot[g] = -1L;
-        gSize[g] = 0;
-        gMembers[g] = null;
-        openValid[g] = false;
-        openFlag[g] = false;
-        if (freeCount == freeIds.length) {
-            freeIds = Arrays.copyOf(freeIds, freeIds.length * 2);
+    /**
+     * Full re-partition used by baseline rebuild and archive import. AIndex values must still
+     * carry raw group tags in their high 32 bits ({@code encode(groupId, memberIndex)}); they are
+     * rewritten to block ids here. All block lists, page partitions and adjacency lists are
+     * rebuilt; group block heads/tails are reset while gSize / group liveness are kept.
+     */
+    private void reblockAllPagesFromRawGroups() {
+        resetOwnershipTables();
+        LongList pages = new LongList(64);
+        for (int page = 0; page < pagesTotal; page++) {
+            if (a.pageCount(page) > 0) {
+                pages.add(page);
+            }
         }
-        freeIds[freeCount++] = g;
-        activeGroups--;
+        int np = pages.size();
+        if (np == 0) {
+            return;
+        }
+        long[] raw = pages.raw();
+        int[][] newCells = new int[np][];
+        int[][] newOffsets = new int[np][];
+        int[][] newOwners = new int[np][];
+        int[] compCounts = new int[np];
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = computePagePartition(page);
+            compCounts[pi] = k;
+            if (k == 0) {
+                continue;
+            }
+            int total = reblockOffsets[k];
+            int[] cells = Arrays.copyOf(reblockCells, total);
+            int[] offs = Arrays.copyOf(reblockOffsets, k + 1);
+            int[] owners = new int[k];
+            for (int c = 0; c < k; c++) {
+                long p = packLocal(page, cells[offs[c]]);
+                long v = a.get(p, MISSING);
+                if (v == MISSING) {
+                    throw new IllegalStateException("missing A cell " + p + " during ownership rebuild");
+                }
+                int g = tagOf(v);
+                if (g < 0 || g >= gSize.length || gSize[g] <= 0) {
+                    throw new IllegalStateException("raw group tag " + g + " invalid during ownership rebuild");
+                }
+                owners[c] = g;
+            }
+            newCells[pi] = cells;
+            newOffsets[pi] = offs;
+            newOwners[pi] = owners;
+        }
+        for (int pi = 0; pi < np; pi++) {
+            int page = (int) raw[pi];
+            int k = compCounts[pi];
+            if (k == 0) {
+                continue;
+            }
+            int[] cells = newCells[pi];
+            int[] offs = newOffsets[pi];
+            int[] owners = newOwners[pi];
+            int[] blockIds = new int[k];
+            int total = offs[k];
+            for (int c = 0; c < k; c++) {
+                int from = offs[c];
+                int to = offs[c + 1];
+                long[] global = new long[to - from];
+                for (int j = from; j < to; j++) {
+                    global[j - from] = packLocal(page, cells[j]);
+                }
+                int b = newBlock(page, owners[c], global, global.length);
+                blockIds[c] = b;
+                for (int j = 0; j < global.length; j++) {
+                    a.put(global[j], encode(b, j));
+                }
+            }
+            pageBlocks[page] = new PageBlocks(blockIds, total);
+        }
+        // Adjacency is built lazily per page (only pages a flood actually expands). Baseline
+        // rebuild / archive import therefore do not pay an O(A) adjacency pass up front.
+        for (int page = 0; page < pagesTotal; page++) {
+            if (pageBlocks[page] != null) {
+                markAdjDirty(page);
+            }
+        }
     }
 
+    /** Clears all block/page-ownership state (group gSize / liveness are left to the caller). */
+    private void resetOwnershipTables() {
+        for (int b = 0; b < blockNextId; b++) {
+            blockOwner[b] = -1;
+            blockPage[b] = -1;
+            blockCells[b] = null;
+            blockAdj[b] = null;
+            blockPrev[b] = -1;
+            blockNext[b] = -1;
+        }
+        blockNextId = 0;
+        freeBlockCount = 0;
+        liveBlockCount = 0;
+        Arrays.fill(pageBlocks, null);
+        Arrays.fill(pageAdjDirty, false);
+        dirtyAdjList.clear();
+        dirtyAdjPages = 0;
+        Arrays.fill(gBlockHead, -1);
+        Arrays.fill(gBlockTail, -1);
+    }
+
+    /** Rebuilds one page's adjacency list lazily if it is dirty (called when a block is expanded). */
+    private void ensurePageAdjacency(int page) {
+        if (page < 0 || !pageAdjDirty[page]) {
+            return;
+        }
+        pageAdjDirty[page] = false;
+        dirtyAdjPages--;
+        if (dirtyAdjPages == 0) {
+            dirtyAdjList.clear();
+        }
+        rebuildPageAdjacency(page);
+    }
+
+    /**
+     * Rebuilds the outgoing cross-page adjacency list of every block of one page from the current
+     * AIndex values. Only face-neighbour pages are considered. Called for dirty pages only.
+     */
+    private void rebuildPageAdjacency(int page) {
+        PageBlocks pb = pageBlocks[page];
+        if (pb == null) {
+            return;
+        }
+        int[] ids = pb.blockIds;
+        int k = ids.length;
+        for (int c = 0; c < k; c++) {
+            blockAdj[ids[c]] = null;
+        }
+        LongSet edges = new LongSet(64);
+        for (int c = 0; c < k; c++) {
+            LongList cells = blockCells[ids[c]];
+            long[] raw = cells.raw();
+            int n = cells.size();
+            for (int i = 0; i < n; i++) {
+                long p = raw[i];
+                int li = AIndex.localOf(p);
+                if ((li & 15) == 15) {
+                    addAdjEdge(edges, c, p, 0);
+                }
+                if ((li & 15) == 0) {
+                    addAdjEdge(edges, c, p, 1);
+                }
+                if (((li >>> 8) & 15) == 15) {
+                    addAdjEdge(edges, c, p, 2);
+                }
+                if (((li >>> 8) & 15) == 0) {
+                    addAdjEdge(edges, c, p, 3);
+                }
+                if (((li >>> 4) & 15) == 15) {
+                    addAdjEdge(edges, c, p, 4);
+                }
+                if (((li >>> 4) & 15) == 0) {
+                    addAdjEdge(edges, c, p, 5);
+                }
+            }
+        }
+        if (edges.size() == 0) {
+            return;
+        }
+        int[] counts = new int[k];
+        edges.forEach(code -> {
+            counts[(int) (code >>> 32)]++;
+            return true;
+        });
+        int[][] tmp = new int[k][];
+        for (int c = 0; c < k; c++) {
+            tmp[c] = counts[c] == 0 ? null : new int[counts[c]];
+        }
+        int[] cur = new int[k];
+        edges.forEach(code -> {
+            int c = (int) (code >>> 32);
+            tmp[c][cur[c]++] = (int) code;
+            return true;
+        });
+        for (int c = 0; c < k; c++) {
+            blockAdj[ids[c]] = tmp[c];
+        }
+    }
+
+    private void addAdjEdge(LongSet edges, int comp, long p, int dir) {
+        long n = neighbor(p, dir);
+        if (n < 0) {
+            return;
+        }
+        long v = a.get(n, MISSING);
+        if (v == MISSING) {
+            return;
+        }
+        int bq = tagOf(v);
+        if (bq < 0 || bq >= blockNextId || blockOwner[bq] < 0 || blockPage[bq] < 0) {
+            return;
+        }
+        edges.add(((long) comp << 32) | (bq & 0xFFFFFFFFL));
+    }
+
+    // ------------------------------------------------------------------
+    // page topology lifecycle
+    // ------------------------------------------------------------------
+    /** AIndex listener: an A-set change in this page invalidates its maintained topology lazily. */
+    private void pageChanged(int page) {
+        PageTopology t = pageTopo[page];
+        if (t == null) {
+            return;
+        }
+        pageTopo[page] = null;
+        if (t.state == PageTopology.SINGLE) {
+            topoSinglePages--;
+        } else if (t.state == PageTopology.MULTI) {
+            topoMultiPages--;
+        } else if (t.state == PageTopology.COMPLEX) {
+            topoComplexPages--;
+        }
+        if (!pageDirty[page]) {
+            pageDirty[page] = true;
+            dirtyTopologyList.add(page);
+            dirtyTopologyPages++;
+        }
+    }
+
+    private void clearDirty(int page) {
+        if (pageDirty[page]) {
+            pageDirty[page] = false;
+            dirtyTopologyPages--;
+        }
+    }
+
+    private void clearAllTopology() {
+        Arrays.fill(pageTopo, null);
+        Arrays.fill(pageDirty, false);
+        dirtyTopologyList.clear();
+        dirtyTopologyPages = 0;
+        topoSinglePages = 0;
+        topoMultiPages = 0;
+        topoComplexPages = 0;
+    }
+
+    private void recomputeTopoCounts() {
+        topoSinglePages = 0;
+        topoMultiPages = 0;
+        topoComplexPages = 0;
+        for (PageTopology t : pageTopo) {
+            if (t == null) {
+                continue;
+            }
+            if (t.state == PageTopology.SINGLE) {
+                topoSinglePages++;
+            } else if (t.state == PageTopology.MULTI) {
+                topoMultiPages++;
+            } else {
+                topoComplexPages++;
+            }
+        }
+    }
+
+    /**
+     * Builds (or returns the cached) local topology of a page. Lazy: only floods / archive export /
+     * settleTopology call this; A+ never does. {@code result} may be null (non-batch caller).
+     */
+    private PageTopology ensureTopology(int page, BatchResult result) {
+        PageTopology t = pageTopo[page];
+        if (t != null) {
+            return t;
+        }
+        int cnt = a.pageCount(page);
+        if (cnt == 0) {
+            clearDirty(page);
+            return null;
+        }
+        t = buildPageTopology(a, page, pageLocalScratch, pageBuildQueue);
+        pageTopo[page] = t;
+        topologyBuilds++;
+        if (result != null) {
+            result.pagesRebuilt++;
+        }
+        if (t.state == PageTopology.SINGLE) {
+            topoSinglePages++;
+        } else if (t.state == PageTopology.MULTI) {
+            topoMultiPages++;
+        } else {
+            topoComplexPages++;
+        }
+        clearDirty(page);
+        return t;
+    }
+
+    /**
+     * Computes one page's local A components. Returns SINGLE (1 comp), MULTI (2..8 comps) or
+     * COMPLEX (>=9 comps; labels/cell lists discarded). The caller must pass scratch arrays of
+     * length 4096. Pure with respect to `idx` (read-only).
+     */
+    private static PageTopology buildPageTopology(AIndex idx, int page, int[] locals, int[] q) {
+        int cnt = idx.collectPageLocals(page, locals);
+        if (cnt == 0) {
+            return null;
+        }
+        byte[] labels = new byte[PageTopology.PAGE_CELLS];
+        Arrays.fill(labels, (byte) -1);
+        for (int i = 0; i < cnt; i++) {
+            labels[locals[i]] = (byte) -2;
+        }
+        int[] cells = new int[cnt];
+        int[] offsets = new int[MAX_MULTI_COMPONENTS + 1];
+        int[] sizes = new int[MAX_MULTI_COMPONENTS];
+        int compCount = 0;
+        int pos = 0;
+        for (int i = 0; i < cnt; i++) {
+            int start = locals[i];
+            if (labels[start] != (byte) -2) {
+                continue;
+            }
+            if (compCount == MAX_MULTI_COMPONENTS) {
+                return PageTopology.complex(cnt);
+            }
+            int c = compCount++;
+            offsets[c] = pos;
+            int head = 0;
+            int tail = 0;
+            q[tail++] = start;
+            labels[start] = (byte) c;
+            while (head < tail) {
+                int li = q[head++];
+                cells[pos++] = li;
+                if ((li & 15) != 15) {
+                    int ni = li + 1;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+                if ((li & 15) != 0) {
+                    int ni = li - 1;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 15) {
+                    int ni = li + 256;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 8) & 15) != 0) {
+                    int ni = li - 256;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 15) {
+                    int ni = li + 16;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+                if (((li >>> 4) & 15) != 0) {
+                    int ni = li - 16;
+                    if (labels[ni] == (byte) -2) {
+                        labels[ni] = (byte) c;
+                        q[tail++] = ni;
+                    }
+                }
+            }
+            sizes[c] = pos - offsets[c];
+        }
+        offsets[compCount] = pos;
+        if (compCount == 1) {
+            return PageTopology.single(labels, cells, cnt);
+        }
+        return PageTopology.multi(labels, cells, Arrays.copyOf(offsets, compCount + 1),
+                Arrays.copyOf(sizes, compCount), cnt);
+    }
+
+    private long packLocal(int page, int li) {
+        return pageBase[page] | (li & 15) | ((li & 0xF0) << 6) | ((li & 0xF00) << 12);
+    }
+
+    /** True when the page contains a cell of a group large enough to maintain topology. */
+    private boolean pageHasMaintainedGroup(int page) {
+        int cnt = a.pageCount(page);
+        if (cnt == 0) {
+            return false;
+        }
+        int n = a.collectPageLocals(page, pageLocalScratch);
+        for (int i = 0; i < n; i++) {
+            long p = packLocal(page, pageLocalScratch[i]);
+            long v = a.get(p, MISSING);
+            if (v == MISSING) {
+                continue;
+            }
+            int g = ownerOfValue(v);
+            if (g >= 0 && g < gSize.length && gSize[g] >= TINY_GROUP_CELLS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // public queries
+    // ------------------------------------------------------------------
     public synchronized int activeGroups() {
         return activeGroups;
     }
@@ -212,70 +1429,21 @@ public final class SealEngine {
 
     /** @return group id, or -1 if p is not an A cell. */
     public synchronized int groupOf(long p) {
-        long v = a.get(p, MISSING);
-        return v == MISSING ? -1 : infoGroup(v);
+        return ownerOfValue(a.get(p, MISSING));
     }
 
-    public synchronized int armDir(long p) {
-        long v = a.get(p, MISSING);
-        return v == MISSING ? -1 : infoDir(v);
-    }
-
-    public synchronized long rootOf(int g) {
-        return (g < 0 || g >= gRoot.length) ? -1L : gRoot[g];
-    }
-
-    public synchronized long anchorOf(int g) {
-        long r = rootOf(g);
-        if (r < 0) {
-            return -1L;
-        }
-        int d = armDir(r);
-        if (d < 0) {
-            return -1L;
-        }
-        long t = BinaryStarMap.offset(r, d);
-        return inBounds(t) ? t : -1L;
+    public synchronized int groupOf(int x, int y, int z) {
+        return groupOf(BinaryStarMap.pack(x, y, z));
     }
 
     public synchronized int sizeOf(int g) {
-        return (g < 0 || g >= gSize.length) ? 0 : gSize[g];
+        return live(g) ? gSize[g] : 0;
     }
 
-    private void setArmDir(long p, int dir) {
-        long v = a.get(p, MISSING);
-        if (v == MISSING) {
-            throw new IllegalStateException("setArmDir on non-A " + p);
-        }
-        int g = infoGroup(v);
-        int idx = infoIndex(v);
-        a.put(p, info(g, dir, idx));
-    }
-
-    private long targetOf(long p) {
-        int d = armDir(p);
-        if (d < 0) {
-            return -1L;
-        }
-        long t = BinaryStarMap.offset(p, d);
-        return inBounds(t) ? t : -1L;
-    }
-
-    private long parentOf(long p, int g) {
-        long t = targetOf(p);
-        if (t >= 0 && groupOf(t) == g) {
-            return t;
-        }
-        return -1L;
-    }
-
-    // ------------------------------------------------------------------
-    // public group views
-    // ------------------------------------------------------------------
     public synchronized List<Integer> groupIds() {
         List<Integer> out = new ArrayList<>(activeGroups);
         for (int g = 0; g < nextGroupId; g++) {
-            if (gRoot[g] >= 0) {
+            if (gSize[g] > 0) {
                 out.add(g);
             }
         }
@@ -283,70 +1451,85 @@ public final class SealEngine {
     }
 
     public synchronized long[] groupMembers(int g) {
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
+        if (!live(g)) {
             return new long[0];
         }
-        LongList m = gMembers[g];
-        if (m == null) {
-            return new long[]{gRoot[g]};
+        LongList out = new LongList(gSize[g]);
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                out.add(raw[i]);
+            }
         }
-        return m.toArray();
+        return out.toArray();
     }
 
     /**
-     * Visits every A cell of a group. The visitor must not modify the engine.
+     * A stable representative cell of a live group: the first position in its first block, or -1
+     * for a dead group. This replaces the 1.0 tree root only as a convenience for display/API;
+     * it carries no structural meaning and may change after splits/merges.
      */
+    public synchronized long firstCellOf(int g) {
+        if (!live(g)) {
+            return -1L;
+        }
+        int b = gBlockHead[g];
+        if (b < 0) {
+            return -1L;
+        }
+        return blockCells[b].get(0);
+    }
+
+    /** Visits every A cell of a group. The visitor must not modify the engine. */
     public synchronized boolean forEachMember(int g, java.util.function.LongPredicate visitor) {
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
+        if (!live(g)) {
             return true;
         }
-        LongList m = gMembers[g];
-        if (m == null) {
-            return visitor.test(gRoot[g]);
-        }
-        long[] raw = m.raw();
-        int n = m.size();
-        for (int i = 0; i < n; i++) {
-            if (!visitor.test(raw[i])) {
-                return false;
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                if (!visitor.test(raw[i])) {
+                    return false;
+                }
             }
         }
         return true;
     }
 
-    /** True iff G's boundary B_G contains a PASSABLE cell (i.e. G is OPEN). */
+    /**
+     * Whether the group currently has a valid cached open/SEALED verdict. A dirty verdict is still
+     * answered exactly (computed lazily) by {@link #isOpen(int)}; this hook is only informational
+     * for callers that model Pending/Current themselves.
+     */
+    public synchronized boolean verdictCached(int g) {
+        return live(g) && openValid[g];
+    }
+
+    /** True iff G's boundary B_G contains a PASSABLE cell (i.e. G is OPEN). Lazy, never stale. */
     public synchronized boolean isOpen(int g) {
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
+        if (!live(g)) {
             return false;
         }
         if (openValid[g]) {
             return openFlag[g];
         }
-        // Scan cached per-cell open-boundary contributions. Dense pages cache c(p) (0..6) in a
-        // side byte array; baseline/exact paths fill it while visiting neighbours. If a cell is
-        // stale/sparse, recompute its six-neighbour contribution and cache it where possible.
-        // Open groups exit at the first positive contribution; sealed huge groups scan bytes
-        // only, not neighbour graphs (the old O(6|G|) hash walk took ~240 ms per query on W03).
-        LongList m = gMembers[g];
-        if (m == null) {
-            int c = contribution(gRoot[g]);
-            a.setContrib(gRoot[g], c);
-            openFlag[g] = c > 0;
-            openValid[g] = true;
-            return openFlag[g];
-        }
-        long[] raw = m.raw();
-        for (int i = 0; i < m.size(); i++) {
-            long p = raw[i];
-            int c = a.getContrib(p);
-            if (c < 0) {
-                c = contribution(p);
-                a.setContrib(p, c);
-            }
-            if (c > 0) {
-                openFlag[g] = true;
-                openValid[g] = true;
-                return true;
+        for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            LongList m = blockCells[blk];
+            long[] raw = m.raw();
+            for (int i = 0, n = m.size(); i < n; i++) {
+                long p = raw[i];
+                int c = a.getContrib(p);
+                if (c < 0) {
+                    c = contribution(p);
+                    a.setContrib(p, c);
+                }
+                if (c > 0) {
+                    openFlag[g] = true;
+                    openValid[g] = true;
+                    return true;
+                }
             }
         }
         openFlag[g] = false;
@@ -359,13 +1542,12 @@ public final class SealEngine {
         int x = BinaryStarMap.px(p), y = BinaryStarMap.py(p), z = BinaryStarMap.pz(p);
         int c = 0;
         for (int d = 0; d < 6; d++) {
-            long n = BinaryStarMap.offset(p, d);
-            if (!inBounds(n)) {
+            long n = neighbor(p, d);
+            if (n < 0) {
                 c++; // open vacuum outside the domain
                 continue;
             }
-            int ng = groupOf(n);
-            if (ng >= 0) {
+            if (a.containsKey(n)) {
                 continue;
             }
             if (map.isPassable(n)) {
@@ -382,21 +1564,44 @@ public final class SealEngine {
         public int passable;
     }
 
-    /** Computes the whole-group boundary B_G = N6(A_G) \\ A_G once (from A, not from the tree). */
+    /** Computes the whole-group boundary B_G = N6(A_G) \\ A_G once (from A, not from any tree). */
     public synchronized Boundary boundaryOf(int g) {
         Boundary b = new Boundary();
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
+        if (!live(g)) {
             b.cells = new long[0];
             return b;
         }
-        LongSet out = new LongSet(Math.max(16, Math.min(gSize[g] * 2, 1 << 22)));
-        LongList m = gMembers[g];
-        if (m == null) {
-            collectBoundary(gRoot[g], g, out);
-        } else {
+        // Boundary cells are typically a few percent of a large room; sizing the hash from |G|*2
+        // wasted tens of MB and made toArray() scan millions of empty slots.
+        int expected = Math.max(64, Math.min(gSize[g] / 6 + 64, 1 << 19));
+        LongSet out = new LongSet(expected);
+        int sx = map.sizeX(), sy = map.sizeY(), sz = map.sizeZ();
+        for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            LongList m = blockCells[blk];
             long[] raw = m.raw();
-            for (int i = 0; i < m.size(); i++) {
-                collectBoundary(raw[i], g, out);
+            for (int i = 0, n = m.size(); i < n; i++) {
+                long p = raw[i];
+                int x = BinaryStarMap.px(p);
+                int y = BinaryStarMap.py(p);
+                int z = BinaryStarMap.pz(p);
+                if (x > 0) {
+                    addIfNotA(out, p - 1L);
+                }
+                if (x + 1 < sx) {
+                    addIfNotA(out, p + 1L);
+                }
+                if (y > 0) {
+                    addIfNotA(out, p - (1L << 20));
+                }
+                if (y + 1 < sy) {
+                    addIfNotA(out, p + (1L << 20));
+                }
+                if (z > 0) {
+                    addIfNotA(out, p - (1L << 10));
+                }
+                if (z + 1 < sz) {
+                    addIfNotA(out, p + (1L << 10));
+                }
             }
         }
         b.cells = out.toArray();
@@ -411,15 +1616,9 @@ public final class SealEngine {
         return b;
     }
 
-    private void collectBoundary(long p, int g, LongSet out) {
-        for (int d = 0; d < 6; d++) {
-            long n = BinaryStarMap.offset(p, d);
-            if (!inBounds(n)) {
-                continue;
-            }
-            if (groupOf(n) != g) {
-                out.add(n);
-            }
+    private void addIfNotA(LongSet out, long q) {
+        if (a.get(q, MISSING) == MISSING) {
+            out.add(q);
         }
     }
 
@@ -428,11 +1627,11 @@ public final class SealEngine {
         int[] tmp = new int[6];
         int n = 0;
         for (int d = 0; d < 6; d++) {
-            long q = BinaryStarMap.offset(p, d);
-            if (!inBounds(q)) {
+            long q = neighbor(p, d);
+            if (q < 0) {
                 continue;
             }
-            int g = groupOf(q);
+            int g = aGroup(q);
             if (g < 0) {
                 continue;
             }
@@ -454,22 +1653,21 @@ public final class SealEngine {
     // baseline index construction
     // ------------------------------------------------------------------
     /**
-     * Rebuilds A/group/tree indexes from the current StarMap. Used after loading a full
-     * baseline and as an exact oracle/fallback. O(number of candidate A cells + |A|).
+     * Rebuilds the A/group indexes from the current StarMap. Used after loading a full baseline
+     * and as a defensive fallback. No tree is built; page topology is discarded (lazy).
      */
     public synchronized void rebuildIndexFromMap() {
         a.clear();
-        Arrays.fill(openValid, false);
-        Arrays.fill(openFlag, false);
-        for (int g = 0; g < nextGroupId; g++) {
-            gRoot[g] = -1L;
+        clearAllTopology();
+        resetOwnershipTables();
+        for (int g = 0; g < gSize.length; g++) {
             gSize[g] = 0;
-            gMembers[g] = null;
+            openValid[g] = false;
+            openFlag[g] = false;
         }
         freeCount = 0;
         nextGroupId = 0;
         activeGroups = 0;
-        Arrays.fill(gRoot, -1L);
         // Enumerate candidate star-closed cells from the root line intervals along X.
         for (int y = 0; y < map.sizeY(); y++) {
             for (int z = 0; z < map.sizeZ(); z++) {
@@ -487,6 +1685,9 @@ public final class SealEngine {
                 }
             }
         }
+        // The BFS above wrote raw (group, index) values. Partition every page into local
+        // components (blocks) and rewrite the values to (block, indexInBlock).
+        reblockAllPagesFromRawGroups();
         revision++;
     }
 
@@ -496,7 +1697,7 @@ public final class SealEngine {
         LongList queue = new LongList(64);
         comp.add(start);
         queue.add(start);
-        a.put(start, info(g, DIR_NONE, 0));
+        a.put(start, encode(g, 0));
         long totalOpen = 0;
         while (!queue.isEmpty()) {
             long p = queue.removeLast();
@@ -524,12 +1725,12 @@ public final class SealEngine {
                             }
                             continue;
                         }
-                        a.put(n, info(g, DIR_NONE, comp.size()));
+                        a.put(n, encode(g, comp.size()));
                         comp.add(n);
                         queue.add(n);
                     } else {
-                        long n = BinaryStarMap.offset(p, d);
-                        if (!inBounds(n)) {
+                        long n = neighbor(p, d);
+                        if (n < 0) {
                             openForP++;
                             continue;
                         }
@@ -542,15 +1743,15 @@ public final class SealEngine {
                             }
                             continue;
                         }
-                        a.put(n, info(g, DIR_NONE, comp.size()));
+                        a.put(n, encode(g, comp.size()));
                         comp.add(n);
                         queue.add(n);
                     }
                 }
             } else {
                 for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n)) {
+                    long n = neighbor(p, d);
+                    if (n < 0) {
                         openForP++;
                         continue;
                     }
@@ -563,7 +1764,7 @@ public final class SealEngine {
                         }
                         continue;
                     }
-                    a.put(n, info(g, DIR_NONE, comp.size()));
+                    a.put(n, encode(g, comp.size()));
                     comp.add(n);
                     queue.add(n);
                 }
@@ -573,101 +1774,29 @@ public final class SealEngine {
         }
         openFlag[g] = totalOpen > 0;
         openValid[g] = true;
-        gRoot[g] = -1L;
         gSize[g] = comp.size();
-        gMembers[g] = comp.size() > 1 ? comp : null;
-        // choose a boundary-accessible root near the component centroid, then orient a BFS tree
-        // towards it. For solid volumes this keeps the tree balanced around the centre.
-        long sumX = 0, sumY = 0, sumZ = 0;
-        for (int i = 0; i < comp.size(); i++) {
-            long p = comp.get(i);
-            sumX += BinaryStarMap.px(p);
-            sumY += BinaryStarMap.py(p);
-            sumZ += BinaryStarMap.pz(p);
-        }
-        double cxAvg = (double) sumX / comp.size();
-        double cyAvg = (double) sumY / comp.size();
-        double czAvg = (double) sumZ / comp.size();
-        long root = -1L;
-        long rootAnchor = -1L;
-        {
-            // Find the cell nearest the centroid (one cheap arithmetic pass, no neighbour probes),
-            // then walk straight through A until the component ends: the last cell before leaving
-            // is boundary-accessible with an external B anchor. For solid volumes this lands on a
-            // face centre near the centroid, replacing ~hundreds of thousands of per-cell boundary
-            // probes (a measured JFR hot spot in baseline construction).
-            long nearest = -1L;
-            long bestDist = Long.MAX_VALUE;
-            for (int i = 0; i < comp.size(); i++) {
-                long p = comp.get(i);
-                long dx = BinaryStarMap.px(p) - Math.round(cxAvg);
-                long dy = BinaryStarMap.py(p) - Math.round(cyAvg);
-                long dz = BinaryStarMap.pz(p) - Math.round(czAvg);
-                long dist = dx * dx + dy * dy + dz * dz;
-                if (dist < bestDist || (dist == bestDist && p < nearest)) {
-                    bestDist = dist;
-                    nearest = p;
-                }
-            }
-            for (int d = 0; d < 6 && root < 0; d++) {
-                long cur = nearest;
-                while (true) {
-                    long n = BinaryStarMap.offset(cur, d);
-                    if (!inBounds(n)) {
-                        break;
-                    }
-                    if (groupOf(n) != g) {
-                        root = cur;
-                        rootAnchor = n;
-                        break;
-                    }
-                    cur = n;
-                }
-            }
-            // Generic fallback for exotic shapes (e.g. a straight ray leaves the domain).
-            for (int i = 0; i < comp.size() && root < 0; i++) {
-                long p = comp.get(i);
-                for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n)) {
-                        continue;
-                    }
-                    if (groupOf(n) != g) {
-                        root = p;
-                        rootAnchor = n;
-                        break;
-                    }
-                }
-            }
-        }
-        if (root < 0) {
-            // Should not happen for a finite star-closed group; fall back to first cell.
-            root = comp.get(0);
-            rootAnchor = BinaryStarMap.offset(root, 0);
-        }
-        gRoot[g] = root;
-        int rootDir = BinaryStarMap.dirBetween(root, rootAnchor);
-        if (rootDir < 0) {
-            rootDir = 0;
-        }
-        long rootValue = a.get(root, MISSING);
-        if (rootValue != MISSING) {
-            a.put(root, info(g, rootDir, infoIndex(rootValue)));
-        } else {
-            setArmDir(root, rootDir);
-        }
-        // BFS from root; DIR_NONE marks unvisited in aInfo
-        bfsOrientDense(comp, g, root);
-        // any unvisited cell (should not happen) -> reattach directly to root
-        if (lastOrientVisited != comp.size()) {
-            for (int i = 0; i < comp.size(); i++) {
-                long p = comp.get(i);
-                if (armDir(p) == DIR_NONE) {
-                    setArmDir(p, BinaryStarMap.dirBetween(p, root));
-                }
-            }
-        }
         activeGroups++;
+    }
+
+    /** Counts cells that are star-closed in the current map, independently of the A index. */
+    private long countMapStarClosed() {
+        long count = 0;
+        for (int y = 0; y < map.sizeY(); y++) {
+            for (int z = 0; z < map.sizeZ(); z++) {
+                int min = map.minX(y, z);
+                int max = map.maxX(y, z);
+                if (min >= max) {
+                    continue;
+                }
+                for (int x = min + 1; x < max; x++) {
+                    long p = BinaryStarMap.pack(x, y, z);
+                    if (map.isStarClosed(p)) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
     }
 
     // ------------------------------------------------------------------
@@ -696,37 +1825,63 @@ public final class SealEngine {
         }
     }
 
+    /**
+     * Result of one {@link #applyChanges(List)} batch.
+     *
+     * <p>Common fields: changes/actualToggles/addedA/removedA/nanos/groupsAfter/aAfter/merges.
+     * 1.1 metrics: splitAttempts (A- groups examined), splits (groups that actually broke),
+     * floodRuns, floodVisitedCells, floodVisitedPages, floodBulkComponents (clean local comps
+     * bulk-filled), floodBulkPages (single-cavity pages bulk-filled), floodComplexPages (distinct
+     * complex pages entered), pagesRebuilt (lazy page-topology builds), bDirtyGroups (groups whose
+     * lazy open verdict cache was invalidated or newly created), fallbackFloods (cell-level BFS
+     * fallbacks for small groups), fallbackUsed/fallbackReason (whole-batch defensive rebuild).</p>
+     */
     public static final class BatchResult {
         public int changes;
         public int actualToggles;
         public int addedA;
         public int removedA;
         public int splitAttempts;
+        public int splits;
         public int merges;
-        public int rerootSteps;
-        public int anchorRepairs;
+        public long floodRuns;
+        public long floodVisitedCells;
+        public long floodVisitedPages;
+        public long floodBulkComponents;
+        public long floodBulkPages;
+        public long floodComplexPages;
+        public long pagesRebuilt;
+        public int bDirtyGroups;
+        public int fallbackFloods;
+        /** Single-A- group removals proven non-splitting by the 26-neighbour witness. */
+        public int fastNegated;
+        /** Single-A- group removals where the witness was inconclusive and the exact path ran. */
+        public int fastNegationMisses;
+        /** Path B ownership metrics: pages re-partitioned / cells whose block value was rewritten. */
+        public int ownerPagesReblocked;
+        public long ownerCellsReblocked;
+        /** Blocks whose owner changed during split/merge (the only per-split ownership work). */
+        public long ownerBlockRelabels;
+        /** Coarse Path B timing split (nanoseconds; 0 when the phase did not run). */
+        public long ownerReblockNanos;
+        public long ownerAdjacencyNanos;
+        public long ownerFloodNanos;
+        public long ownerWarmNanos;
+        /** Whole-batch phase split: star-closure/candidate scan vs ownership mutation. */
+        public long scanNanos;
+        public long mutateNanos;
         public long nanos;
         public int groupsAfter;
         public int aAfter;
-        public long splitCutNanos;
-        public long contactScanNanos;
-        public long mergeNanos;
-        public long additionNanos;
         public boolean fallbackUsed;
         public String fallbackReason;
-        public long debugPass1Nanos;
-        public long debugRootNanos;
-        public long debugBfsNanos;
-        public long debugDefensiveNanos;
-        public long debugFastR0Nanos;
-        public long debugFastRootNanos;
-        public long debugFastOrientNanos;
     }
 
     public synchronized BatchResult applyChanges(List<EngineChange> changes) {
         long t0 = System.nanoTime();
         BatchResult result = new BatchResult();
         result.changes = changes.size();
+        long scanT0 = System.nanoTime();
         if (changes.isEmpty()) {
             result.nanos = System.nanoTime() - t0;
             result.groupsAfter = activeGroups;
@@ -750,54 +1905,138 @@ public final class SealEngine {
             result.aAfter = a.size();
             return result;
         }
-
-        // Candidate star-closure cells: union of old and new axis rays through every toggled cell.
-        LongSet candidates = new LongSet(256);
-        for (EngineChange c : toggles) {
-            collectCandidates(c.x, c.y, c.z, candidates, c.barrier);
-        }
-        for (EngineChange c : toggles) {
-            map.setBarrier(c.x, c.y, c.z, c.barrier);
-        }
-        for (EngineChange c : toggles) {
-            collectCandidates(c.x, c.y, c.z, candidates, c.barrier);
-        }
         result.changes = changes.size();
 
         LongList plus = new LongList();
         LongList minus = new LongList();
-        candidates.forEach(p -> {
-            boolean oldA = a.containsKey(p);
-            boolean newA = map.isStarClosed(p);
-            if (newA && !oldA) {
-                plus.add(p);
-            } else if (oldA && !newA) {
-                minus.add(p);
+        boolean anyPlacement = false;
+        boolean anyPassable = false;
+        for (EngineChange c : toggles) {
+            if (c.barrier) {
+                anyPlacement = true;
+            } else {
+                anyPassable = true;
             }
-            return true;
-        });
-        result.addedA = plus.size();
-        result.removedA = minus.size();
-        lastFlaggedRays += candidates.size();
-        lastAddedA += plus.size();
-        lastRemovedA += minus.size();
+        }
+        final boolean placementBatch = anyPlacement && !anyPassable;
+        final boolean purePassableBatch = anyPassable && !anyPlacement;
+        if (purePassableBatch) {
+            // Pure opening (barrier -> passable) fast path.
+            //
+            // Removing barriers can only make OLD A cells lose star-closure, and only cells whose
+            // ray toward a toggled cell previously ended at that toggle as its first barrier. For a
+            // toggle t and direction d, those cells are the old passable cells on the old ray from t
+            // in direction d; every one of them loses closure once the final map has NO barrier
+            // beyond t in the opposite direction (an "escape"). That escape test is O(1) with the
+            // map's per-line min/max barrier summaries. New A cells can only be the toggled cells
+            // themselves (removing a barrier never adds a hit to another passable cell). This avoids
+            // building the huge candidate set (the whole 7.7M interior for a wall restore) and avoids
+            // per-cell isStarClosed checks for cells that remain A.
+            LongSet toggleCells = new LongSet(toggles.size() * 2 + 4);
+            LongList unique = new LongList(toggles.size());
+            for (EngineChange c : toggles) {
+                long t = BinaryStarMap.pack(c.x, c.y, c.z);
+                if (toggleCells.add(t)) {
+                    unique.add(t);
+                    map.setBarrier(c.x, c.y, c.z, false);
+                }
+            }
+            LongSet minusSet = new LongSet(Math.max(16, toggles.size() * 4));
+            long[] ut = unique.raw();
+            int un = unique.size();
+            for (int i = 0; i < un; i++) {
+                long t = ut[i];
+                int x = BinaryStarMap.px(t), y = BinaryStarMap.py(t), z = BinaryStarMap.pz(t);
+                if (map.isStarClosed(t)) {
+                    plus.add(t);
+                }
+                for (int d = 0; d < 6; d++) {
+                    if (!escapeOpen(x, y, z, d ^ 1)) {
+                        continue;
+                    }
+                    long cur = neighbor(t, d);
+                    while (cur >= 0) {
+                        if (map.isBarrier(cur) || toggleCells.contains(cur)) {
+                            break; // barrier, or a toggled cell that was an old barrier (its own ray continues)
+                        }
+                        if (a.containsKey(cur)) {
+                            minusSet.add(cur);
+                        }
+                        cur = neighbor(cur, d);
+                    }
+                }
+            }
+            minusSet.forEach(p -> {
+                minus.add(p);
+                return true;
+            });
+            result.addedA = plus.size();
+            result.removedA = minus.size();
+            lastFlaggedRays += un;
+            lastAddedA += plus.size();
+            lastRemovedA += minus.size();
+        } else {
+            // Placement / mixed batch: candidate star-closure cells = union of old and new axis rays
+            // through every toggled cell. Placement-mode rays skip old A cells (adding barriers can
+            // never remove their star-closure); barrierAhead checks use O(1) line summaries.
+            LongSet candidates = new LongSet(256);
+            for (EngineChange c : toggles) {
+                collectCandidates(c.x, c.y, c.z, candidates, c.barrier);
+            }
+            for (EngineChange c : toggles) {
+                map.setBarrier(c.x, c.y, c.z, c.barrier);
+            }
+            for (EngineChange c : toggles) {
+                collectCandidates(c.x, c.y, c.z, candidates, c.barrier);
+            }
+            final LongSet toggleCells = placementBatch ? null : new LongSet(toggles.size() * 2 + 4);
+            if (toggleCells != null) {
+                for (EngineChange c : toggles) {
+                    toggleCells.add(BinaryStarMap.pack(c.x, c.y, c.z));
+                }
+            }
+            candidates.forEach(p -> {
+                boolean oldA = a.containsKey(p);
+                if (oldA) {
+                    // Placing barriers can never make an existing A cell lose star-closure, unless
+                    // the A cell itself was toggled into a barrier. Removing barriers can.
+                    if (map.isBarrier(p)) {
+                        minus.add(p);
+                    } else if (!placementBatch && !map.isStarClosed(p)) {
+                        minus.add(p);
+                    }
+                } else {
+                    boolean newA;
+                    if (map.isBarrier(p)) {
+                        newA = false;
+                    } else if (placementBatch) {
+                        newA = map.isStarClosed(p);
+                    } else if (toggleCells != null && toggleCells.contains(p)) {
+                        newA = map.isStarClosed(p);
+                    } else if (purePassableBatch) {
+                        newA = false;
+                    } else {
+                        // Mixed batch: old non-A passable cells may become A through placed barriers.
+                        newA = map.isStarClosed(p);
+                    }
+                    if (newA) {
+                        plus.add(p);
+                    }
+                }
+                return true;
+            });
+            result.addedA = plus.size();
+            result.removedA = minus.size();
+            lastFlaggedRays += candidates.size();
+            lastAddedA += plus.size();
+            lastRemovedA += minus.size();
+        }
 
-        // Snapshot sealed-group cache facts before mutation. A batch that only creates barriers
-        // (all toggles target BARRIER, no new A) cannot create a new PASSABLE non-A boundary, and
-        // removing A to BARRIER cannot open a previously SEALED group. If the old group keeps its
-        // identity and all surviving members, its SEALED verdict stays valid in O(1): this avoids a
-        // ~22 ms cached-c scan on the next query after a single interior placement in a 7.7M group.
         final int oldNextGroupId = nextGroupId;
         final boolean[] wasOpenValid = Arrays.copyOf(openValid, oldNextGroupId);
         final boolean[] wasOpenFlag = Arrays.copyOf(openFlag, oldNextGroupId);
         final int[] oldSizeSnapshot = Arrays.copyOf(gSize, oldNextGroupId);
         final int[] minusCountByGroup = new int[oldNextGroupId];
-        for (int i = 0; i < minus.size(); i++) {
-            int og = groupOf(minus.get(i));
-            if (og >= 0 && og < oldNextGroupId) {
-                minusCountByGroup[og]++;
-            }
-        }
         boolean allBarrierToggles = plus.isEmpty();
         if (allBarrierToggles) {
             for (EngineChange c : toggles) {
@@ -808,12 +2047,34 @@ public final class SealEngine {
             }
         }
 
-        // Invalidate open-boundary caches. Structural changes can only alter c(p) for cells in
-        // toggles/plus/minus or their six neighbours (membership/class of a neighbour); open verdicts
-        // are conservatively unknown for the batch and recomputed (from cached c) on demand, while
-        // baseline/exact reconstruction seeds them directly.
-        Arrays.fill(openValid, false);
-        Arrays.fill(openFlag, false);
+        // Only groups with a cell in S_aff = toggles U plus U minus U N6(...) can change verdict.
+        boolean[] affected = new boolean[oldNextGroupId];
+        for (EngineChange c : toggles) {
+            markAffectedCell(BinaryStarMap.pack(c.x, c.y, c.z), affected, oldNextGroupId);
+        }
+        for (int i = 0; i < plus.size(); i++) {
+            markAffectedCell(plus.get(i), affected, oldNextGroupId);
+        }
+        for (int i = 0; i < minus.size(); i++) {
+            long p = minus.get(i);
+            long v = a.get(p, MISSING);
+            if (v != MISSING) {
+                int og = ownerOfValue(v);
+                if (og >= 0 && og < oldNextGroupId) {
+                    minusCountByGroup[og]++;
+                }
+            }
+            markAffectedCell(p, affected, oldNextGroupId);
+        }
+        for (int g = 0; g < oldNextGroupId; g++) {
+            if (affected[g] && oldSizeSnapshot[g] > 0) {
+                openValid[g] = false;
+                openFlag[g] = false;
+                result.bDirtyGroups++;
+            }
+        }
+
+        // Invalidate cached per-cell contributions only around changed A membership / map classes.
         for (EngineChange c : toggles) {
             invalidateContribAround(BinaryStarMap.pack(c.x, c.y, c.z));
         }
@@ -824,45 +2085,36 @@ public final class SealEngine {
             invalidateContribAround(minus.get(i));
         }
 
+        long mutateT0 = System.nanoTime();
+        result.scanNanos = mutateT0 - scanT0;
         try {
-            // Deletions first (tree cut + B∩A closure; large removals use exact R0 + tree rebuild).
+            // Deletions first (flood/split), then additions (components + A-A contact merges).
             if (!minus.isEmpty()) {
                 removeA(minus, result);
             }
-            // Then additions (new trees first, then B∩A closure).
             if (!plus.isEmpty()) {
                 addA(plus, result);
             }
-            // Final safety: repair anchor targets that became A (root-anchor invalidation).
-            // (addA already repairs groups involved in its closure; this catches any remaining group.)
-            repairInvalidRootsForAllAffected(result);
         } catch (RuntimeException ex) {
-            // Tree/index inconsistency fallback: the StarMap itself already holds the exact new
-            // binary classes; rebuild the entire A/group/tree index from it. The published result is
-            // then exact, never a partial candidate forest. (Plugin auto-audit verifies after.)
+            // Defensive: the StarMap already holds the exact new binary state; rebuild A/groups.
             result.fallbackUsed = true;
             result.fallbackReason = ex.toString();
             lastFallbackCount++;
             rebuildIndexFromMap();
         }
+        result.mutateNanos = System.nanoTime() - mutateT0;
         if (allBarrierToggles && !result.fallbackUsed) {
+            // Adding barriers can never open a previously SEALED, size-preserving group.
             for (int g = 0; g < oldNextGroupId; g++) {
-                if (!wasOpenValid[g] || wasOpenFlag[g] || gRoot[g] < 0) {
+                if (!wasOpenValid[g] || wasOpenFlag[g] || !live(g)) {
                     continue;
                 }
                 int expected = oldSizeSnapshot[g] - minusCountByGroup[g];
-                LongList m = gMembers[g];
-                int actual = m == null ? (gRoot[g] >= 0 ? 1 : 0) : m.size();
-                if (gSize[g] == expected && actual == expected) {
+                if (gSize[g] == expected) {
                     openValid[g] = true;
                     openFlag[g] = false;
                 }
             }
-        }
-        if (result.debugFastOrientNanos > 0 || result.debugFastRootNanos > 0
-                || result.debugFastR0Nanos > 0) {
-            result.splitCutNanos = result.debugFastR0Nanos + result.debugFastRootNanos
-                    + result.debugFastOrientNanos;
         }
         revision++;
         totalBatches++;
@@ -871,24 +2123,21 @@ public final class SealEngine {
         result.aAfter = a.size();
         lastBatchNanos = result.nanos;
         lastSplitAttempts += result.splitAttempts;
+        lastSplits += result.splits;
         lastMergeCount += result.merges;
-        lastRerootSteps += result.rerootSteps;
-        lastAnchorRepairs += result.anchorRepairs;
+        lastFloodRuns += result.floodRuns;
+        lastFloodVisitedCells += result.floodVisitedCells;
+        lastFloodVisitedPages += result.floodVisitedPages;
+        lastFloodBulkComponents += result.floodBulkComponents;
+        lastPagesRebuilt += result.pagesRebuilt;
         return result;
     }
 
     /**
-     * Collects all cells whose star-closure may change when x toggles: x itself, and the
-     * passable cells on each of the six axis rays from x up to the first barrier.
-     */
-    /**
-     * @param placement true when the toggled cell becomes a BARRIER (block placed). A ray through
-     *                  open vacuum with no barrier before the domain boundary cannot contribute a
-     *                  newly star-closed cell: for every cell on that ray the same axis direction
-     *                  still reaches the open boundary, so it cannot be A before or after. Skipping
-     *                  such rays keeps open-air building O(local) instead of adding up to ~3k
-     *                  distant candidates per placed block. Barrier removals keep the full rays
-     *                  (cells may lose star-closure even when the ray ends at the boundary).
+     * Collects all cells whose star-closure may change when x toggles: x itself, and the passable
+     * cells on each of the six axis rays from x up to the first barrier. For a placement
+     * (passable -> barrier) a ray with no barrier before the domain edge is skipped: every cell on
+     * it still reaches open vacuum, so none can become star-closed.
      */
     private void collectCandidates(int x, int y, int z, LongSet out, boolean placement) {
         out.add(BinaryStarMap.pack(x, y, z));
@@ -903,22 +2152,11 @@ public final class SealEngine {
                 case 5: dx = 0; dy = 0; dz = -1; break;
                 default: throw new IllegalStateException();
             }
-            if (placement) {
-                // First confirm that there is a barrier somewhere before the domain boundary.
-                int tx = x + dx, ty = y + dy, tz = z + dz;
-                boolean barrierAhead = false;
-                while (inBounds(tx, ty, tz)) {
-                    if (map.isBarrier(BinaryStarMap.pack(tx, ty, tz))) {
-                        barrierAhead = true;
-                        break;
-                    }
-                    tx += dx;
-                    ty += dy;
-                    tz += dz;
-                }
-                if (!barrierAhead) {
-                    continue;
-                }
+            if (placement && !barrierBeyond(x, y, z, d)) {
+                // No barrier beyond the toggled cell in this direction: every passable cell on the
+                // ray still reaches open vacuum after placement, so none can become star-closed.
+                // Per-line min/max barrier summaries answer this in O(1) instead of a full scan.
+                continue;
             }
             int cx = x + dx, cy = y + dy, cz = z + dz;
             while (inBounds(cx, cy, cz)) {
@@ -926,7 +2164,12 @@ public final class SealEngine {
                 if (map.isBarrier(p)) {
                     break;
                 }
-                out.add(p);
+                // For a pure placement, old A cells on the ray cannot change status (adding barriers
+                // never removes star closure); skipping them keeps huge placement batches (e.g. a
+                // full wall plane in a 200^3 room) from building a 7.7M-cell candidate set.
+                if (!(placement && a.containsKey(p))) {
+                    out.add(p);
+                }
                 cx += dx;
                 cy += dy;
                 cz += dz;
@@ -934,2324 +2177,985 @@ public final class SealEngine {
         }
     }
 
+    /** True iff the current map has a barrier strictly beyond (x,y,z) in direction d. */
+    private boolean barrierBeyond(int x, int y, int z, int d) {
+        switch (d) {
+            case 0: return map.maxX(y, z) > x;
+            case 1: return map.minX(y, z) < x;
+            case 2: return map.maxY(x, z) > y;
+            case 3: return map.minY(x, z) < y;
+            case 4: return map.maxZ(x, y) > z;
+            case 5: return map.minZ(x, y) < z;
+            default: throw new IllegalArgumentException("bad direction " + d);
+        }
+    }
+
+    /**
+     * True iff, in the current map, a ray starting at (x,y,z) in direction d reaches the domain
+     * boundary (or starts outside) without hitting a barrier. O(1) from line barrier summaries.
+     */
+    private boolean escapeOpen(int x, int y, int z, int d) {
+        switch (d) {
+            case 0: return map.maxX(y, z) <= x;
+            case 1: return map.minX(y, z) >= x;
+            case 2: return map.maxY(x, z) <= y;
+            case 3: return map.minY(x, z) >= y;
+            case 4: return map.maxZ(x, y) <= z;
+            case 5: return map.minZ(x, y) >= z;
+            default: throw new IllegalArgumentException("bad direction " + d);
+        }
+    }
+
     private void invalidateContribAround(long p) {
         a.invalidateContrib(p);
         for (int d = 0; d < 6; d++) {
-            long q = BinaryStarMap.offset(p, d);
-            if (inBounds(q)) {
+            long q = neighbor(p, d);
+            if (q >= 0) {
                 a.invalidateContrib(q);
             }
         }
     }
 
-    // ------------------------------------------------------------------
-    // deletion: tree cut + B∩A closure
-    // ------------------------------------------------------------------
-    private void removeA(LongList minus, BatchResult result) {
-        // Group removed A cells by old group.
-        Map<Integer, LongList> byGroup = new HashMap<>();
-        for (int i = 0; i < minus.size(); i++) {
-            long p = minus.get(i);
-            int g = groupOf(p);
-            if (g >= 0) {
-                byGroup.computeIfAbsent(g, k -> new LongList()).add(p);
-            }
-        }
-        for (Map.Entry<Integer, LongList> e : byGroup.entrySet()) {
-            int g = e.getKey();
-            LongList d = e.getValue();
-            if (shouldUseExactRemoval(g, d)) {
-                if (!tryFastReconnect(g, d, result)) {
-                    exactSplitGroup(g, d, result);
-                }
-            } else {
-                splitGroup(g, d, result);
-            }
-        }
-        // Any leftover removed cell that was not in A: nothing to do.
-    }
-
-    /**
-     * Performance fallback for large removals / removed roots in large groups: use the exact R0
-     * multi-source BFS to determine components, then rebuild each component's tree in one BFS
-     * pass. This avoids per-candidate subtree enumeration + contact closure when a huge tree-cut
-     * would otherwise churn millions of A entries. Semantics are identical (exact components);
-     * small/typical edits keep the primary tree path.
-     */
-    private boolean shouldUseExactRemoval(int g, LongList D) {
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
-            return false;
-        }
-        // Full-page reconnect visits the whole group. For moderate groups the tree-cut path is
-        // usually cheaper (it only walks the affected candidate subtrees); reserve the O(|G|)
-        // R0+page rebuild for genuinely large groups (200^3 shell / W03 and beyond).
-        if (gSize[g] < 100_000) {
-            return false;
-        }
-        if (D.size() >= 24) {
-            return true;
-        }
-        return D.size() > 0 && gRoot[g] >= 0 && containsCell(D, gRoot[g]);
-    }
-
-    private static boolean containsCell(LongList list, long p) {
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i) == p) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void exactSplitGroup(int g, LongList D, BatchResult result) {
-        long t0 = System.nanoTime();
-        R0Result r0 = r0AfterRemoval(g, D, true);
-        result.splitCutNanos += System.nanoTime() - t0;
-        long oldRoot = gRoot[g];
-        int oldActive = activeGroups;
-        // Remove D from the A index. If D is the whole group, no components remain.
-        for (int i = 0; i < D.size(); i++) {
-            a.remove(D.get(i));
-        }
-        // retire the old group id but keep it reserved until all new component groups are built
-        gRoot[g] = -1L;
-        gSize[g] = 0;
-        gMembers[g] = null;
-        activeGroups--;
-        if (r0.components.isEmpty()) {
-            pushFreeId(g);
-            result.groupsAfter = activeGroups;
-            return;
-        }
-        // Build each component group + tree. Use a fresh group id (old g remains reserved).
-        LongList oldMembers = null;
-        for (LongList comp : r0.components) {
-            int ng = allocGroupId();
-            int n = comp.size();
-            long tp1 = System.nanoTime();
-            // install group id + sentinel dir + indexes
-            for (int i = 0; i < n; i++) {
-                a.put(comp.get(i), info(ng, DIR_NONE, i));
-            }
-            result.debugPass1Nanos += System.nanoTime() - tp1;
-            // Pick a boundary-accessible root cheaply. R0 component lists start at a seed adjacent
-            // to a removed cell (a B cell now) for split components, and old member order starts
-            // near the old root for a connected remainder; the first cell with a neighbour outside
-            // the new group is normally found immediately. Avoid scanning every cell's six
-            // neighbours (that was a large fraction of the rebuild cost for 7.7M-cell groups).
-            long root = centroidFaceRoot(comp, ng);
-            long anchor = root >= 0 ? boundaryAnchor(root, ng) : -1L;
-            long troot = System.nanoTime();
-            for (int i = 0; i < n && root < 0; i++) {
-                long p = comp.get(i);
-                for (int d = 0; d < 6; d++) {
-                    long q = BinaryStarMap.offset(p, d);
-                    if (!inBounds(q)) {
-                        continue;
-                    }
-                    if (groupOf(q) != ng) {
-                        root = p;
-                        anchor = q;
-                        break;
-                    }
-                }
-            }
-            if (root < 0) {
-                root = comp.get(0);
-                anchor = BinaryStarMap.offset(root, 0);
-            }
-            result.debugRootNanos += System.nanoTime() - troot;
-            int rd = BinaryStarMap.dirBetween(root, anchor);
-            if (rd < 0) {
-                rd = 0;
-            }
-            // root is comp[0] in almost all cases; write its final value directly
-            long rv = a.get(root, MISSING);
-            if (rv != MISSING) {
-                a.put(root, info(ng, rd, infoIndex(rv)));
-            } else {
-                setArmDir(root, rd);
-            }
-            long tbfs = System.nanoTime();
-            long open = bfsOrientDense(comp, ng, root);
-            result.debugBfsNanos += System.nanoTime() - tbfs;
-            openFlag[ng] = open > 0;
-            openValid[ng] = true;
-            // Defensive only: for a valid connected component the DFS visits every cell. Avoid a
-            // full second A-index scan in the common case (it was a measurable W03 cost).
-            if (lastOrientVisited != n) {
-                long tdef = System.nanoTime();
-                for (int i = 0; i < n; i++) {
-                    long p = comp.get(i);
-                    if (armDir(p) == DIR_NONE) {
-                        setArmDir(p, BinaryStarMap.dirBetween(p, root));
-                    }
-                }
-                result.debugDefensiveNanos += System.nanoTime() - tdef;
-            }
-            gRoot[ng] = root;
-            gSize[ng] = n;
-            gMembers[ng] = n > 1 ? comp : null;
-            activeGroups++;
-        }
-        pushFreeId(g);
-        result.splitAttempts++;
-        result.splitCutNanos += 0; // already accounted above (R0 only)
-        result.groupsAfter = activeGroups;
-        lastAnchorRepairs += 0;
-    }
-
-    /**
-     * Fast path for a large deletion whose remainder is still one connected component:
-     * keep the old group id/members (swap-remove only D), choose a root, and re-orient the old
-     * tree with a page-local DFS. Unlike the generic exact rebuild this does not relabel 7.7M A
-     * cells or rebuild the member list; all pages are dense arrays and the DFS uses an int[4096]
-     * local stack per 16^3 page. Returns false when R0 proves a real split (caller runs the exact
-     * multi-component rebuild); if a pathological sparse-page layout is encountered after D was
-     * detached, it falls back to a full index rebuild so correctness is never sacrificed.
-     */
-    private boolean tryFastReconnect(int g, LongList D, BatchResult result) {
-        long t0 = System.nanoTime();
-        R0Result r0 = r0ConnectivityOnly(g, D);
-        result.debugFastR0Nanos += System.nanoTime() - t0;
-        if (!r0.connected || r0.firstSeed < 0) {
-            return false;
-        }
-        long tDetach = System.nanoTime();
-        for (int i = 0; i < D.size(); i++) {
-            long p = D.get(i);
-            if (isA(p) && groupOf(p) == g) {
-                detachCell(p, g);
-            }
-        }
-        if (gRoot[g] < 0) {
-            result.splitCutNanos += System.nanoTime() - tDetach;
-            result.splitAttempts++;
-            return true;
-        }
-        long root = centroidFaceRoot(gMembers[g], g);
-        result.debugFastRootNanos += System.nanoTime() - tDetach;
-        long anchor = root >= 0 ? boundaryAnchor(root, g) : -1L;
-        if (root < 0) {
-            root = gRoot[g];
-            if (!isA(root) || groupOf(root) != g) {
-                root = r0.firstSeed;
-            }
-            if (!isA(root) || groupOf(root) != g) {
-                // search the member list once for a boundary cell (defensive)
-                LongList m = gMembers[g];
-                root = -1L;
-                if (m != null) {
-                    long[] raw = m.raw();
-                    for (int i = 0; i < m.size(); i++) {
-                        long p = raw[i];
-                        if (boundaryAnchor(p, g) >= 0) {
-                            root = p;
-                            break;
-                        }
-                    }
-                }
-                if (root < 0) {
-                    rebuildIndexFromMap();
-                    result.fallbackUsed = true;
-                    result.fallbackReason = "fast-reconnect root not found";
-                    return true;
-                }
-            }
-            anchor = root >= 0 ? boundaryAnchor(root, g) : -1L;
-        }
-        if (anchor < 0) {
-            rebuildIndexFromMap();
-            result.fallbackUsed = true;
-            result.fallbackReason = "fast-reconnect anchor not found";
-            return true;
-        }
-        int rootDir = BinaryStarMap.dirBetween(root, anchor);
-        if (rootDir < 0) {
-            rootDir = 0;
-        }
-        gRoot[g] = root;
-
-        long tOrient = System.nanoTime();
-        // Fastest path: pages are locally connected (solid rooms/shells). One page-level DFS pass
-        // over the group, parallel across pages. Curved/holed large groups where a page splits into
-        // several local components return null here and use the component-level algorithm below.
-        long[] simple = tryPageLevelOrient(g, root, rootDir);
-        if (simple != null) {
-            result.debugFastOrientNanos += System.nanoTime() - tOrient;
-            openFlag[g] = simple[0] > 0;
-            openValid[g] = true;
-            result.splitAttempts++;
-            if (simple[1] != gSize[g]) {
-                rebuildIndexFromMap();
-                result.fallbackUsed = true;
-                result.fallbackReason = "fast-reconnect page visited " + simple[1] + " != size " + gSize[g];
-                return true;
-            }
-            return true;
-        }
-        int rootPage = a.pageOf(root);
-        long[] rootArr = a.forceDense(rootPage);
-        byte[] rootC = a.contribPage(rootPage);
-        if (rootArr == null || rootC == null) {
-            rebuildIndexFromMap();
-            result.fallbackUsed = true;
-            result.fallbackReason = "fast-reconnect sparse root page";
-            return true;
-        }
-        // Phase 0: discover every dense page of group g through cross-page boundary edges.
-        byte[] pageQueued = new byte[262144];
-        int[] pages = new int[8192];
-        int pageCount = 0;
-        pageQueued[rootPage] = 1;
-        pages[pageCount++] = rootPage;
-        int scanHead = 0;
-        while (scanHead < pageCount) {
-            int page = pages[scanHead++];
-            long[] arr = a.forceDense(page);
-            if (arr == null) {
-                rebuildIndexFromMap();
-                result.fallbackUsed = true;
-                result.fallbackReason = "fast-reconnect sparse page " + page;
-                return true;
-            }
-            int baseX = pageBaseX(page);
-            int baseZ = pageBaseZ(page);
-            int baseY = pageBaseY(page);
-            for (int d = 0; d < 6; d++) {
-                for (int u = 0; u < 16; u++) {
-                    for (int v = 0; v < 16; v++) {
-                        int lx, ly, lz;
-                        if (d == 0) { lx = 15; ly = u; lz = v; }
-                        else if (d == 1) { lx = 0; ly = u; lz = v; }
-                        else if (d == 2) { lx = u; ly = 15; lz = v; }
-                        else if (d == 3) { lx = u; ly = 0; lz = v; }
-                        else if (d == 4) { lx = u; ly = v; lz = 15; }
-                        else { lx = u; ly = v; lz = 0; }
-                        int li = lx | (lz << 4) | (ly << 8);
-                        long av = arr[li];
-                        if (av == -1L || infoGroup(av) != g) {
-                            continue;
-                        }
-                        long p = BinaryStarMap.pack(baseX + lx, baseY + ly, baseZ + lz);
-                        long q = BinaryStarMap.offset(p, d);
-                        if (!inBounds(q)) {
-                            continue;
-                        }
-                        long qv = a.get(q, MISSING);
-                        if (qv == MISSING || infoGroup(qv) != g) {
-                            continue;
-                        }
-                        int qp = a.pageOf(q);
-                        if (qp == page || pageQueued[qp] != 0) {
-                            continue;
-                        }
-                        if (a.forceDense(qp) == null || a.contribPage(qp) == null) {
-                            rebuildIndexFromMap();
-                            result.fallbackUsed = true;
-                            result.fallbackReason = "fast-reconnect sparse neighbour page";
-                            return true;
-                        }
-                        pageQueued[qp] = 1;
-                        if (pageCount == pages.length) {
-                            pages = java.util.Arrays.copyOf(pages, pages.length << 1);
-                        }
-                        pages[pageCount++] = qp;
-                    }
-                }
-            }
-        }
-        final int pgN = pageCount;
-        final int gg = g;
-        final int[] pagesF = pages;
-        final int[] pageTask = new int[262144];
-        java.util.Arrays.fill(pageTask, -1);
-        for (int i = 0; i < pgN; i++) {
-            pageTask[pagesF[i]] = i;
-        }
-        final int[] pageTaskF = pageTask;
-        final long[][] compEntries = new long[pgN][];
-        final int[] compCounts = new int[pgN];
-        final boolean[] failedPg = new boolean[pgN];
-
-        // Phase A: label local connected components of group g inside every page (parallel).
-        java.util.stream.IntStream.range(0, pgN).parallel().forEach(idx -> {
-            int page = pagesF[idx];
-            long[] arr = a.forceDense(page);
-            byte[] cArr = a.contribPage(page);
-            java.util.Arrays.fill(cArr, (byte) -2);
-            long[] entries = new long[63];
-            int n = 0;
-            int baseX = pageBaseX(page);
-            int baseZ = pageBaseZ(page);
-            int baseY = pageBaseY(page);
-            int[] stack = workerPageStack.get();
-            for (int li = 0; li < 4096; li++) {
-                long v = arr[li];
-                if (v == -1L || infoGroup(v) != gg || cArr[li] != -2) {
-                    continue;
-                }
-                if (n >= 63) {
-                    failedPg[idx] = true;
-                    return;
-                }
-                int cid = n + 1;
-                int lx0 = li & 15;
-                int lz0 = (li >>> 4) & 15;
-                int ly0 = (li >>> 8) & 15;
-                entries[n++] = BinaryStarMap.pack(baseX + lx0, baseY + ly0, baseZ + lz0);
-                int top = 0;
-                stack[top++] = li;
-                cArr[li] = (byte) cid;
-                while (top > 0) {
-                    int cli = stack[--top];
-                    int lx = cli & 15;
-                    int lz = (cli >>> 4) & 15;
-                    int ly = (cli >>> 8) & 15;
-                    for (int d = 0; d < 6; d++) {
-                        boolean cross = (d == 0 && lx == 15) || (d == 1 && lx == 0)
-                                || (d == 2 && ly == 15) || (d == 3 && ly == 0)
-                                || (d == 4 && lz == 15) || (d == 5 && lz == 0);
-                        if (cross) {
-                            continue;
-                        }
-                        int nli = cli + LOCAL_DELTA[d];
-                        long wv = arr[nli];
-                        if (wv != -1L && infoGroup(wv) == gg && cArr[nli] == -2) {
-                            cArr[nli] = (byte) cid;
-                            stack[top++] = nli;
-                        }
-                    }
-                }
-            }
-            compEntries[idx] = java.util.Arrays.copyOf(entries, n);
-            compCounts[idx] = n;
-        });
-        for (int i = 0; i < pgN; i++) {
-            if (failedPg[i]) {
-                rebuildIndexFromMap();
-                result.fallbackUsed = true;
-                result.fallbackReason = "fast-reconnect local component labelling failed";
-                return true;
-            }
-        }
-        int totalComps = 0;
-        final int[] compBase = new int[pgN];
-        for (int i = 0; i < pgN; i++) {
-            compBase[i] = totalComps;
-            totalComps += compCounts[i];
-        }
-        if (totalComps == 0) {
-            rebuildIndexFromMap();
-            result.fallbackUsed = true;
-            result.fallbackReason = "fast-reconnect no local components";
-            return true;
-        }
-        final int[] compPage = new int[totalComps];
-        final int[] compCid = new int[totalComps];
-        final long[] compEntry = new long[totalComps];
-        int ci = 0;
-        for (int i = 0; i < pgN; i++) {
-            long[] es = compEntries[i];
-            for (int k = 0; k < compCounts[i]; k++) {
-                compPage[ci] = pagesF[i];
-                compCid[ci] = k + 1;
-                compEntry[ci] = es[k];
-                ci++;
-            }
-        }
-        byte rootByte = a.contribPage(rootPage)[AIndex.localOf(root)];
-        int rootCid = rootByte & 63;
-        if (rootCid <= 0) {
-            rebuildIndexFromMap();
-            result.fallbackUsed = true;
-            result.fallbackReason = "fast-reconnect root local component missing";
-            return true;
-        }
-        final int rootComp = compBase[pageTaskF[rootPage]] + rootCid - 1;
-
-        // Build a spanning tree over local components using actual cross-page boundary edges.
-        final boolean[] compSeen = new boolean[totalComps];
-        final long[] compParentCell = new long[totalComps];
-        final long[] compEntryCell = new long[totalComps];
-        int[] cq = new int[totalComps];
-        int cqh = 0, cqt = 0;
-        compSeen[rootComp] = true;
-        compEntryCell[rootComp] = root;
-        compParentCell[rootComp] = root;
-        cq[cqt++] = rootComp;
-        while (cqh < cqt) {
-            int comp = cq[cqh++];
-            int page = compPage[comp];
-            int cid = compCid[comp];
-            long[] arr = a.forceDense(page);
-            byte[] cArr = a.contribPage(page);
-            int baseX = pageBaseX(page);
-            int baseZ = pageBaseZ(page);
-            int baseY = pageBaseY(page);
-            for (int d = 0; d < 6; d++) {
-                for (int u = 0; u < 16; u++) {
-                    for (int v = 0; v < 16; v++) {
-                        int lx, ly, lz;
-                        if (d == 0) { lx = 15; ly = u; lz = v; }
-                        else if (d == 1) { lx = 0; ly = u; lz = v; }
-                        else if (d == 2) { lx = u; ly = 15; lz = v; }
-                        else if (d == 3) { lx = u; ly = 0; lz = v; }
-                        else if (d == 4) { lx = u; ly = v; lz = 15; }
-                        else { lx = u; ly = v; lz = 0; }
-                        int li = lx | (lz << 4) | (ly << 8);
-                        long av = arr[li];
-                        if (av == -1L || infoGroup(av) != gg || (cArr[li] & 63) != cid) {
-                            continue;
-                        }
-                        long p = BinaryStarMap.pack(baseX + lx, baseY + ly, baseZ + lz);
-                        long q = BinaryStarMap.offset(p, d);
-                        if (!inBounds(q)) {
-                            continue;
-                        }
-                        long qv = a.get(q, MISSING);
-                        if (qv == MISSING || infoGroup(qv) != gg) {
-                            continue;
-                        }
-                        int qp = a.pageOf(q);
-                        int qpt = pageTaskF[qp];
-                        if (qpt < 0) {
-                            continue;
-                        }
-                        byte qc = a.contribPage(qp)[AIndex.localOf(q)];
-                        int qcid = qc & 63;
-                        if (qcid <= 0) {
-                            continue;
-                        }
-                        int qcomp = compBase[qpt] + qcid - 1;
-                        if (!compSeen[qcomp]) {
-                            compSeen[qcomp] = true;
-                            compParentCell[qcomp] = p;
-                            compEntryCell[qcomp] = q;
-                            cq[cqt++] = qcomp;
-                        }
-                    }
-                }
-            }
-        }
-        for (int i = 0; i < totalComps; i++) {
-            if (!compSeen[i]) {
-                rebuildIndexFromMap();
-                result.fallbackUsed = true;
-                result.fallbackReason = "fast-reconnect component graph disconnected";
-                return true;
-            }
-        }
-
-        // Phase B: orient every local component independently (parallel, disjoint cells).
-        final int totalF = totalComps;
-        final int rootCompF = rootComp;
-        final int rootDirF = rootDir;
-        final int[] compPageF = compPage;
-        final int[] compCidF = compCid;
-        final long[] compEntryF = compEntry;
-        final long[] compParentF = compParentCell;
-        final long[] compEntryCellF = compEntryCell;
-        final long[] compOpen = new long[totalF];
-        final int[] compVisited = new int[totalF];
-        final boolean[] failedComp = new boolean[totalF];
-        java.util.stream.IntStream.range(0, totalF).parallel().forEach(idx -> {
-            int page = compPageF[idx];
-            int cid = compCidF[idx];
-            long entry = compEntryCellF[idx];
-            long parent = compParentF[idx];
-            long[] arr = a.forceDense(page);
-            byte[] cArr = a.contribPage(page);
-            int baseX = pageBaseX(page);
-            int baseZ = pageBaseZ(page);
-            int baseY = pageBaseY(page);
-            int eli = AIndex.localOf(entry);
-            long ev = arr[eli];
-            if (ev == -1L || infoGroup(ev) != gg) {
-                failedComp[idx] = true;
-                return;
-            }
-            int edir = idx == rootCompF ? rootDirF : BinaryStarMap.dirBetween(entry, parent);
-            if (edir < 0) {
-                failedComp[idx] = true;
-                return;
-            }
-            arr[eli] = info(gg, edir, infoIndex(ev));
-            cArr[eli] = (byte) (cid | 64);
-            int[] stack = workerPageStack.get();
-            byte[] openTmp = workerOpenTmp.get();
-            int[] visitedList = workerVisitedList.get();
-            int vn = 0;
-            int top = 0;
-            stack[top++] = eli;
-            long open = 0;
-            while (top > 0) {
-                int li = stack[--top];
-                visitedList[vn++] = li;
-                int lx = li & 15;
-                int lz = (li >>> 4) & 15;
-                int ly = (li >>> 8) & 15;
-                long p = BinaryStarMap.pack(baseX + lx, baseY + ly, baseZ + lz);
-                int openForP = 0;
-                for (int d = 0; d < 6; d++) {
-                    boolean cross = (d == 0 && lx == 15) || (d == 1 && lx == 0)
-                            || (d == 2 && ly == 15) || (d == 3 && ly == 0)
-                            || (d == 4 && lz == 15) || (d == 5 && lz == 0);
-                    if (!cross) {
-                        int nli = li + LOCAL_DELTA[d];
-                        long wv = arr[nli];
-                        if (wv == -1L) {
-                            if (map.isPassable(p + PACK_DELTA[d])) {
-                                openForP++;
-                            }
-                        } else if (infoGroup(wv) == gg) {
-                            byte cv = cArr[nli];
-                            if ((cv & 63) == cid && (cv & 64) == 0) {
-                                cArr[nli] = (byte) (cid | 64);
-                                arr[nli] = info(gg, DIR_OPP[d], infoIndex(wv));
-                                stack[top++] = nli;
-                            }
-                        }
-                    } else {
-                        long q = BinaryStarMap.offset(p, d);
-                        if (!inBounds(q)) {
-                            openForP++;
-                            continue;
-                        }
-                        long qv = a.get(q, MISSING);
-                        if (qv == MISSING && map.isPassable(q)) {
-                            openForP++;
-                        }
-                    }
-                }
-                openTmp[li] = (byte) openForP;
-                open += openForP;
-            }
-            for (int i = 0; i < vn; i++) {
-                int li = visitedList[i];
-                cArr[li] = openTmp[li];
-            }
-            compOpen[idx] = open;
-            compVisited[idx] = vn;
-        });
-        for (int i = 0; i < totalF; i++) {
-            if (failedComp[i]) {
-                rebuildIndexFromMap();
-                result.fallbackUsed = true;
-                result.fallbackReason = "fast-reconnect component orientation failed";
-                return true;
-            }
-        }
-        for (int i = 0; i < pgN; i++) {
-            int page = pagesF[i];
-            long[] arr = a.forceDense(page);
-            byte[] cArr = a.contribPage(page);
-            for (int li = 0; li < 4096; li++) {
-                long v = arr[li];
-                if (v != -1L && infoGroup(v) == gg && cArr[li] < 0) {
-                    rebuildIndexFromMap();
-                    result.fallbackUsed = true;
-                    result.fallbackReason = "fast-reconnect locally unvisited group cell";
-                    return true;
-                }
-            }
-        }
-        long totalOpen = 0;
-        long visitedCount = 0;
-        for (int i = 0; i < totalF; i++) {
-            totalOpen += compOpen[i];
-            visitedCount += compVisited[i];
-        }
-        result.anchorRepairs += 0;
-        result.debugFastOrientNanos += System.nanoTime() - tOrient;
-        openFlag[g] = totalOpen > 0;
-        openValid[g] = true;
-        result.splitAttempts++;
-        if (visitedCount != gSize[g]) {
-            // Should be impossible after the per-page check; keep the invariant explicit.
-            rebuildIndexFromMap();
-            result.fallbackUsed = true;
-            result.fallbackReason = "fast-reconnect visited " + visitedCount + " != size " + gSize[g];
-            return true;
-        }
-        return true;
-    }
-
-    private long boundaryAnchor(long p, int g) {
+    private void markAffectedCell(long p, boolean[] affected, int oldNextGroupId) {
+        markOldGroupAt(p, affected, oldNextGroupId);
         for (int d = 0; d < 6; d++) {
-            long q = BinaryStarMap.offset(p, d);
-            if (!inBounds(q)) {
-                continue;
-            }
-            if (groupOf(q) != g) {
-                return q;
+            long q = neighbor(p, d);
+            if (q >= 0) {
+                markOldGroupAt(q, affected, oldNextGroupId);
             }
         }
-        return -1L;
     }
 
-    /**
-     * One-pass page-level orientation for groups whose pages are locally connected. Returns
-     * {totalOpen, visited}; null when a page's group cells are locally disconnected (retry with
-     * the component-level algorithm) or a sparse page cannot be promoted.
-     */
-    private long[] tryPageLevelOrient(int g, long root, int rootDir) {
-        int rootPage = a.pageOf(root);
-        if (a.forceDense(rootPage) == null || a.contribPage(rootPage) == null) {
-            return null;
-        }
-        byte[] pageQueued = new byte[262144];
-        int[] pages = new int[8192];
-        long[] entries = new long[8192];
-        long[] parents = new long[8192];
-        int pageCount = 0;
-        pageQueued[rootPage] = 1;
-        pages[pageCount] = rootPage;
-        entries[pageCount] = root;
-        parents[pageCount] = root;
-        pageCount++;
-        java.util.Arrays.fill(a.contribPage(rootPage), (byte) -2);
-        int head = 0;
-        while (head < pageCount) {
-            int page = pages[head++];
-            long[] arr = a.forceDense(page);
-            if (arr == null) {
-                return null;
-            }
-            int baseX = pageBaseX(page);
-            int baseZ = pageBaseZ(page);
-            int baseY = pageBaseY(page);
-            for (int d = 0; d < 6; d++) {
-                for (int u = 0; u < 16; u++) {
-                    for (int v = 0; v < 16; v++) {
-                        int lx, ly, lz;
-                        if (d == 0) { lx = 15; ly = u; lz = v; }
-                        else if (d == 1) { lx = 0; ly = u; lz = v; }
-                        else if (d == 2) { lx = u; ly = 15; lz = v; }
-                        else if (d == 3) { lx = u; ly = 0; lz = v; }
-                        else if (d == 4) { lx = u; ly = v; lz = 15; }
-                        else { lx = u; ly = v; lz = 0; }
-                        int li = lx | (lz << 4) | (ly << 8);
-                        long av = arr[li];
-                        if (av == -1L || infoGroup(av) != g) {
-                            continue;
-                        }
-                        long p = BinaryStarMap.pack(baseX + lx, baseY + ly, baseZ + lz);
-                        long q = BinaryStarMap.offset(p, d);
-                        if (!inBounds(q)) {
-                            continue;
-                        }
-                        long qv = a.get(q, MISSING);
-                        if (qv == MISSING || infoGroup(qv) != g) {
-                            continue;
-                        }
-                        int qp = a.pageOf(q);
-                        if (qp == page || pageQueued[qp] != 0) {
-                            continue;
-                        }
-                        if (a.forceDense(qp) == null || a.contribPage(qp) == null) {
-                            return null;
-                        }
-                        pageQueued[qp] = 1;
-                        java.util.Arrays.fill(a.contribPage(qp), (byte) -2);
-                        if (pageCount == pages.length) {
-                            int nc = pages.length << 1;
-                            pages = java.util.Arrays.copyOf(pages, nc);
-                            entries = java.util.Arrays.copyOf(entries, nc);
-                            parents = java.util.Arrays.copyOf(parents, nc);
-                        }
-                        pages[pageCount] = qp;
-                        entries[pageCount] = q;
-                        parents[pageCount] = p;
-                        pageCount++;
-                    }
-                }
-            }
-        }
-        final int n = pageCount;
-        final int gg = g;
-        final int rootPageF = rootPage;
-        final int rootDirF = rootDir;
-        final long rootF = root;
-        final int[] pagesF = pages;
-        final long[] entriesF = entries;
-        final long[] parentsF = parents;
-        final long[] openArr = new long[n];
-        final int[] visitedArr = new int[n];
-        final boolean[] failedArr = new boolean[n];
-        try {
-            orientationPool().submit(() -> java.util.stream.IntStream.range(0, n).parallel().forEach(idx -> {
-                int page = pagesF[idx];
-                long entry = entriesF[idx];
-                long parent = parentsF[idx];
-                long[] arr = a.forceDense(page);
-                byte[] cArr = a.contribPage(page);
-                int baseX = pageBaseX(page);
-                int baseZ = pageBaseZ(page);
-                int baseY = pageBaseY(page);
-                int eli = AIndex.localOf(entry);
-                long ev = arr[eli];
-                if (ev == -1L || infoGroup(ev) != gg) {
-                    failedArr[idx] = true;
-                    return;
-                }
-                int edir = (page == rootPageF && entry == rootF)
-                        ? rootDirF : BinaryStarMap.dirBetween(entry, parent);
-                if (edir < 0) {
-                    failedArr[idx] = true;
-                    return;
-                }
-                arr[eli] = info(gg, edir, infoIndex(ev));
-                cArr[eli] = -3;
-                int[] stack = workerPageStack.get();
-                int top = 0;
-                stack[top++] = eli;
-                int visited = 0;
-                long open = 0;
-                while (top > 0) {
-                    int li = stack[--top];
-                    visited++;
-                    int lx = li & 15;
-                    int lz = (li >>> 4) & 15;
-                    int ly = (li >>> 8) & 15;
-                    long p = BinaryStarMap.pack(baseX + lx, baseY + ly, baseZ + lz);
-                    int openForP = 0;
-                    for (int d = 0; d < 6; d++) {
-                        boolean cross = (d == 0 && lx == 15) || (d == 1 && lx == 0)
-                                || (d == 2 && ly == 15) || (d == 3 && ly == 0)
-                                || (d == 4 && lz == 15) || (d == 5 && lz == 0);
-                        if (!cross) {
-                            int nli = li + LOCAL_DELTA[d];
-                            long wv = arr[nli];
-                            if (wv == -1L) {
-                                if (map.isPassable(p + PACK_DELTA[d])) {
-                                    openForP++;
-                                }
-                            } else if (infoGroup(wv) == gg && cArr[nli] == -2) {
-                                cArr[nli] = -3;
-                                arr[nli] = info(gg, DIR_OPP[d], infoIndex(wv));
-                                stack[top++] = nli;
-                            }
-                        } else {
-                            long q = BinaryStarMap.offset(p, d);
-                            if (!inBounds(q)) {
-                                openForP++;
-                                continue;
-                            }
-                            long qv = a.get(q, MISSING);
-                            if (qv == MISSING && map.isPassable(q)) {
-                                openForP++;
-                            }
-                        }
-                    }
-                    cArr[li] = (byte) openForP;
-                    open += openForP;
-                }
-                visitedArr[idx] = visited;
-                openArr[idx] = open;
-                for (int li = 0; li < 4096; li++) {
-                    long v = arr[li];
-                    if (v != -1L && infoGroup(v) == gg && cArr[li] < 0) {
-                        failedArr[idx] = true;
-                        return;
-                    }
-                }
-            })).join();
-        } catch (RuntimeException ex) {
-            return null;
-        }
-        long totalOpen = 0;
-        long visited = 0;
-        for (int i = 0; i < n; i++) {
-            if (failedArr[i]) {
-                return null;
-            }
-            totalOpen += openArr[i];
-            visited += visitedArr[i];
-        }
-        if (visited != gSize[g]) {
-            return null;
-        }
-        return new long[]{totalOpen, visited};
-    }
-
-    private java.util.concurrent.ForkJoinPool orientationPool() {
-        if (orientPool == null) {
-            int parallelism = Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2));
-            orientPool = new java.util.concurrent.ForkJoinPool(parallelism);
-        }
-        return orientPool;
-    }
-
-    /**
-     * Chooses a boundary-accessible root near the centroid, preferring a face-centre of the
-     * component's bounding box (six candidates). For solid volumes this lands on a face centre
-     * (not a corner or an interior hole edge), which keeps the DFS tree path-like and makes later
-     * single-cell edits cut only small subtrees. Returns -1 when no candidate face centre is A.
-     */
-    private long centroidFaceRoot(LongList comp, int g) {
-        if (comp == null || comp.isEmpty()) {
-            return -1L;
-        }
-        long minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
-        long maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        long sumX = 0, sumY = 0, sumZ = 0;
-        long[] raw = comp.raw();
-        int n = comp.size();
-        for (int i = 0; i < n; i++) {
-            long p = raw[i];
-            int x = BinaryStarMap.px(p), y = BinaryStarMap.py(p), z = BinaryStarMap.pz(p);
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-            if (z < minZ) minZ = z;
-            if (z > maxZ) maxZ = z;
-            sumX += x;
-            sumY += y;
-            sumZ += z;
-        }
-        int cx = (int) Math.round((double) sumX / n);
-        int cy = (int) Math.round((double) sumY / n);
-        int cz = (int) Math.round((double) sumZ / n);
-        int[][] cand = {
-                {cx, (int) maxY, cz}, {cx, (int) minY, cz},
-                {cx, cy, (int) maxZ}, {cx, cy, (int) minZ},
-                {(int) maxX, cy, cz}, {(int) minX, cy, cz}
-        };
-        for (int[] c : cand) {
-            if (!inBounds(c[0], c[1], c[2])) {
-                continue;
-            }
-            long p = BinaryStarMap.pack(c[0], c[1], c[2]);
-            if (!isA(p) || (g >= 0 && groupOf(p) != g)) {
-                continue;
-            }
-            if (boundaryAnchor(p, g) >= 0) {
-                return p;
-            }
-        }
-        return -1L;
-    }
-
-    private static final int[] DIR_OPP = {1, 0, 3, 2, 5, 4};
-    private static final int[] LOCAL_DELTA = {1, -1, 256, -256, 16, -16};
-    private static final long[] PACK_DELTA = {1L, -1L, 1L << 20, -(1L << 20), 1L << 10, -(1L << 10)};
-
-    /**
-     * Orient a tree over a component whose cells already carry (group=g, DIR_NONE, index) in the
-     * A index. Dense page-local neighbourhoods are traversed with direct array accesses and packed
-     * coordinate deltas; only page-boundary edges take the generic offset/lookup path. JFR after
-     * AIndex showed neighbour-loop mechanics (offset/inBounds/get/queue) as the remaining hot spot
-     * in large tree rebuilds, so this keeps the inner loop to a bounds flag + array read/write.
-     */
-    private long bfsOrientDense(LongList comp, int g, long root) {
-        // LIFO (depth-first) orientation, matching the historical tree shape: long paths mean a
-        // single-cell interior removal usually cuts only a few tree children, so local tree
-        // repair stays cheap. A FIFO/BFS tree makes the same edit cut 5-6 huge subtrees (measured
-        // 1.1 s vs a few ms for 200^3); tree shape is a performance contract, not just validity.
-        long[] stack = orientStack;
-        int top = 0;
-        stack[top++] = root;
-        long totalOpen = 0;
-        long visited = 0;
-        long maxStack = 0;
-        while (top > 0) {
-            long p = stack[--top];
-            visited++;
-            int openForP = 0;
-            int page = a.pageOf(p);
-            long[] arr = a.densePage(page);
-            int li = AIndex.localOf(p);
-            if (arr != null) {
-                int lx = li & 15;
-                int lz = (li >>> 4) & 15;
-                int ly = (li >>> 8) & 15;
-                for (int d = 0; d < 6; d++) {
-                    boolean cross = (d == 0 && lx == 15) || (d == 1 && lx == 0)
-                            || (d == 2 && ly == 15) || (d == 3 && ly == 0)
-                            || (d == 4 && lz == 15) || (d == 5 && lz == 0);
-                    if (!cross) {
-                        int nli = li + LOCAL_DELTA[d];
-                        long wv = arr[nli];
-                        if (wv == -1L) {
-                            if (map.isPassable(p + PACK_DELTA[d])) {
-                                openForP++;
-                            }
-                        } else if (infoGroup(wv) == g && infoDir(wv) == DIR_NONE) {
-                            arr[nli] = info(g, DIR_OPP[d], infoIndex(wv));
-                            if (top == stack.length) {
-                                stack = orientStack = Arrays.copyOf(stack, stack.length << 1);
-                            }
-                            stack[top++] = p + PACK_DELTA[d];
-                        }
-                    } else {
-                        long w = BinaryStarMap.offset(p, d);
-                        if (!inBounds(w)) {
-                            openForP++;
-                            continue;
-                        }
-                        long wv = a.get(w, MISSING);
-                        if (wv == MISSING) {
-                            if (map.isPassable(w)) {
-                                openForP++;
-                            }
-                            continue;
-                        }
-                        if (infoGroup(wv) != g || infoDir(wv) != DIR_NONE) {
-                            continue;
-                        }
-                        a.put(w, info(g, DIR_OPP[d], infoIndex(wv)));
-                        if (top == stack.length) {
-                            stack = orientStack = Arrays.copyOf(stack, stack.length << 1);
-                        }
-                        stack[top++] = w;
-                    }
-                }
-            } else {
-                for (int d = 0; d < 6; d++) {
-                    long w = BinaryStarMap.offset(p, d);
-                    if (!inBounds(w)) {
-                        openForP++;
-                        continue;
-                    }
-                    long wv = a.get(w, MISSING);
-                    if (wv == MISSING) {
-                        if (map.isPassable(w)) {
-                            openForP++;
-                        }
-                        continue;
-                    }
-                    if (infoGroup(wv) != g || infoDir(wv) != DIR_NONE) {
-                        continue;
-                    }
-                    a.put(w, info(g, DIR_OPP[d], infoIndex(wv)));
-                    if (top == stack.length) {
-                        stack = orientStack = Arrays.copyOf(stack, stack.length << 1);
-                    }
-                    stack[top++] = w;
-                }
-            }
-            a.setContrib(p, openForP);
-            totalOpen += openForP;
-            if (top > maxStack) {
-                maxStack = top;
-            }
-        }
-        lastOrientVisited = visited;
-        lastOrientMaxStack = maxStack;
-        return totalOpen;
-    }
-
-    private void pushFreeId(int g) {
-        if (freeCount == freeIds.length) {
-            freeIds = Arrays.copyOf(freeIds, freeIds.length * 2);
-        }
-        freeIds[freeCount++] = g;
-    }
-
-    private void splitGroup(int g, LongList D, BatchResult result) {
-        long splitT0 = System.nanoTime();
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
-            return;
-        }
-        long oldRoot = gRoot[g];
-        LongSet dset = new LongSet(D.size() * 2 + 4);
-        for (int i = 0; i < D.size(); i++) {
-            dset.add(D.get(i));
-        }
-        // Candidate roots: surviving children of removed cells (by old parent/armDir).
-        LongList candidateRoots = new LongList();
-        LongSet rootSet = new LongSet();
-        for (int i = 0; i < D.size(); i++) {
-            long x = D.get(i);
-            for (int d = 0; d < 6; d++) {
-                long y = BinaryStarMap.offset(x, d);
-                if (!inBounds(y) || dset.contains(y)) {
-                    continue;
-                }
-                if (groupOf(y) == g && targetOf(y) == x && rootSet.add(y)) {
-                    candidateRoots.add(y);
-                }
-            }
-        }
-        boolean oldRootRemoved = dset.contains(oldRoot);
-        boolean fastRootGone = oldRootRemoved;
-        int oldSize = gSize[g];
-        // Remove D from A/group membership.
-        if (fastRootGone) {
-            // The old group will be discarded as a whole; do not pay O(size) list maintenance for
-            // it. Candidate subtrees are enumerated from the tree and installed as new groups.
-            for (int i = 0; i < D.size(); i++) {
-                long x = D.get(i);
-                if (isA(x)) {
-                    a.remove(x);
-                }
-            }
-        } else {
-            for (int i = 0; i < D.size(); i++) {
-                long x = D.get(i);
-                if (isA(x)) {
-                    detachCell(x, g);
-                }
-            }
-        }
-        // Note: detaching can free the old group id when the last cell is removed; in that case
-        // gRoot[g] is gone (and the id may be reused only after we create candidates).
-        if (candidateRoots.isEmpty()) {
-            // No tree child cut: just a shrink (or group death). No split attempt.
-            if (fastRootGone) {
-                if (gRoot[g] >= 0) {
-                    freeGroup(g);
-                }
-                return;
-            }
-            if (gSize[g] > 0 && gRoot[g] < 0) {
-                // old root removed but no candidate roots: no survivors possible; free.
-                freeGroup(g);
-            }
-            return;
-        }
-        result.splitAttempts++;
-        // Enumerate candidate subtrees (each root + descendants through child edges, stopping at
-        // other candidate roots).
-        LongList newGroups = new LongList();
-        avoidGroupId = oldRootRemoved ? g : -1;
-        avoidSkipped = false;
-        for (int i = 0; i < candidateRoots.size(); i++) {
-            long r = candidateRoots.get(i);
-            if (!isA(r)) {
-                continue;
-            }
-            LongList comp = collectSubtree(r, g, rootSet);
-            int[] compDirs = new int[comp.size()];
-            for (int j = 0; j < comp.size(); j++) {
-                compDirs[j] = armDir(comp.get(j));
-            }
-            // Move cells out of the old group's A_set/list first (detachCell may free the old group
-            // when its last survivor is moved).
-            if (!fastRootGone) {
-                for (int j = 0; j < comp.size(); j++) {
-                    long p = comp.get(j);
-                    if (isA(p) && groupOf(p) == g) {
-                        detachCell(p, g);
-                    }
-                }
-            }
-            int ng = createGroup(r, comp);
-            // createGroup expects members list with indexes already matching; update aInfo for moved cells.
-            for (int j = 0; j < comp.size(); j++) {
-                long p = comp.get(j);
-                a.put(p, info(ng, compDirs[j], j));
-            }
-            newGroups.add(ng);
-        }
-        if (fastRootGone) {
-            if (gRoot[g] >= 0) {
-                freeGroup(g);
-            }
-            avoidGroupId = -1;
-            avoidSkipped = false;
-        } else if (avoidGroupId >= 0) {
-            if (avoidSkipped && gRoot[g] < 0 && gSize[g] == 0) {
-                // re-offer the reserved old id for future allocations (it was skipped above)
-                if (freeCount == freeIds.length) {
-                    freeIds = Arrays.copyOf(freeIds, freeIds.length * 2);
-                }
-                freeIds[freeCount++] = g;
-                // avoidSkipped consumed; make sure id is not counted twice
-                avoidSkipped = false;
-            }
-            avoidGroupId = -1;
-        }
-        boolean mainSurvives = !oldRootRemoved && gRoot[g] == oldRoot && isA(oldRoot) && gSize[g] > 0;
-        long afterCut = System.nanoTime();
-        result.splitCutNanos += afterCut - splitT0;
-        // Contact edges: skip the largest involved group and scan every other group. Every
-        // cross-group edge has an endpoint outside the skipped group, so this is complete while
-        // avoiding a full scan of the largest piece when the cut subtrees are large and the main
-        // remainder is small.
-        LongList scanGroups = new LongList();
-        for (int i = 0; i < newGroups.size(); i++) {
-            scanGroups.add(newGroups.get(i));
-        }
-        if (mainSurvives) {
-            scanGroups.add(g);
-        }
-        int skip = -1;
-        int skipSize = -1;
-        for (int i = 0; i < scanGroups.size(); i++) {
-            int gg2 = (int) scanGroups.get(i);
-            if (gSize[gg2] > skipSize) {
-                skipSize = gSize[gg2];
-                skip = gg2;
-            }
-        }
-        List<Edge> edges = new ArrayList<>();
-        for (int i = 0; i < scanGroups.size(); i++) {
-            int gg2 = (int) scanGroups.get(i);
-            if (gg2 != skip) {
-                collectContactEdges(gg2, edges, null);
-            }
-        }
-        if (edges.isEmpty()) {
-            return;
-        }
-        // Closure components over involved groups. Base: old main if it survived, else largest.
-        Set<Integer> involved = new HashSet<>();
-        if (mainSurvives) {
-            involved.add(g);
-        }
-        for (int i = 0; i < newGroups.size(); i++) {
-            involved.add((int) newGroups.get(i));
-        }
-        long ct = System.nanoTime();
-        result.contactScanNanos += ct - afterCut;
-        mergeByEdges(edges, involved, mainSurvives ? g : -1, result);
-        result.mergeNanos += System.nanoTime() - ct;
-    }
-
-    /**
-     * Collects the candidate subtree rooted at r: r and all descendants reachable through child
-     * edges, not entering removed cells or other candidate roots.
-     */
-    private LongList collectSubtree(long r, int g, LongSet rootSet) {
-        LongList comp = new LongList(32);
-        LongList stack = new LongList(32);
-        comp.add(r);
-        stack.add(r);
-        while (!stack.isEmpty()) {
-            long p = stack.removeLast();
-            for (int d = 0; d < 6; d++) {
-                long n = BinaryStarMap.offset(p, d);
-                if (!inBounds(n) || groupOf(n) != g) {
-                    continue;
-                }
-                if (targetOf(n) != p) {
-                    continue;
-                }
-                if (n != r && rootSet.contains(n)) {
-                    continue;
-                }
-                comp.add(n);
-                stack.add(n);
-            }
-        }
-        return comp;
-    }
-
-    /** Removes p from its group's A_set/group membership and from the A index. */
-    private void detachCell(long p, int expectedGroup) {
-        long v = a.get(p, MISSING);
+    private void markOldGroupAt(long q, boolean[] affected, int oldNextGroupId) {
+        long v = a.get(q, MISSING);
         if (v == MISSING) {
             return;
         }
-        int g = infoGroup(v);
-        if (expectedGroup >= 0 && g != expectedGroup) {
-            throw new IllegalStateException("detachCell group mismatch");
+        int g = ownerOfValue(v);
+        if (g >= 0 && g < oldNextGroupId) {
+            affected[g] = true;
         }
-        LongList m = gMembers[g];
-        if (m == null) {
-            // singleton
+    }
+
+    // ------------------------------------------------------------------
+    // deletion: detach removed cells, re-partition their pages, split at block level
+    // ------------------------------------------------------------------
+    private static final class PendingRemoval {
+        final int g;
+        /** Packed positions of the removed cells of group g (used as component-graph seeds). */
+        final LongList removed;
+
+        PendingRemoval(int g, LongList removed) {
+            this.g = g;
+            this.removed = removed;
+        }
+    }
+
+    private void removeA(LongList minus, BatchResult result) {
+        // Group removed cells by old group. AIndex / blocks are still in the old state.
+        Map<Integer, LongList> byGroup = new HashMap<>();
+        LongSet touched = new LongSet(Math.max(16, minus.size() * 2));
+        for (int i = 0; i < minus.size(); i++) {
+            long p = minus.get(i);
+            long v = a.get(p, MISSING);
+            if (v == MISSING) {
+                continue;
+            }
+            int b = tagOf(v);
+            if (b < 0 || b >= blockNextId || blockOwner[b] < 0) {
+                throw new IllegalStateException("removed A cell " + p + " has no live block " + b);
+            }
+            int g = blockOwner[b];
+            int idx = indexOf(v);
+            LongList cells = blockCells[b];
+            if (cells == null || idx < 0 || idx >= cells.size() || cells.get(idx) != p) {
+                throw new IllegalStateException("block index mismatch while detaching " + p
+                        + " block=" + b + " idx=" + idx);
+            }
+            // O(1) swap-remove from the block's cell list; update the moved survivor's block index.
+            int last = cells.size() - 1;
+            long moved = cells.get(last);
+            cells.removeSwap(idx);
             a.remove(p);
-            gRoot[g] = -1L;
-            gSize[g] = 0;
-            if (activeGroups > 0) {
-                // caller may free; free here for a real singleton removal
-                freeGroup(g);
+            if (moved != p) {
+                a.put(moved, encode(b, idx));
             }
+            gSize[g]--;
+            byGroup.computeIfAbsent(g, k -> new LongList()).add(p);
+            touched.add(a.pageOf(p));
+        }
+        if (byGroup.isEmpty()) {
             return;
         }
-        int idx = infoIndex(v);
-        int lastIdx = m.size() - 1;
-        long last = m.get(lastIdx);
-        m.removeSwap(idx);
-        gSize[g]--;
-        int newSize = gSize[g];
-        if (idx < newSize) {
-            // moved cell now lives at idx; preserve its dir
-            long mv = a.get(last, MISSING);
-            a.put(last, info(g, infoDir(mv), idx));
-        }
-        a.remove(p);
-        if (newSize == 0) {
-            gRoot[g] = -1L;
-            freeGroup(g);
-        } else if (newSize == 1) {
-            long only = m.get(0);
-            gRoot[g] = only;
-            gMembers[g] = null;
-            long ov = a.get(only, MISSING);
-            a.put(only, info(g, infoDir(ov), 0));
-        }
-    }
-
-    private record Edge(long a, long b) {
-    }
-
-    /**
-     * Scans all A cells of group g for A neighbours in other groups and records contact edges.
-     * If allowed is non-null, only neighbours whose group is in allowed are recorded.
-     */
-    private void collectContactEdges(int g, List<Edge> out, Set<Integer> allowed) {
-        LongList m = gMembers[g];
-        if (m == null) {
-            long p = gRoot[g];
-            if (p >= 0) {
-                scanContactAt(p, g, out, allowed);
-            }
-            return;
-        }
-        long[] raw = m.raw();
-        int n = m.size();
-        for (int i = 0; i < n; i++) {
-            scanContactAt(raw[i], g, out, allowed);
-        }
-    }
-
-    private void scanContactAt(long p, int g, List<Edge> out, Set<Integer> allowed) {
-        for (int d = 0; d < 6; d++) {
-            long n = BinaryStarMap.offset(p, d);
-            if (!inBounds(n)) {
-                continue;
-            }
-            int ng = groupOf(n);
-            if (ng < 0 || ng == g) {
-                continue;
-            }
-            if (allowed != null && !allowed.contains(ng)) {
-                continue;
-            }
-            out.add(new Edge(p, n));
-            contactEdgesScanned++;
-        }
-    }
-
-    /**
-     * Merges contact components using recorded A-A edges. baseGroup is preferred (preserved root);
-     * if negative, the largest group is chosen as base per component.
-     *
-     * @return number of attach/reroot operations performed
-     */
-    private int mergeByEdges(List<Edge> edges, Set<Integer> involved, int baseGroup, BatchResult result) {
-        if (edges.isEmpty()) {
-            return 0;
-        }
-        Map<Integer, Integer> dsu = new HashMap<>();
-        for (int g : involved) {
-            dsu.put(g, g);
-        }
-        for (Edge e : edges) {
-            int ga = groupOf(e.a);
-            int gb = groupOf(e.b);
-            if (ga < 0 || gb < 0 || ga == gb) {
-                continue;
-            }
-            dsu.putIfAbsent(ga, ga);
-            dsu.putIfAbsent(gb, gb);
-            union(dsu, ga, gb);
-        }
-        // Group original member ids by DSU root, choose base per component.
-        Map<Integer, List<Integer>> comps = new HashMap<>();
-        for (int g : dsu.keySet()) {
-            comps.computeIfAbsent(find(dsu, g), k -> new ArrayList<>()).add(g);
-        }
-        Map<Integer, Integer> baseOfComp = new HashMap<>();
-        for (Map.Entry<Integer, List<Integer>> ce : comps.entrySet()) {
-            List<Integer> gs = ce.getValue();
-            int base;
-            if (baseGroup >= 0 && gs.contains(baseGroup)) {
-                base = baseGroup;
-            } else {
-                base = gs.get(0);
-                int bestSize = gSize[base];
-                for (int g : gs) {
-                    if (gRoot[g] < 0) {
-                        continue;
-                    }
-                    if (gSize[g] > bestSize || (gSize[g] == bestSize && gRoot[g] < gRoot[base])) {
-                        base = g;
-                        bestSize = gSize[g];
-                    }
+        // Fast negation is decided per single-A- group BEFORE any page is re-partitioned. The
+        // 26-neighbour witness is evaluated on the post-removal A state; block owners are still the
+        // old ones (no reblock has run), so the shell probe resolves group membership as usual.
+        // A proven-non-split single removal needs neither the split flood nor a page re-partition:
+        // its old block stays one local component (see fastNegates) with one cell fewer, so only
+        // the block list/index, gSize, PageBlocks.aCount and adjacency validity change.
+        List<PendingRemoval> pending = new ArrayList<>(byGroup.size());
+        List<Integer> emptyGroups = new ArrayList<>();
+        LongSet normalTouched = new LongSet(Math.max(16, touched.size() * 2));
+        LongList fastRemoved = new LongList();
+        for (Map.Entry<Integer, LongList> e : byGroup.entrySet()) {
+            int g = e.getKey();
+            LongList removed = e.getValue();
+            if (gSize[g] == 0) {
+                emptyGroups.add(g);
+                for (int i = 0; i < removed.size(); i++) {
+                    normalTouched.add(a.pageOf(removed.get(i)));
                 }
-            }
-            baseOfComp.put(ce.getKey(), base);
-        }
-        // Build original-group -> component root lookup before merging.
-        Map<Integer, Integer> componentOfGroup = new HashMap<>();
-        for (Map.Entry<Integer, List<Integer>> ce : comps.entrySet()) {
-            for (int g : ce.getValue()) {
-                componentOfGroup.put(g, ce.getKey());
-            }
-        }
-        int merges = 0;
-        for (Edge e : edges) {
-            int ga = groupOf(e.a);
-            int gb = groupOf(e.b);
-            if (ga < 0 || gb < 0 || ga == gb) {
                 continue;
             }
-            Integer compKey = componentOfGroup.get(ga);
-            if (compKey == null) {
-                compKey = componentOfGroup.get(gb);
-            }
-            if (compKey == null) {
-                continue;
-            }
-            int base = baseOfComp.get(compKey);
-            // Make x the base-side endpoint and y the non-base-side endpoint.
-            long x, y;
-            if (ga == base) {
-                x = e.a;
-                y = e.b;
-            } else if (gb == base) {
-                x = e.b;
-                y = e.a;
-            } else {
-                x = e.a;
-                y = e.b;
-            }
-            int gx = groupOf(x);
-            int gy = groupOf(y);
-            if (gx == gy) {
-                continue;
-            }
-            if (gx != base && gy == base) {
-                long t = x;
-                x = y;
-                y = t;
-                gx = groupOf(x);
-                gy = groupOf(y);
-            }
-            attachGroup(y, x, result);
-            merges++;
-        }
-        return merges;
-    }
-
-    private static int find(Map<Integer, Integer> dsu, int x) {
-        int p = dsu.getOrDefault(x, x);
-        while (p != x) {
-            int gp = dsu.getOrDefault(p, p);
-            dsu.put(x, gp);
-            x = p;
-            p = gp;
-        }
-        return p;
-    }
-
-    private static void union(Map<Integer, Integer> dsu, int a, int b) {
-        int ra = find(dsu, a);
-        int rb = find(dsu, b);
-        if (ra != rb) {
-            dsu.put(rb, ra);
-        }
-    }
-
-    /**
-     * Reroots group Y at the contact endpoint y and attaches it under x (which belongs to another
-     * group X). The root of X is preserved. Applies the per-edge arm reversal (ADR-009 §5).
-     */
-    private void attachGroup(long y, long x, BatchResult result) {
-        int gy = groupOf(y);
-        int gx = groupOf(x);
-        if (gy < 0 || gx < 0 || gy == gx) {
-            return;
-        }
-        long rootY = gRoot[gy];
-        // Build path y -> ... -> rootY, then reverse to rootY -> ... -> y.
-        LongList path = new LongList(32);
-        long cur = y;
-        int guard = 0;
-        while (true) {
-            path.add(cur);
-            if (cur == rootY) {
-                break;
-            }
-            long p = parentOf(cur, gy);
-            if (p < 0 || ++guard > gSize[gy] + 2) {
-                throw new IllegalStateException("broken tree while rerooting group " + gy + " root=" + rootY
-                        + " y=" + y + " cur=" + cur + " size=" + gSize[gy] + " curGroup=" + groupOf(cur)
-                        + " curTarget=" + targetOf(cur) + " rootTarget=" + targetOf(rootY)
-                        + " dir=" + armDir(cur));
-            }
-            cur = p;
-        }
-        // reverse in place
-        for (int i = 0, j = path.size() - 1; i < j; i++, j--) {
-            long t = path.get(i);
-            path.set(i, path.get(j));
-            path.set(j, t);
-        }
-        int m = path.size() - 1;
-        for (int i = 0; i < m; i++) {
-            long vi = path.get(i);
-            long vn = path.get(i + 1);
-            int d = BinaryStarMap.dirBetween(vi, vn);
-            if (d < 0) {
-                throw new IllegalStateException("reroot path is not adjacent");
-            }
-            setArmDir(vi, d);
-        }
-        int dy = BinaryStarMap.dirBetween(y, x);
-        if (dy < 0) {
-            throw new IllegalStateException("contact endpoints are not adjacent");
-        }
-        setArmDir(y, dy);
-        result.rerootSteps += path.size();
-        // Move all Y members into X, preserving dirs.
-        LongList my = gMembers[gy];
-        LongList mx = gMembers[gx];
-        if (mx == null) {
-            mx = new LongList(8);
-            long rx = gRoot[gx];
-            mx.add(rx);
-            long rv = a.get(rx, MISSING);
-            a.put(rx, info(gx, infoDir(rv), 0));
-            gMembers[gx] = mx;
-        }
-        if (my == null) {
-            long p = gRoot[gy];
-            long pv = a.get(p, MISSING);
-            int idx = mx.size();
-            mx.add(p);
-            a.put(p, info(gx, infoDir(pv), idx));
-            gSize[gx]++;
-        } else {
-            long[] raw = my.raw();
-            int n = my.size();
-            for (int i = 0; i < n; i++) {
-                long p = raw[i];
-                long pv = a.get(p, MISSING);
-                int idx = mx.size();
-                mx.add(p);
-                a.put(p, info(gx, infoDir(pv), idx));
-            }
-            gSize[gx] += n;
-        }
-        gSize[gy] = 0;
-        gMembers[gy] = null;
-        gRoot[gy] = -1L;
-        // free Y id (do not call freeGroup twice)
-        if (freeCount == freeIds.length) {
-            freeIds = Arrays.copyOf(freeIds, freeIds.length * 2);
-        }
-        freeIds[freeCount++] = gy;
-        activeGroups--;
-        if (result != null) {
-            result.merges++;
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // additions: new trees first, then B∩A closure
-    // ------------------------------------------------------------------
-    private void addA(LongList plus, BatchResult result) {
-        long addT0 = System.nanoTime();
-        LongSet plusSet = new LongSet(plus.size() * 2 + 4);
-        for (int i = 0; i < plus.size(); i++) {
-            plusSet.add(plus.get(i));
-        }
-        LongSet visited = new LongSet(plus.size() * 2 + 4);
-        LongList newGroups = new LongList();
-        for (int i = 0; i < plus.size(); i++) {
-            long start = plus.get(i);
-            if (visited.contains(start)) {
-                continue;
-            }
-            LongList comp = new LongList(32);
-            LongList queue = new LongList(32);
-            visited.add(start);
-            comp.add(start);
-            queue.add(start);
-            while (!queue.isEmpty()) {
-                long p = queue.removeLast();
-                for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n) || visited.contains(n) || !plusSet.contains(n)) {
-                        continue;
-                    }
-                    visited.add(n);
-                    comp.add(n);
-                    queue.add(n);
-                }
-            }
-            // Choose a root with a neighbour outside the new component (a B anchor for the provisional group).
-            long root = -1L, anchor = -1L;
-            for (int j = 0; j < comp.size(); j++) {
-                long p = comp.get(j);
-                for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n) || !plusSet.contains(n)) {
-                        root = p;
-                        anchor = n;
-                        break;
-                    }
-                }
-                if (root >= 0) {
-                    break;
-                }
-            }
-            if (root < 0) {
-                root = comp.get(0);
-                anchor = BinaryStarMap.offset(root, 0);
-            }
-            // Build BFS tree over the new component from root.
-            LongSet inComp = new LongSet(comp.size() * 2 + 4);
-            for (int j = 0; j < comp.size(); j++) {
-                inComp.add(comp.get(j));
-            }
-            LongSet seen = new LongSet(comp.size() * 2 + 4);
-            LongList order = new LongList(comp.size());
-            queue.clear();
-            seen.add(root);
-            order.add(root);
-            queue.add(root);
-            HashMap<Long, Long> parent = new HashMap<>();
-            while (!queue.isEmpty()) {
-                long p = queue.removeLast();
-                for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n) || !inComp.contains(n) || seen.contains(n)) {
-                        continue;
-                    }
-                    seen.add(n);
-                    parent.put(n, p);
-                    order.add(n);
-                    queue.add(n);
-                }
-            }
-            // Assign dirs; root first.
-            int g = allocGroupId();
-            int rootDir = BinaryStarMap.dirBetween(root, anchor);
-            if (rootDir < 0) {
-                rootDir = 0;
-            }
-            // insert root with dir, then others.
-            a.put(root, info(g, rootDir, 0));
-            LongList members = new LongList(comp.size());
-            members.add(root);
-            // order[0] is root; process rest in BFS order
-            for (int j = 1; j < order.size(); j++) {
-                long p = order.get(j);
-                long par = parent.get(p);
-                int d = BinaryStarMap.dirBetween(p, par);
-                a.put(p, info(g, d, members.size()));
-                members.add(p);
-            }
-            gRoot[g] = root;
-            gSize[g] = members.size();
-            gMembers[g] = members.size() > 1 ? members : null;
-            activeGroups++;
-            newGroups.add(g);
-        }
-        if (newGroups.isEmpty()) {
-            result.additionNanos += System.nanoTime() - addT0;
-            return;
-        }
-        // Contact edges: scan all new group cells; every new contact has a new-group endpoint.
-        List<Edge> edges = new ArrayList<>();
-        for (int i = 0; i < newGroups.size(); i++) {
-            collectContactEdges((int) newGroups.get(i), edges, null);
-        }
-        if (!edges.isEmpty()) {
-            Set<Integer> involved = new HashSet<>();
-            for (int i = 0; i < newGroups.size(); i++) {
-                involved.add((int) newGroups.get(i));
-            }
-            for (Edge e : edges) {
-                int ga = groupOf(e.a);
-                int gb = groupOf(e.b);
-                if (ga >= 0) involved.add(ga);
-                if (gb >= 0) involved.add(gb);
-            }
-            // Base preference: an old (non-new) group; largest old group. New-only components stay independent.
-            Set<Integer> newSet = new HashSet<>();
-            for (int i = 0; i < newGroups.size(); i++) {
-                newSet.add((int) newGroups.get(i));
-            }
-            // Precompute per connected component base; mergeByEdges with base=-1 chooses largest,
-            // which could be a new group. Instead pass a preference via per-component selection:
-            // pick globally largest old group in each component.
-            // We implement by calling a variant that prefers old groups.
-            mergeByEdgesPreferOld(edges, involved, newSet, result);
-        }
-        result.additionNanos += System.nanoTime() - addT0;
-        // Any group whose root arm target became A must be repaired (root-anchor invalidation).
-        Set<Integer> check = new HashSet<>();
-        for (int i = 0; i < newGroups.size(); i++) {
-            int g = (int) newGroups.get(i);
-            if (gRoot[g] >= 0) {
-                check.add(g);
-            }
-        }
-        for (Edge e : edges) {
-            int ga = groupOf(e.a);
-            int gb = groupOf(e.b);
-            if (ga >= 0) check.add(ga);
-            if (gb >= 0) check.add(gb);
-        }
-        // Also include groups that were merged-away? They no longer exist. Current groups suffice.
-        for (int g : check) {
-            repairInvalidRoot(g, result);
-        }
-    }
-
-    /**
-     * Same as mergeByEdges but base selection prefers old (non-new) groups. New-only components
-     * are not merged (no edges between distinct new components by construction).
-     */
-    private int mergeByEdgesPreferOld(List<Edge> edges, Set<Integer> involved, Set<Integer> newSet, BatchResult result) {
-        Map<Integer, Integer> dsu = new HashMap<>();
-        for (int g : involved) {
-            dsu.put(g, g);
-        }
-        for (Edge e : edges) {
-            int ga = groupOf(e.a);
-            int gb = groupOf(e.b);
-            if (ga < 0 || gb < 0 || ga == gb) {
-                continue;
-            }
-            dsu.putIfAbsent(ga, ga);
-            dsu.putIfAbsent(gb, gb);
-            union(dsu, ga, gb);
-        }
-        Map<Integer, List<Integer>> comps = new HashMap<>();
-        for (int g : dsu.keySet()) {
-            comps.computeIfAbsent(find(dsu, g), k -> new ArrayList<>()).add(g);
-        }
-        Map<Integer, Integer> baseOfComp = new HashMap<>();
-        for (Map.Entry<Integer, List<Integer>> ce : comps.entrySet()) {
-            List<Integer> gs = ce.getValue();
-            int base = -1;
-            int bestSize = -1;
-            // prefer old groups
-            for (int g : gs) {
-                if (newSet.contains(g) || gRoot[g] < 0) {
+            if (fastNegationEnabled && removed.size() == 1) {
+                if (fastNegates(g, removed.get(0))) {
+                    result.fastNegated++;
+                    fastRemoved.add(removed.get(0));
                     continue;
                 }
-                if (gSize[g] > bestSize) {
-                    bestSize = gSize[g];
-                    base = g;
-                }
+                result.fastNegationMisses++;
             }
-            if (base < 0) {
-                for (int g : gs) {
-                    if (gRoot[g] < 0) continue;
-                    if (gSize[g] > bestSize) {
-                        bestSize = gSize[g];
-                        base = g;
-                    }
-                }
-            }
-            if (base >= 0) {
-                baseOfComp.put(ce.getKey(), base);
+            pending.add(new PendingRemoval(g, removed));
+            for (int i = 0; i < removed.size(); i++) {
+                normalTouched.add(a.pageOf(removed.get(i)));
             }
         }
-        Map<Integer, Integer> componentOfGroup = new HashMap<>();
-        for (Map.Entry<Integer, List<Integer>> ce : comps.entrySet()) {
-            for (int g : ce.getValue()) {
-                componentOfGroup.put(g, ce.getKey());
+        // Re-partition every page that lost a cell through a non-fast removal (<= 4096 cells/page).
+        // Group owners are read from the old blocks; gSize already reflects the detach. No
+        // group-wide relabel.
+        if (!normalTouched.isEmpty()) {
+            LongList pages = new LongList(normalTouched.size());
+            normalTouched.forEach(page -> {
+                pages.add(page);
+                return true;
+            });
+            long reblockT0 = System.nanoTime();
+            reblockPages(pages, result);
+            result.ownerReblockNanos += System.nanoTime() - reblockT0;
+        }
+        // Fast-negated removals in pages that were not re-partitioned: the page's local partition is
+        // unchanged (the old block stays connected); update its cell count and invalidate adjacency
+        // because removing v may have deleted cross-page contacts.
+        for (int i = 0; i < fastRemoved.size(); i++) {
+            int page = a.pageOf(fastRemoved.get(i));
+            if (normalTouched.contains(page)) {
+                continue;
+            }
+            PageBlocks pb = pageBlocks[page];
+            if (pb == null) {
+                throw new IllegalStateException("fast-negated removal in page without ownership: " + page);
+            }
+            pb.aCount--;
+            markAdjDirtyAround(page);
+        }
+        for (int g : emptyGroups) {
+            if (gBlockHead[g] != -1) {
+                throw new IllegalStateException("empty group " + g + " still owns blocks after reblock");
+            }
+            freeGroup(g);
+        }
+        for (PendingRemoval pr : pending) {
+            processRemovalGroup(pr.g, pr.removed, result);
+        }
+    }
+
+    private void processRemovalGroup(int g, LongList removed, BatchResult result) {
+        result.splitAttempts++;
+        int survivors = gSize[g];
+        if (survivors <= 0) {
+            return;
+        }
+        int[][] compBlocks;
+        int[] compSizes;
+        if (survivors < TINY_GROUP_CELLS) {
+            // Tiny groups stay on an exact cell-level DFS (metrics: fallbackFloods, no page nodes).
+            FloodOutcome out = floodTiny(g, result);
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+        } else {
+            // Large groups: split detection is a traversal of the block (local-component) graph.
+            FloodOutcome out = floodBlockGraph(g, removed, result);
+            if (out.earlyStop) {
+                return;
+            }
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+        }
+        if (compBlocks == null || compBlocks.length <= 1) {
+            return;
+        }
+        long sum = 0;
+        for (int s : compSizes) {
+            sum += s;
+        }
+        if (sum != survivors) {
+            // Defensive exact fallback if the component graph ever under/over-covered cells.
+            FloodOutcome out = floodTiny(g, result);
+            compBlocks = out.compBlocks;
+            compSizes = out.compSizes;
+            if (compBlocks == null || compBlocks.length <= 1) {
+                return;
             }
         }
-        for (Edge e : edges) {
-            int ga = groupOf(e.a);
-            int gb = groupOf(e.b);
-            if (ga < 0 || gb < 0 || ga == gb) {
+        result.splits++;
+        int k = compBlocks.length;
+        int baseI = 0;
+        for (int i = 1; i < k; i++) {
+            if (compSizes[i] > compSizes[baseI]) {
+                baseI = i;
+            }
+        }
+        int[] ids = new int[k];
+        ids[baseI] = g;
+        for (int i = 0; i < k; i++) {
+            if (i == baseI) {
                 continue;
             }
-            Integer compKey = componentOfGroup.get(ga);
-            if (compKey == null) {
-                compKey = componentOfGroup.get(gb);
-            }
-            if (compKey == null) {
+            int id = allocGroupId();
+            ensureGroupCapacity(id);
+            gBlockHead[id] = -1;
+            gBlockTail[id] = -1;
+            gSize[id] = 0;
+            openValid[id] = false;
+            openFlag[id] = false;
+            ids[i] = id;
+            activeGroups++;
+            result.bDirtyGroups++;
+        }
+        gSize[g] = compSizes[baseI];
+        openValid[g] = false;
+        openFlag[g] = false;
+        // The only per-split ownership work: move each non-base component's blocks to its new
+        // group (O(#blocks)). No cell's AIndex value changes and no member list is rebuilt.
+        long movedBlocks = 0;
+        for (int i = 0; i < k; i++) {
+            if (i == baseI) {
                 continue;
             }
-            Integer baseObj = baseOfComp.get(compKey);
-            if (baseObj == null) {
+            int id = ids[i];
+            int[] blocks = compBlocks[i];
+            for (int b : blocks) {
+                unlinkBlock(b); // still owned by g
+                appendBlockToGroup(id, b);
+                movedBlocks++;
+            }
+            gSize[id] = compSizes[i];
+        }
+        result.ownerBlockRelabels += movedBlocks;
+    }
+
+    /**
+     * Exact sufficient (not necessary) non-split witness for removing a single A cell {@code v}
+     * from group {@code g}, evaluated on the post-removal A state. Let P be v's 16^3 page,
+     * F_in = N6(v) & P & A, F_out = (N6(v) \ P) & A, L = A & N26(v). The removal cannot split g
+     * when:
+     * <ol>
+     *   <li>F_in is non-empty;</li>
+     *   <li>all F_in cells are 6-connected inside A & N26(v) & P (paths stay in the page);</li>
+     *   <li>every F_out cell is 6-connected to F_in within L (paths may cross pages / use diagonal
+     *       cells of the 26-shell, but never v). F_out empty makes this vacuous.</li>
+     * </ol>
+     * Then all six neighbours of v lie in one component of A\{v}, so any path through v can be
+     * rerouted through its neighbours. The same argument shows v's old page-local block
+     * {@code B\{v}} is still 6-connected inside P: every cell of B\{v} reaches a face neighbour of
+     * v without revisiting v, and all in-page face neighbours lie in one in-page component.
+     * Therefore a successful witness also lets the caller skip re-partitioning v's page.
+     *
+     * <p>Adapted from the engine-opt fast-negation witness; group membership is resolved through
+     * the two-level ownership table ({@link #ownerOfValue(long)}), so the shell probe works
+     * unchanged on block tags.</p>
+     */
+    private boolean fastNegates(int g, long v) {
+        int x = BinaryStarMap.px(v), y = BinaryStarMap.py(v), z = BinaryStarMap.pz(v);
+        int xPage = x >> 4, yPage = y >> 4, zPage = z >> 4;
+        int sx = map.sizeX(), sy = map.sizeY(), sz = map.sizeZ();
+        long[] dense = a.densePage(a.pageOf(v));
+        long shellMask = 0L;
+        long inPageMask = 0L;
+        for (int i = 0; i < 27; i++) {
+            if (i == SHELL_CENTRE) {
                 continue;
             }
-            int base = baseObj;
-            long x, y;
-            if (ga == base) {
-                x = e.a;
-                y = e.b;
-            } else if (gb == base) {
-                x = e.b;
-                y = e.a;
+            int dx = (i % 3) - 1;
+            int dy = ((i / 3) % 3) - 1;
+            int dz = (i / 9) - 1;
+            int nx = x + dx, ny = y + dy, nz = z + dz;
+            if (nx < 0 || ny < 0 || nz < 0 || nx >= sx || ny >= sy || nz >= sz) {
+                continue;
+            }
+            boolean samePage = (nx >> 4) == xPage && (ny >> 4) == yPage && (nz >> 4) == zPage;
+            long val;
+            if (samePage && dense != null) {
+                val = dense[(nx & 15) | ((nz & 15) << 4) | ((ny & 15) << 8)];
             } else {
-                x = e.a;
-                y = e.b;
+                val = a.get(v + SHELL_PACK_OFFSET[i], MISSING);
             }
-            int gx = groupOf(x);
-            int gy = groupOf(y);
-            if (gx == gy) {
+            if (val == MISSING || ownerOfValue(val) != g) {
                 continue;
             }
-            if (gx != base && gy == base) {
-                long t = x;
-                x = y;
-                y = t;
+            long bit = 1L << i;
+            shellMask |= bit;
+            if (samePage) {
+                inPageMask |= bit;
             }
-            attachGroup(y, x, result);
         }
-        return 0;
+        long fIn = inPageMask & SHELL_FACE_BITS;
+        if (fIn == 0L) {
+            return false;
+        }
+        // (b) in-page face neighbours must already be connected inside the page-local 26 frame.
+        // Grow from ONE face neighbour: starting from every F_in bit would trivially include them all.
+        long reachedIn = shellFlood(fIn & -fIn, inPageMask);
+        if ((fIn & ~reachedIn) != 0L) {
+            return false;
+        }
+        long fOut = shellMask & SHELL_FACE_BITS & ~inPageMask;
+        if (fOut == 0L) {
+            return true;
+        }
+        // (c) out-of-page face neighbours must connect back to F_in via A cells of the 26-shell.
+        long reachedAll = shellFlood(fIn, shellMask);
+        return (fOut & ~reachedAll) == 0L;
+    }
+
+    /** BFS closure of {@code start} inside the 27-bit 3x3x3 shell, restricted to {@code allowed}. */
+    private static long shellFlood(long start, long allowed) {
+        long seen = start & allowed;
+        long frontier = seen;
+        while (frontier != 0L) {
+            long neighbours = 0L;
+            long f = frontier;
+            while (f != 0L) {
+                int i = Long.numberOfTrailingZeros(f);
+                f &= f - 1;
+                neighbours |= SHELL_ADJ[i];
+            }
+            long next = neighbours & allowed & ~seen;
+            if (next == 0L) {
+                break;
+            }
+            seen |= next;
+            frontier = next;
+        }
+        return seen;
     }
 
     // ------------------------------------------------------------------
-    // root-anchor invalidation repair
+    // split detection over the block (local-component) graph
     // ------------------------------------------------------------------
-    private void repairInvalidRootsForAllAffected(BatchResult result) {
-        // Called after additions; any group whose root target is now A is invalid.
-        // Only groups with root target A can be affected. Scan all groups for safety.
-        for (int g = 0; g < nextGroupId; g++) {
-            if (gRoot[g] < 0) {
-                continue;
+    private static final class FloodOutcome {
+        final boolean earlyStop;
+        final int[][] compBlocks;
+        final int[] compSizes;
+
+        FloodOutcome(boolean earlyStop, int[][] compBlocks, int[] compSizes) {
+            this.earlyStop = earlyStop;
+            this.compBlocks = compBlocks;
+            this.compSizes = compSizes;
+        }
+    }
+
+    private int beginFlood(BatchResult result) {
+        result.floodRuns++;
+        floodToken++;
+        if (floodToken == 0) {
+            Arrays.fill(pageFloodToken, 0);
+            floodToken = 1;
+        }
+        return floodToken;
+    }
+
+    /** Legacy page-visit accounting used by the tiny cell-level fallback. */
+    private void touchPage(int token, int page, BatchResult result) {
+        if (pageFloodToken[page] != token) {
+            pageFloodToken[page] = token;
+            result.floodVisitedPages++;
+            PageTopology t = pageTopo[page];
+            if (t != null && t.state == PageTopology.COMPLEX) {
+                result.floodComplexPages++;
             }
-            long t = targetOf(gRoot[g]);
-            if (t >= 0 && groupOf(t) >= 0) {
-                repairInvalidRoot(g, result);
+        }
+    }
+
+    /** Visits a block in the component-graph flood; counts distinct pages / complex pages. */
+    private void noteVisitedBlock(int b, int token, LongList visitedPages, BatchResult result) {
+        int page = blockPage[b];
+        if (page < 0) {
+            return;
+        }
+        if (pageFloodToken[page] != token) {
+            pageFloodToken[page] = token;
+            visitedPages.add(page);
+            result.floodVisitedPages++;
+            PageBlocks pb = pageBlocks[page];
+            if (pb != null && pb.compCount() > MAX_MULTI_COMPONENTS) {
+                result.floodComplexPages++;
             }
         }
     }
 
     /**
-     * Rebuilds a group's directed tree if its root no longer points to a boundary cell.
-     * Chooses a new boundary-accessible root and BFS/DFS-orients all members.
+     * Warms lazily maintained page topology for the pages a small/early-stop flood touched. This
+     * keeps the existing "a cheap flood leaves its pages' local topology built" behaviour (and the
+     * archive/diagnostic page states) without rebuilding topology for a whole multi-million-cell
+     * split: a full-group flood over more than {@link #WARM_TOPOLOGY_PAGE_LIMIT} pages skips it.
      */
-    public synchronized boolean repairInvalidRoot(int g, BatchResult result) {
-        if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
-            return false;
+    private void warmTopology(LongList visitedPages, BatchResult result) {
+        int n = visitedPages.size();
+        if (n == 0 || n > WARM_TOPOLOGY_PAGE_LIMIT) {
+            return;
         }
-        long root = gRoot[g];
-        long t = targetOf(root);
-        if (t < 0 || groupOf(t) < 0) {
-            return false;
-        }
-        // Fast path: the old root itself may still have another non-A neighbour. Re-anchor in O(1).
-        for (int d = 0; d < 6; d++) {
-            long q = BinaryStarMap.offset(root, d);
-            if (inBounds(q) && groupOf(q) == -1) {
-                setArmDir(root, d);
-                if (result != null) {
-                    result.anchorRepairs++;
-                }
-                lastAnchorRepairs++;
-                return true;
+        long t0 = System.nanoTime();
+        long[] raw = visitedPages.raw();
+        for (int i = 0; i < n; i++) {
+            int page = (int) raw[i];
+            if (pageTopo[page] == null && pageBlocks[page] != null && pageHasMaintainedGroup(page)) {
+                ensureTopology(page, result);
             }
         }
-        // Choose another boundary-accessible cell and reroot to it along the existing parent chain
-        // (O(path)), rather than rebuilding the whole tree.
-        LongList m = gMembers[g];
-        long newRoot = -1L, anchor = -1L;
-        if (m == null) {
-            newRoot = gRoot[g];
-            for (int d = 0; d < 6; d++) {
-                long n = BinaryStarMap.offset(newRoot, d);
-                if (inBounds(n) && groupOf(n) != g) {
-                    anchor = n;
-                    break;
-                }
-            }
-        } else {
-            long[] raw = m.raw();
-            int n = m.size();
-            for (int i = 0; i < n; i++) {
-                long p = raw[i];
-                for (int d = 0; d < 6; d++) {
-                    long q = BinaryStarMap.offset(p, d);
-                    if (inBounds(q) && groupOf(q) != g) {
-                        newRoot = p;
-                        anchor = q;
-                        break;
-                    }
-                }
-                if (newRoot >= 0) {
-                    break;
-                }
-            }
-        }
-        if (newRoot < 0 || anchor < 0) {
-            // No boundary-accessible cell found (should be impossible for a finite star-closed
-            // group); fall back to a full rebuild attempt.
-            if (gRoot[g] >= 0) {
-                rebuildTree(g, gRoot[g], BinaryStarMap.offset(gRoot[g], 0));
-                return true;
-            }
-            return false;
-        }
-        if (newRoot != root) {
-            // Collect path newRoot -> ... -> root by parent pointers; stop at root even if its
-            // current arm is invalid.
-            LongList path = new LongList(32);
-            long cur = newRoot;
-            int guard = 0;
-            while (true) {
-                path.add(cur);
-                if (cur == root) {
-                    break;
-                }
-                long p = parentOf(cur, g);
-                if (p < 0 || ++guard > gSize[g] + 2) {
-                    // parent chain broken; full rebuild fallback
-                    rebuildTree(g, newRoot, anchor);
-                    if (result != null) {
-                        result.anchorRepairs++;
-                    }
-                    lastAnchorRepairs++;
-                    return true;
-                }
-                cur = p;
-            }
-            for (int i = 0, j = path.size() - 1; i < j; i++, j--) {
-                long tmp = path.get(i);
-                path.set(i, path.get(j));
-                path.set(j, tmp);
-            }
-            int mm = path.size() - 1;
-            for (int i = 0; i < mm; i++) {
-                long vi = path.get(i);
-                long vn = path.get(i + 1);
-                setArmDir(vi, BinaryStarMap.dirBetween(vi, vn));
-            }
-            setArmDir(newRoot, BinaryStarMap.dirBetween(newRoot, anchor));
-            gRoot[g] = newRoot;
-        } else {
-            rebuildTree(g, newRoot, anchor);
-        }
-        if (result != null) {
-            result.anchorRepairs++;
-        }
-        lastAnchorRepairs++;
-        return true;
+        result.ownerWarmNanos += System.nanoTime() - t0;
     }
 
-    private void rebuildTree(int g, long root, long anchor) {
-        LongList m = gMembers[g];
-        LongList members = new LongList(gSize[g]);
-        if (m == null) {
-            members.add(gRoot[g]);
-        } else {
-            long[] raw = m.raw();
-            for (int i = 0; i < m.size(); i++) {
-                members.add(raw[i]);
+    /** Tiny DSU for the block-graph flood (multi-source seed classes + early stop). */
+    private static final class BlockDsu {
+        int[] parent = new int[16];
+        int[] sz = new int[16];
+        int initialClasses;
+        int classes;
+
+        int newClass() {
+            if (initialClasses == parent.length) {
+                parent = Arrays.copyOf(parent, parent.length * 2);
+                sz = Arrays.copyOf(sz, sz.length * 2);
             }
+            int c = initialClasses++;
+            parent[c] = c;
+            sz[c] = 1;
+            classes++;
+            return c;
         }
-        LongSet inGroup = new LongSet(gSize[g] * 2 + 4);
-        for (int i = 0; i < members.size(); i++) {
-            inGroup.add(members.get(i));
+
+        int find(int x) {
+            int r = x;
+            while (parent[r] != r) {
+                r = parent[r];
+            }
+            while (parent[x] != r) {
+                int p = parent[x];
+                parent[x] = r;
+                x = p;
+            }
+            return r;
         }
-        int rootDir = BinaryStarMap.dirBetween(root, anchor);
-        if (rootDir < 0) {
-            rootDir = 0;
+
+        boolean union(int a, int b) {
+            int ra = find(a);
+            int rb = find(b);
+            if (ra == rb) {
+                return false;
+            }
+            if (sz[ra] < sz[rb]) {
+                int t = ra;
+                ra = rb;
+                rb = t;
+            }
+            parent[rb] = ra;
+            sz[ra] += sz[rb];
+            classes--;
+            return true;
         }
-        // reset all dirs to sentinel (7)
-        for (int i = 0; i < members.size(); i++) {
-            long p = members.get(i);
-            long v = a.get(p, MISSING);
-            a.put(p, info(g, DIR_NONE, infoIndex(v)));
-        }
-        a.put(root, info(g, rootDir, infoIndex(a.get(root, MISSING))));
-        LongList queue = new LongList(32);
-        queue.add(root);
-        while (!queue.isEmpty()) {
-            long p = queue.removeLast();
+    }
+
+    /**
+     * Exact split detection over the block graph of a large group. Nodes are page-local blocks,
+     * edges are cross-page A-A contacts (maintained per page and rebuilt lazily for dirty pages).
+     * A full split costs O(#blocks + #edges) block visits, not O(#cells); when it ends in
+     * {@code earlyStop} all seed blocks were proven connected and the group is unchanged.
+     */
+    private FloodOutcome floodBlockGraph(int g, LongList removed, BatchResult result) {
+        long floodT0 = System.nanoTime();
+        int token = beginFlood(result);
+        BlockDsu dsu = new BlockDsu();
+        LongList queue = new LongList(Math.max(16, gSize[g] / 64 + 8));
+        LongList visitedBlocks = new LongList(Math.max(16, gSize[g] / 256 + 8));
+        LongList visitedPages = new LongList(16);
+        int[] stamp = blockFloodStamp;
+        int[] cls = blockFloodClass;
+        // Multi-source seeds: surviving blocks adjacent to removed cells.
+        for (int k = 0; k < removed.size(); k++) {
+            long rp = removed.get(k);
             for (int d = 0; d < 6; d++) {
-                long n = BinaryStarMap.offset(p, d);
-                if (!inBounds(n) || !inGroup.contains(n)) {
+                long n = neighbor(rp, d);
+                if (n < 0) {
                     continue;
                 }
                 long v = a.get(n, MISSING);
-                if (v == MISSING || infoDir(v) != DIR_NONE) {
+                if (v == MISSING) {
                     continue;
                 }
-                setArmDir(n, BinaryStarMap.dirBetween(n, p));
-                queue.add(n);
+                int b = tagOf(v);
+                if (b < 0 || b >= blockNextId || blockOwner[b] != g || stamp[b] == token) {
+                    continue;
+                }
+                int c = dsu.newClass();
+                stamp[b] = token;
+                cls[b] = c;
+                queue.add(b);
+                visitedBlocks.add(((long) c << 32) | (b & 0xFFFFFFFFL));
+                noteVisitedBlock(b, token, visitedPages, result);
             }
         }
-        for (int i = 0; i < members.size(); i++) {
-            long p = members.get(i);
-            if (armDir(p) == DIR_NONE) {
-                setArmDir(p, BinaryStarMap.dirBetween(p, root));
+        if (dsu.initialClasses == 0) {
+            // Defensive: no surviving neighbour was seeded (should not happen for a split of a
+            // connected group); seed every block so the traversal is still exact.
+            for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+                int c = dsu.newClass();
+                stamp[b] = token;
+                cls[b] = c;
+                queue.add(b);
+                visitedBlocks.add(((long) c << 32) | (b & 0xFFFFFFFFL));
+                noteVisitedBlock(b, token, visitedPages, result);
             }
         }
-        gRoot[g] = root;
+        if (dsu.classes <= 1 && dsu.initialClasses >= 1) {
+            // All seeds lie in one local component: no split, no block expansion at all.
+            warmTopology(visitedPages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        int head = 0;
+        boolean earlyStop = false;
+        while (head < queue.size() && !earlyStop) {
+            int b = (int) queue.get(head++);
+            int bcls = dsu.find(cls[b]);
+            noteVisitedBlock(b, token, visitedPages, result);
+            result.floodBulkComponents++;
+            int page = blockPage[b];
+            PageBlocks pb = page < 0 ? null : pageBlocks[page];
+            if (pb != null && pb.compCount() == 1) {
+                result.floodBulkPages++;
+            }
+            result.floodVisitedCells += blockCells[b].size();
+            long adjT0 = System.nanoTime();
+            ensurePageAdjacency(page);
+            result.ownerAdjacencyNanos += System.nanoTime() - adjT0;
+            int[] adj = blockAdj[b];
+            if (adj == null) {
+                continue;
+            }
+            for (int nb : adj) {
+                if (nb < 0 || nb >= blockNextId || blockOwner[nb] != g) {
+                    continue;
+                }
+                if (stamp[nb] != token) {
+                    stamp[nb] = token;
+                    cls[nb] = bcls;
+                    queue.add(nb);
+                    visitedBlocks.add(((long) bcls << 32) | (nb & 0xFFFFFFFFL));
+                } else if (dsu.union(cls[nb], bcls) && dsu.classes <= 1) {
+                    earlyStop = true;
+                    break;
+                }
+            }
+        }
+        if (earlyStop) {
+            warmTopology(visitedPages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        // Every survivor component contains a removed-cell neighbour, so a non-early-stop flood
+        // must have visited every block of g. If not, fall back to the exact cell-level DFS.
+        long covered = 0;
+        long[] vraw = visitedBlocks.raw();
+        int vn = visitedBlocks.size();
+        for (int i = 0; i < vn; i++) {
+            covered += blockCells[(int) vraw[i]].size();
+        }
+        if (covered != gSize[g]) {
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return floodTiny(g, result);
+        }
+        // Map DSU roots to dense component indices, sum block sizes, scatter block ids.
+        int[] classComp = new int[dsu.initialClasses];
+        Arrays.fill(classComp, -1);
+        int compN = 0;
+        for (int i = 0; i < vn; i++) {
+            long code = vraw[i];
+            int root = dsu.find((int) (code >>> 32));
+            int ci = classComp[root];
+            if (ci < 0) {
+                ci = compN++;
+                classComp[root] = ci;
+            }
+            vraw[i] = ((long) ci << 32) | (code & 0xFFFFFFFFL);
+        }
+        int[] sizes = new int[compN];
+        int[] counts = new int[compN];
+        for (int i = 0; i < vn; i++) {
+            int ci = (int) (vraw[i] >>> 32);
+            counts[ci]++;
+            sizes[ci] += blockCells[(int) vraw[i]].size();
+        }
+        int[][] compBlocks = new int[compN][];
+        for (int c = 0; c < compN; c++) {
+            compBlocks[c] = new int[counts[c]];
+        }
+        int[] cursor = new int[compN];
+        for (int i = 0; i < vn; i++) {
+            long code = vraw[i];
+            int ci = (int) (code >>> 32);
+            compBlocks[ci][cursor[ci]++] = (int) code;
+        }
+        warmTopology(visitedPages, result);
+        result.ownerFloodNanos += System.nanoTime() - floodT0;
+        return new FloodOutcome(false, compBlocks, sizes);
     }
 
     /**
-     * Replaces all A/group/tree indexes with groups from the independent group archive. The
-     * StarMap baseline must already be loaded and must match; validation is fail-closed.
-     *
-     * @throws IllegalArgumentException when the archive is inconsistent with the current map
+     * Exact cell-level component DFS for tiny groups (< {@code TINY_GROUP_CELLS}). Returns the
+     * partition as block lists, so the caller can still re-own whole blocks without relabelling
+     * cells. This is the 1.1 "fallbackFloods" path.
      */
-    public synchronized void replaceGroupsFromArchive(GroupArchive.Archive ar) {
-        // First validate without mutating the live index.
-        long countCells = 0;
-        java.util.Set<Long> seen = new java.util.HashSet<>();
-        for (GroupArchive.GroupRecord r : ar.groups) {
-            long root = BinaryStarMap.pack(r.rootX, r.rootY, r.rootZ);
-            java.util.Map<Long, Integer> dirMap = new java.util.HashMap<>();
-            for (GroupArchive.AEntry e : r.a) {
-                if (e.armDir < 0 || e.armDir > 5) {
-                    throw new IllegalArgumentException("bad armDir " + e.armDir);
-                }
-                long p = BinaryStarMap.pack(e.x, e.y, e.z);
-                if (!seen.add(p)) {
-                    throw new IllegalArgumentException("duplicate A cell in archive: " + p);
-                }
-                if (!map.isStarClosed(p)) {
-                    throw new IllegalArgumentException("archive A cell is not star-closed in baseline: " + p);
-                }
-                dirMap.put(p, e.armDir);
-                countCells++;
+    private FloodOutcome floodTiny(int g, BatchResult result) {
+        result.fallbackFloods++;
+        int token = beginFlood(result);
+        int n = gSize[g];
+        LongList all = new LongList(Math.max(16, n));
+        for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+            LongList m = blockCells[b];
+            long[] raw = m.raw();
+            for (int i = 0, sz = m.size(); i < sz; i++) {
+                all.add(raw[i]);
             }
-            if (!dirMap.containsKey(root)) {
-                throw new IllegalArgumentException("group root missing from A list: " + root);
+        }
+        int an = all.size();
+        LongSet member = new LongSet(Math.max(16, an * 2 + 8));
+        for (int i = 0; i < an; i++) {
+            member.add(all.get(i));
+        }
+        LongSet visited = new LongSet(Math.max(16, an * 2 + 8));
+        LongList queue = new LongList(64);
+        List<int[]> compList = new ArrayList<>();
+        int[] sizeList = new int[8];
+        int compN = 0;
+        int[] blockStamp = blockFloodStamp;
+        for (int si = 0; si < an; si++) {
+            long s = all.get(si);
+            if (visited.contains(s)) {
+                continue;
             }
-            long anchor = BinaryStarMap.offset(root, dirMap.get(root));
-            if (!inBounds(anchor) || map.isStarClosed(anchor)) {
-                throw new IllegalArgumentException("group root anchor is not a B cell: " + anchor);
+            int[] compBuf = new int[32];
+            int bc = 0;
+            int compSize = 0;
+            visited.add(s);
+            queue.clear();
+            queue.add(s);
+            touchPage(token, a.pageOf(s), result);
+            result.floodVisitedCells++;
+            while (!queue.isEmpty()) {
+                long p = queue.removeLast();
+                compSize++;
+                long v = a.get(p, MISSING);
+                int b = tagOf(v);
+                if (blockStamp[b] != token) {
+                    blockStamp[b] = token;
+                    if (bc == compBuf.length) {
+                        compBuf = Arrays.copyOf(compBuf, bc * 2);
+                    }
+                    compBuf[bc++] = b;
+                }
+                for (int d = 0; d < 6; d++) {
+                    long q = neighbor(p, d);
+                    if (q < 0 || visited.contains(q) || !member.contains(q)) {
+                        continue;
+                    }
+                    visited.add(q);
+                    queue.add(q);
+                    touchPage(token, a.pageOf(q), result);
+                    result.floodVisitedCells++;
+                }
             }
-            for (java.util.Map.Entry<Long, Integer> en : dirMap.entrySet()) {
-                long p = en.getKey();
-                if (p == root) {
+            if (compN == sizeList.length) {
+                sizeList = Arrays.copyOf(sizeList, compN * 2);
+            }
+            sizeList[compN] = compSize;
+            compList.add(Arrays.copyOf(compBuf, bc));
+            compN++;
+        }
+        int[][] compBlocks = compList.toArray(new int[0][]);
+        return new FloodOutcome(false, compBlocks, Arrays.copyOf(sizeList, compN));
+    }
+
+    // ------------------------------------------------------------------
+    // additions: new components first, then group-level A-A contact union/merge
+    // ------------------------------------------------------------------
+    private void addA(LongList plus, BatchResult result) {
+        long addT0 = System.nanoTime();
+        LongList newGroups = new LongList();
+        LongList tempBlocks = new LongList(8);
+        int pn = plus.size();
+        if (pn == 1) {
+            LongList comp = new LongList(4);
+            comp.add(plus.get(0));
+            int g = createGroupFromCells(comp, tempBlocks);
+            newGroups.add(g);
+        } else {
+            LongSet plusSet = new LongSet(pn * 2 + 4);
+            for (int i = 0; i < pn; i++) {
+                plusSet.add(plus.get(i));
+            }
+            LongSet visited = new LongSet(pn * 2 + 4);
+            LongList queue = new LongList(64);
+            for (int i = 0; i < pn; i++) {
+                long start = plus.get(i);
+                if (visited.contains(start)) {
                     continue;
                 }
-                long t = BinaryStarMap.offset(p, en.getValue());
-                if (!inBounds(t) || !dirMap.containsKey(t)) {
-                    throw new IllegalArgumentException("non-root arm does not point to a group A cell: " + p + " -> " + t);
-                }
-            }
-        }
-        // Coverage: every star-closed cell in the current map must appear in the archive.
-        long mapA = countMapStarClosed();
-        if (mapA != countCells) {
-            throw new IllegalArgumentException("archive A count " + countCells + " != map A count " + mapA);
-        }
-
-        // Commit: clear index, install groups in archive order.
-        a.clear();
-        Arrays.fill(openValid, false);
-        Arrays.fill(openFlag, false);
-        for (int g = 0; g < nextGroupId; g++) {
-            gRoot[g] = -1L;
-            gSize[g] = 0;
-            gMembers[g] = null;
-        }
-        freeCount = 0;
-        nextGroupId = 0;
-        activeGroups = 0;
-        avoidGroupId = -1;
-        avoidSkipped = false;
-        for (GroupArchive.GroupRecord r : ar.groups) {
-            long root = BinaryStarMap.pack(r.rootX, r.rootY, r.rootZ);
-            LongList members = new LongList(r.a.size());
-            members.add(root);
-            int rootDir = -1;
-            for (GroupArchive.AEntry e : r.a) {
-                long p = BinaryStarMap.pack(e.x, e.y, e.z);
-                if (p == root) {
-                    rootDir = e.armDir;
-                } else {
-                    members.add(p);
-                }
-            }
-            int g = allocGroupId();
-            gRoot[g] = root;
-            gSize[g] = members.size();
-            gMembers[g] = members.size() > 1 ? members : null;
-            a.put(root, info(g, rootDir, 0));
-            for (int i = 1; i < members.size(); i++) {
-                long p = members.get(i);
-                int d = -1;
-                for (GroupArchive.AEntry e : r.a) {
-                    if (BinaryStarMap.pack(e.x, e.y, e.z) == p) {
-                        d = e.armDir;
-                        break;
+                LongList comp = new LongList(16);
+                visited.add(start);
+                comp.add(start);
+                queue.clear();
+                queue.add(start);
+                while (!queue.isEmpty()) {
+                    long p = queue.removeLast();
+                    for (int d = 0; d < 6; d++) {
+                        long n = neighbor(p, d);
+                        if (n < 0 || visited.contains(n) || !plusSet.contains(n)) {
+                            continue;
+                        }
+                        visited.add(n);
+                        comp.add(n);
+                        queue.add(n);
                     }
                 }
-                a.put(p, info(g, d, i));
+                int g = createGroupFromCells(comp, tempBlocks);
+                newGroups.add(g);
             }
-            activeGroups++;
         }
-        Verification v = verify();
-        if (!v.ok) {
-            throw new IllegalArgumentException("archive tree validation failed: " + v);
+        int newN = newGroups.size();
+        if (newN > 0) {
+        boolean[] isNew = new boolean[nextGroupId];
+        for (int i = 0; i < newN; i++) {
+            isNew[(int) newGroups.get(i)] = true;
+            result.bDirtyGroups++;
+        }
+        // Contact union-find over groups touched by a new A cell's 6-neighbourhood.
+        ensureMergeCapacity(nextGroupId);
+        int token = ++mToken;
+        if (token == 0) {
+            Arrays.fill(mStamp, 0);
+            token = ++mToken;
+        }
+        LongList involved = new LongList(Math.max(8, newN * 2));
+        for (int i = 0; i < pn; i++) {
+            long p = plus.get(i);
+            int ga = aGroup(p);
+            if (ga < 0) {
+                continue;
+            }
+            mTouch(ga, token, involved);
+            for (int d = 0; d < 6; d++) {
+                long q = neighbor(p, d);
+                if (q < 0) {
+                    continue;
+                }
+                int gb = aGroup(q);
+                if (gb < 0 || gb == ga) {
+                    continue;
+                }
+                mTouch(gb, token, involved);
+                int ra = mFind(ga);
+                int rb = mFind(gb);
+                if (ra != rb) {
+                    if (mSize[ra] < mSize[rb]) {
+                        int t = ra;
+                        ra = rb;
+                        rb = t;
+                    }
+                    mParent[rb] = ra;
+                    mSize[ra] += mSize[rb];
+                }
+            }
+        }
+        // Choose a base per DSU component: prefer an old (non-new) group; then largest; then smallest id.
+        int bToken = ++mBaseToken;
+        if (bToken == 0) {
+            Arrays.fill(mBaseStamp, 0);
+            bToken = ++mBaseToken;
+        }
+        int invN = involved.size();
+        for (int i = 0; i < invN; i++) {
+            int g = (int) involved.get(i);
+            int root = mFind(g);
+            if (mBaseStamp[root] != bToken) {
+                mBaseStamp[root] = bToken;
+                mBase[root] = g;
+            } else if (preferBase(g, mBase[root], isNew)) {
+                mBase[root] = g;
+            }
+        }
+        for (int i = 0; i < invN; i++) {
+            int g = (int) involved.get(i);
+            int base = mBase[mFind(g)];
+            if (base != g) {
+                mergeGroups(base, g, result);
+            }
+        }
+        }
+        // Fold the new cells into their pages' existing local blocks incrementally (append to one
+        // block, or union-by-size merge of the bridged old blocks); no whole-page rescan/rewrite.
+        // This also replaces the transient flat temp blocks with page-local blocks.
+        long reblockT0 = System.nanoTime();
+        incrementalPageAdd(plus, result);
+        result.ownerReblockNanos += System.nanoTime() - reblockT0;
+        // Every cell of a temp flat block lives in one of the touched pages, so its cells are now
+        // represented by page-local blocks; drop the temp block from its (possibly merged) group.
+        for (int i = 0; i < tempBlocks.size(); i++) {
+            freeBlock((int) tempBlocks.get(i));
         }
     }
 
-    /** Counts cells that are star-closed in the current map, independently of the A index. */
-    private long countMapStarClosed() {
-        long count = 0;
-        for (int y = 0; y < map.sizeY(); y++) {
-            for (int z = 0; z < map.sizeZ(); z++) {
-                int min = map.minX(y, z);
-                int max = map.maxX(y, z);
-                if (min >= max) {
-                    continue;
-                }
-                for (int x = min + 1; x < max; x++) {
-                    long p = BinaryStarMap.pack(x, y, z);
-                    if (map.isStarClosed(p)) {
-                        count++;
-                    }
-                }
-            }
+    private boolean preferBase(int a, int b, boolean[] isNew) {
+        boolean aOld = !isNew[a];
+        boolean bOld = !isNew[b];
+        if (aOld != bOld) {
+            return aOld;
         }
-        return count;
+        if (gSize[a] != gSize[b]) {
+            return gSize[a] > gSize[b];
+        }
+        return a < b;
     }
 
-    /** Test hook: rebuild one group's tree with an explicit root/anchor (for V18-style vectors). */
-    synchronized void testRebuildTree(int g, long root, long anchor) {
-        rebuildTree(g, root, anchor);
+    private void ensureMergeCapacity(int cap) {
+        if (cap > mParent.length) {
+            int newCap = Math.max(cap, mParent.length + (mParent.length >> 1));
+            mParent = Arrays.copyOf(mParent, newCap);
+            mSize = Arrays.copyOf(mSize, newCap);
+            mStamp = Arrays.copyOf(mStamp, newCap);
+            mBase = Arrays.copyOf(mBase, newCap);
+            mBaseStamp = Arrays.copyOf(mBaseStamp, newCap);
+        }
+    }
+
+    private void mTouch(int g, int token, LongList involved) {
+        if (mStamp[g] != token) {
+            mStamp[g] = token;
+            mParent[g] = g;
+            mSize[g] = 1;
+            involved.add(g);
+        }
+    }
+
+    private int mFind(int g) {
+        int r = g;
+        while (mParent[r] != r) {
+            r = mParent[r];
+        }
+        while (mParent[g] != r) {
+            int p = mParent[g];
+            mParent[g] = r;
+            g = p;
+        }
+        return r;
+    }
+
+    /**
+     * Absorbs group {@code other} into {@code base} by splicing block lists and re-pointing each
+     * absorbed block's owner. O(#blocks of other); no cell value changes.
+     */
+    private void mergeGroups(int base, int other, BatchResult result) {
+        if (base == other || !live(base) || !live(other)) {
+            return;
+        }
+        int moved = 0;
+        for (int b = gBlockHead[other]; b >= 0; b = blockNext[b]) {
+            blockOwner[b] = base;
+            moved++;
+        }
+        int oh = gBlockHead[other];
+        int ot = gBlockTail[other];
+        if (oh >= 0) {
+            int bt = gBlockTail[base];
+            if (bt >= 0) {
+                blockNext[bt] = oh;
+                blockPrev[oh] = bt;
+                gBlockTail[base] = ot;
+            } else {
+                gBlockHead[base] = oh;
+                gBlockTail[base] = ot;
+            }
+        }
+        gBlockHead[other] = -1;
+        gBlockTail[other] = -1;
+        gSize[base] += gSize[other];
+        openValid[base] = false;
+        openFlag[base] = false;
+        freeGroup(other);
+        result.merges++;
+        result.ownerBlockRelabels += moved;
+    }
+
+    // ------------------------------------------------------------------
+    // deferred topology settlement helpers
+    // ------------------------------------------------------------------
+    /** True when at least one previously built page topology was invalidated and not yet rebuilt. */
+    public synchronized boolean hasDirtyTopology() {
+        return dirtyTopologyPages > 0;
+    }
+
+    public synchronized int dirtyTopologyPages() {
+        return dirtyTopologyPages;
+    }
+
+    /** Total page-topology builds since construction (diagnostic). */
+    public synchronized long topologyBuilds() {
+        return topologyBuilds;
+    }
+
+    /** Package-private test/diagnostic access to a page's maintained topology (null = unbuilt). */
+    synchronized PageTopology pageTopologyOf(int page) {
+        return pageTopo[page];
+    }
+
+    /** Package-private test/diagnostic state name of a page: SINGLE/MULTI/COMPLEX/UNBUILT. */
+    synchronized String pageTopologyStateOf(int page) {
+        PageTopology t = pageTopo[page];
+        return t == null ? "UNBUILT" : PageTopology.stateName(t.state);
+    }
+
+    /**
+     * Eagerly rebuilds dirty maintained page topologies (pages containing a cell of a non-tiny
+     * group). Purely a cache warm-up: correctness never depends on it because floods rebuild dirty
+     * pages on demand. Returns the number of pages rebuilt.
+     */
+    public synchronized int settleTopology() {
+        if (dirtyTopologyList.isEmpty()) {
+            return 0;
+        }
+        int rebuilt = 0;
+        int n = dirtyTopologyList.size();
+        long[] raw = dirtyTopologyList.raw();
+        for (int i = 0; i < n; i++) {
+            int page = (int) raw[i];
+            if (!pageDirty[page]) {
+                continue;
+            }
+            if (a.pageCount(page) == 0 || !pageHasMaintainedGroup(page)) {
+                clearDirty(page);
+                continue;
+            }
+            if (ensureTopology(page, null) != null) {
+                rebuilt++;
+            }
+        }
+        dirtyTopologyList.clear();
+        return rebuilt;
     }
 
     // ------------------------------------------------------------------
     // validation / diagnostics
     // ------------------------------------------------------------------
-    /** Result of the exact R0 multi-source BFS used as fallback/oracle. */
-    public static final class R0Result {
-        public final List<LongList> components = new ArrayList<>();
-        public boolean earlyStop;
-        public int seeds;
-        public long visited;
-        public long nanos;
-        public boolean connected;
-        public long firstSeed = -1L;
-    }
-
-    /**
-     * Exact R0 multi-source BFS after removing D from old group g (03 §5.11). A_rem is expected to
-     * already be removed from the A index (D not in A); this method uses the current group id g for
-     * surviving cells and excludes dset defensively. It performs the early-stop certificate when
-     * all R0 seeds join one DSU class. Components are returned as A cells; if early-stopped, the
-     * single component is enumerated from the old group's member list minus D.
-     */
-    public synchronized R0Result r0AfterRemoval(int g, LongList D) {
-        return r0AfterRemoval(g, D, false);
-    }
-
-    /**
-     * @param reuseMembers when true and the survivors form one component, compact the old
-     *                     gMembers list in place and return it as the component list. exactSplitGroup
-     *                     uses this to avoid allocating/copying a second 62 MB member list for W03
-     *                     on every large repair-cycle (which caused ~60 MB churn/cycle and
-     *                     repeated GC slowdown after several breaks).
-     */
-    private R0Result r0AfterRemoval(int g, LongList D, boolean reuseMembers) {
-        long t0 = System.nanoTime();
-        R0Result res = new R0Result();
-        LongSet dset = new LongSet(D.size() * 2 + 4);
-        for (int i = 0; i < D.size(); i++) {
-            dset.add(D.get(i));
-        }
-        LongSet seedSet = new LongSet();
-        LongList seeds = new LongList();
-        for (int i = 0; i < D.size(); i++) {
-            long x = D.get(i);
-            for (int d = 0; d < 6; d++) {
-                long y = BinaryStarMap.offset(x, d);
-                if (!inBounds(y) || dset.contains(y)) {
-                    continue;
-                }
-                int gy = groupOf(y);
-                if (gy == g && seedSet.add(y)) {
-                    seeds.add(y);
-                }
-            }
-        }
-        res.seeds = seeds.size();
-        if (seeds.isEmpty()) {
-            res.nanos = System.nanoTime() - t0;
-            return res;
-        }
-        res.firstSeed = seeds.get(0);
-        int n = seeds.size();
-        int[] parent = new int[n];
-        for (int i = 0; i < n; i++) {
-            parent[i] = i;
-        }
-        LongLongMap owner = new LongLongMap(Math.max(16, n * 4));
-        LongList queue = new LongList(Math.max(16, n * 2));
-        long[] seedArr = seeds.toArray();
-        for (int i = 0; i < n; i++) {
-            owner.put(seedArr[i], i);
-            queue.add(seedArr[i]);
-        }
-        int comps = n;
-        int qi = 0;
-        while (qi < queue.size() && comps > 1) {
-            long u = queue.get(qi++);
-            long ou = owner.get(u, -1L);
-            int su = (int) ou;
-            for (int d = 0; d < 6; d++) {
-                long w = BinaryStarMap.offset(u, d);
-                if (!inBounds(w) || dset.contains(w) || groupOf(w) != g) {
-                    continue;
-                }
-                long ow = owner.get(w, -1L);
-                if (ow < 0) {
-                    owner.put(w, su);
-                    queue.add(w);
-                } else {
-                    int sw = (int) ow;
-                    int ra = find(parent, su);
-                    int rb = find(parent, sw);
-                    if (ra != rb) {
-                        parent[rb] = ra;
-                        comps--;
-                    }
-                }
-            }
-        }
-        res.visited = owner.size();
-        if (comps == 1) {
-            res.connected = true;
-            res.earlyStop = qi < queue.size();
-            // one component: enumerate all surviving members of the old group
-            LongList m = gMembers[g];
-            LongList comp;
-            if (reuseMembers && m != null) {
-                long[] raw = m.raw();
-                int size = m.size();
-                int w = 0;
-                for (int i = 0; i < size; i++) {
-                    long p = raw[i];
-                    if (!dset.contains(p)) {
-                        raw[w++] = p;
-                    }
-                }
-                m.setSize(w);
-                comp = m;
-            } else {
-                comp = new LongList(Math.max(16, gSize[g]));
-                if (m == null) {
-                    if (gRoot[g] >= 0 && !dset.contains(gRoot[g])) {
-                        comp.add(gRoot[g]);
-                    }
-                } else {
-                    long[] raw = m.raw();
-                    int size = m.size();
-                    for (int i = 0; i < size; i++) {
-                        long p = raw[i];
-                        if (!dset.contains(p)) {
-                            comp.add(p);
-                        }
-                    }
-                }
-            }
-            if (!comp.isEmpty()) {
-                res.components.add(comp);
-            }
-            res.nanos = System.nanoTime() - t0;
-            return res;
-        }
-        // real split: BFS must have exhausted the queue and visited all survivors
-        Map<Integer, LongList> classes = new LinkedHashMap<>();
-        for (int i = 0; i < queue.size(); i++) {
-            long p = queue.get(i);
-            int s = (int) owner.get(p, 0L);
-            int root = find(parent, s);
-            classes.computeIfAbsent(root, k -> new LongList()).add(p);
-        }
-        res.components.addAll(classes.values());
-        res.nanos = System.nanoTime() - t0;
-        return res;
-    }
-
-    /** R0 connectivity certificate only (no component enumeration), used by the fast reconnect path. */
-    private synchronized R0Result r0ConnectivityOnly(int g, LongList D) {
-        long t0 = System.nanoTime();
-        R0Result res = new R0Result();
-        LongSet dset = new LongSet(D.size() * 2 + 4);
-        for (int i = 0; i < D.size(); i++) {
-            dset.add(D.get(i));
-        }
-        LongSet seedSet = new LongSet();
-        LongList seeds = new LongList();
-        for (int i = 0; i < D.size(); i++) {
-            long x = D.get(i);
-            for (int d = 0; d < 6; d++) {
-                long y = BinaryStarMap.offset(x, d);
-                if (!inBounds(y) || dset.contains(y)) {
-                    continue;
-                }
-                if (groupOf(y) == g && seedSet.add(y)) {
-                    seeds.add(y);
-                }
-            }
-        }
-        res.seeds = seeds.size();
-        if (seeds.isEmpty()) {
-            res.nanos = System.nanoTime() - t0;
-            return res;
-        }
-        res.firstSeed = seeds.get(0);
-        int n = seeds.size();
-        int[] parent = new int[n];
-        for (int i = 0; i < n; i++) {
-            parent[i] = i;
-        }
-        LongLongMap owner = new LongLongMap(Math.max(16, n * 4));
-        LongList queue = new LongList(Math.max(16, n * 2));
-        for (int i = 0; i < n; i++) {
-            owner.put(seeds.get(i), i);
-            queue.add(seeds.get(i));
-        }
-        int comps = n;
-        int qi = 0;
-        while (qi < queue.size() && comps > 1) {
-            long u = queue.get(qi++);
-            int su = (int) owner.get(u, -1L);
-            for (int d = 0; d < 6; d++) {
-                long w = BinaryStarMap.offset(u, d);
-                if (!inBounds(w) || dset.contains(w) || groupOf(w) != g) {
-                    continue;
-                }
-                long ow = owner.get(w, -1L);
-                if (ow < 0) {
-                    owner.put(w, su);
-                    queue.add(w);
-                } else {
-                    int sw = (int) ow;
-                    int ra = find(parent, su);
-                    int rb = find(parent, sw);
-                    if (ra != rb) {
-                        parent[rb] = ra;
-                        comps--;
-                    }
-                }
-            }
-        }
-        res.visited = owner.size();
-        res.connected = comps == 1;
-        res.earlyStop = qi < queue.size();
-        res.nanos = System.nanoTime() - t0;
-        return res;
-    }
-
-    private static int find(int[] parent, int x) {
-        int p = parent[x];
-        while (p != x) {
-            int gp = parent[p];
-            parent[x] = gp;
-            x = p;
-            p = gp;
-        }
-        return p;
-    }
-
-    /** Test hook: detach D from group g in place and run R0 on the resulting survivors. */
-    synchronized R0Result testR0RemoveAndPartition(int g, LongList D) {
-        for (int i = 0; i < D.size(); i++) {
-            long p = D.get(i);
-            if (isA(p) && groupOf(p) == g) {
-                detachCell(p, g);
-            }
-        }
-        return r0AfterRemoval(g, D);
-    }
-
     public static final class Verification {
         public boolean ok = true;
         public final List<String> problems = new ArrayList<>();
@@ -3269,155 +3173,345 @@ public final class SealEngine {
         }
     }
 
-    /** Checks G1–G7-style structural invariants (A index, members, tree, no cross-group A-A edges). */
+    /**
+     * Checks structural invariants: AIndex/member-list/group consistency, group connectivity, no
+     * cross-group A-A edges, and consistency of every maintained page topology (rebuilt and
+     * compared). Does not rely on any tree (there is none).
+     */
     public synchronized Verification verify() {
         Verification v = new Verification();
         int counted = 0;
+        // --- ownership table: group -> block lists, block -> group, sizes ---
+        boolean[] seenBlock = new boolean[Math.max(1, blockNextId)];
         for (int g = 0; g < nextGroupId; g++) {
-            if (gRoot[g] < 0) {
-                if (gSize[g] != 0 || gMembers[g] != null) {
+            if (gSize[g] == 0) {
+                if (gBlockHead[g] != -1 || gBlockTail[g] != -1 || openValid[g] || openFlag[g]) {
                     v.fail("dead group " + g + " has residual state");
                 }
                 continue;
             }
             counted += gSize[g];
-            long root = gRoot[g];
-            if (!isA(root)) {
-                v.fail("group " + g + " root not A: " + root);
+            int h = gBlockHead[g];
+            if (h < 0) {
+                v.fail("live group " + g + " has no blocks");
                 continue;
             }
-            if (groupOf(root) != g) {
-                v.fail("group " + g + " root belongs to " + groupOf(root));
-            }
-            LongList m = gMembers[g];
-            int memberCount = m == null ? 1 : m.size();
-            if (memberCount != gSize[g]) {
-                v.fail("group " + g + " size=" + gSize[g] + " members=" + memberCount);
-            }
-            if (m == null) {
-                if (gSize[g] != 1) {
-                    v.fail("group " + g + " singleton list null but size=" + gSize[g]);
+            int prev = -1;
+            int b = h;
+            int sum = 0;
+            int steps = 0;
+            while (b >= 0) {
+                if (++steps > blockNextId + 1) {
+                    v.fail("group " + g + " block list has a cycle");
+                    break;
                 }
-            } else {
-                for (int i = 0; i < m.size(); i++) {
+                if (b >= blockNextId || blockCells[b] == null) {
+                    v.fail("group " + g + " references dead block " + b);
+                    break;
+                }
+                if (seenBlock[b]) {
+                    v.fail("block " + b + " is listed by more than one group (again in g" + g + ")");
+                }
+                seenBlock[b] = true;
+                if (blockOwner[b] != g) {
+                    v.fail("block " + b + " owner=" + blockOwner[b] + " but listed by group " + g);
+                }
+                if (blockPage[b] < 0 || pageBlocks[blockPage[b]] == null) {
+                    v.fail("block " + b + " has no page partition");
+                }
+                if (blockPrev[b] != prev) {
+                    v.fail("block " + b + " prev link broken in group " + g);
+                }
+                LongList m = blockCells[b];
+                if (m.size() <= 0) {
+                    v.fail("block " + b + " is empty");
+                }
+                sum += m.size();
+                for (int i = 0, n = m.size(); i < n; i++) {
                     long p = m.get(i);
-                    long info = a.get(p, MISSING);
-                    if (info == MISSING) {
-                        v.fail("group " + g + " member not in A: " + p);
+                    long val = a.get(p, MISSING);
+                    if (val == MISSING) {
+                        v.fail("block " + b + " cell not in A: " + p);
                         continue;
                     }
-                    if (infoGroup(info) != g || infoIndex(info) != i) {
-                        v.fail("group " + g + " member index mismatch at " + i + " for " + p);
+                    if (tagOf(val) != b || indexOf(val) != i) {
+                        v.fail("A index mismatch for " + p + ": block=" + tagOf(val) + " idx=" + indexOf(val)
+                                + " expected block=" + b + " idx=" + i);
                     }
-                    int d = infoDir(info);
-                    if (d < 0 || d > 5) {
-                        v.fail("A cell with invalid armDir " + d + " at " + p);
+                    if (ownerOfValue(val) != g) {
+                        v.fail("cell " + p + " owner resolves to " + ownerOfValue(val)
+                                + " but is in group " + g + "'s block " + b);
                     }
                 }
+                prev = b;
+                b = blockNext[b];
             }
-            // root anchor and tree reachability
-            int rd = armDir(root);
-            if (rd < 0 || rd > 5) {
-                v.fail("root " + root + " has no valid arm");
-            } else {
-                long anchor = BinaryStarMap.offset(root, rd);
-                if (!inBounds(anchor)) {
-                    v.fail("root " + root + " anchor outside domain");
-                } else if (groupOf(anchor) == g) {
-                    v.fail("group " + g + " root anchor is own A: " + anchor);
-                }
+            if (prev != gBlockTail[g]) {
+                v.fail("group " + g + " block tail=" + gBlockTail[g] + " but walk ended at " + prev);
             }
-            // each non-root points to same-group A; follow to root. Validate reachability in O(N)
-            // with a memoized "known good" set + path compression: an 80^3 solid group has a
-            // DFS-path depth of ~470k, so the historical per-node walk to root was O(N*depth) and
-            // could take minutes in verify() although the tree itself was valid.
-            LongSet good = new LongSet(memberCount * 2 + 8);
-            good.add(root);
-            LongList chain = new LongList(64);
-            for (int i = 0; i < memberCount; i++) {
-                long p = m == null ? root : m.get(i);
-                if (p == root || good.contains(p)) {
-                    continue;
-                }
-                long cur = p;
-                chain.clear();
-                boolean reaches = false;
-                int guard = 0;
-                while (guard <= gSize[g]) {
-                    if (cur == root || good.contains(cur)) {
-                        reaches = true;
-                        break;
-                    }
-                    int d = armDir(cur);
-                    if (d < 0 || d > 5) {
-                        break;
-                    }
-                    long t = BinaryStarMap.offset(cur, d);
-                    if (!inBounds(t) || groupOf(t) != g) {
-                        break;
-                    }
-                    chain.add(cur);
-                    cur = t;
-                    guard++;
-                }
-                if (!reaches) {
-                    v.fail("group " + g + " node " + p + " does not reach root (cycle/broken)");
-                    continue;
-                }
-                for (int k = 0; k < chain.size(); k++) {
-                    good.add(chain.get(k));
-                }
+            if (sum != gSize[g]) {
+                v.fail("group " + g + " size=" + gSize[g] + " but block sizes sum=" + sum);
             }
-            // Also validate every non-root's direct target once (cheap, catches bad pointers even
-            // for nodes whose descendants were visited first).
-            for (int i = 0; i < memberCount; i++) {
-                long p = m == null ? root : m.get(i);
-                if (p == root) {
-                    continue;
+        }
+        for (int b = 0; b < blockNextId; b++) {
+            if (blockCells[b] == null) {
+                if (blockOwner[b] != -1 || blockAdj[b] != null) {
+                    v.fail("free block " + b + " has residual state");
                 }
-                int d = armDir(p);
-                if (d < 0 || d > 5) {
-                    continue; // already reported above
-                }
-                long t = BinaryStarMap.offset(p, d);
-                if (!inBounds(t) || groupOf(t) != g) {
-                    v.fail("non-root " + p + " in group " + g + " points outside group: " + t);
-                }
+                continue;
             }
-            // no cross-group A-A adjacency and no missing boundary
-            for (int i = 0; i < memberCount; i++) {
-                long p = m == null ? root : m.get(i);
-                for (int d = 0; d < 6; d++) {
-                    long n = BinaryStarMap.offset(p, d);
-                    if (!inBounds(n)) {
-                        continue;
-                    }
-                    int ng = groupOf(n);
-                    if (ng >= 0 && ng != g) {
-                        v.fail("cross-group A-A edge " + p + " (g" + g + ") - " + n + " (g" + ng + ")");
-                    }
-                }
+            if (blockOwner[b] < 0 || blockOwner[b] >= gSize.length || gSize[blockOwner[b]] == 0) {
+                v.fail("block " + b + " has invalid/dead owner " + blockOwner[b]);
+            }
+            if (!seenBlock[b]) {
+                v.fail("live block " + b + " is not listed by its owner " + blockOwner[b]);
             }
         }
         if (counted != a.size()) {
             v.fail("A index size=" + a.size() + " but group sizes sum=" + counted);
         }
-        // check every A index entry is in a live group and listed
         a.forEach((p, val) -> {
-            int g = infoGroup(val);
-            if (g < 0 || g >= gRoot.length || gRoot[g] < 0) {
+            int b = tagOf(val);
+            if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+                v.fail("A index entry " + p + " references dead block " + b);
+                return true;
+            }
+            int g = blockOwner[b];
+            if (g < 0 || g >= gSize.length || gSize[g] == 0) {
                 v.fail("A index entry for dead group " + g + " at " + p);
                 return true;
             }
-            LongList m = gMembers[g];
-            int idx = infoIndex(val);
-            long at = (m == null) ? (idx == 0 ? gRoot[g] : -1L) : (idx >= 0 && idx < m.size() ? m.get(idx) : -1L);
-            if (at != p) {
-                v.fail("A index entry " + p + " not at group " + g + " index " + idx);
+            int idx = indexOf(val);
+            LongList m = blockCells[b];
+            if (idx < 0 || idx >= m.size() || m.get(idx) != p) {
+                v.fail("A index entry " + p + " not at block " + b + " index " + idx);
             }
             return true;
         });
+        // --- connectivity + no cross-group A-A adjacency (cell BFS per group) ---
+        long[][] seenBits = new long[pagesTotal][];
+        LongList seenPages = new LongList(64);
+        LongList queue = new LongList(64);
+        for (int g = 0; g < nextGroupId; g++) {
+            if (gSize[g] == 0) {
+                continue;
+            }
+            int h = gBlockHead[g];
+            if (h < 0) {
+                continue;
+            }
+            long start = blockCells[h].get(0);
+            markSeenBit(seenBits, seenPages, a.pageOf(start), AIndex.localOf(start));
+            queue.add(start);
+            int reached = 0;
+            while (!queue.isEmpty()) {
+                long p = queue.removeLast();
+                reached++;
+                for (int d = 0; d < 6; d++) {
+                    long n = neighbor(p, d);
+                    if (n < 0) {
+                        continue;
+                    }
+                    long val = a.get(n, MISSING);
+                    if (val == MISSING) {
+                        continue;
+                    }
+                    int ng = ownerOfValue(val);
+                    if (ng != g) {
+                        v.fail("cross-group A-A edge " + p + " (g" + g + ") - " + n + " (g" + ng + ")");
+                        continue;
+                    }
+                    int np = a.pageOf(n);
+                    int nli = AIndex.localOf(n);
+                    if (!seenBit(seenBits, np, nli)) {
+                        markSeenBit(seenBits, seenPages, np, nli);
+                        queue.add(n);
+                    }
+                }
+            }
+            if (reached != gSize[g]) {
+                v.fail("group " + g + " not connected: reached " + reached + " of " + gSize[g]);
+            }
+            long[] touched = seenPages.raw();
+            for (int i = 0, n = seenPages.size(); i < n; i++) {
+                seenBits[(int) touched[i]] = null;
+            }
+            seenPages.clear();
+        }
+        // --- page ownership partition must equal the canonical local-component partition ---
+        for (int page = 0; page < pagesTotal; page++) {
+            int cnt = a.pageCount(page);
+            PageBlocks pb = pageBlocks[page];
+            if (cnt == 0) {
+                if (pb != null) {
+                    v.fail("page " + page + " has ownership blocks but no A cells");
+                }
+                continue;
+            }
+            if (pb == null) {
+                v.fail("page " + page + " has A cells but no ownership partition");
+                continue;
+            }
+            if (pb.aCount != cnt || pb.blockIds.length == 0) {
+                v.fail("page " + page + " ownership aCount=" + pb.aCount + " blocks=" + pb.blockIds.length
+                        + " but A=" + cnt);
+                continue;
+            }
+            int k = computePagePartition(page);
+            if (k != pb.blockIds.length) {
+                v.fail("page " + page + " ownership has " + pb.blockIds.length
+                        + " blocks but current local components=" + k);
+                continue;
+            }
+            // Compare as a partition, not by component order: a fast-negated single-cell removal
+            // does not re-partition the page, and removing the minimal local-index cell of a block
+            // can change that block's rank in the canonical discovery order even though the block
+            // set is unchanged. Map each fresh local component -> the block of its first cell.
+            LongSet seenBlocks = new LongSet(k * 2 + 8);
+            for (int c = 0; c < k; c++) {
+                int from = reblockOffsets[c];
+                int to = reblockOffsets[c + 1];
+                long first = packLocal(page, reblockCells[from]);
+                long fv = a.get(first, MISSING);
+                if (fv == MISSING) {
+                    v.fail("page " + page + " local comp " + c + " first cell " + first + " not in A");
+                    continue;
+                }
+                int b = tagOf(fv);
+                if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+                    v.fail("page " + page + " local comp " + c + " references dead block " + b);
+                    continue;
+                }
+                if (blockPage[b] != page) {
+                    v.fail("block " + b + " page=" + blockPage[b] + " but listed in page " + page);
+                }
+                if (!seenBlocks.add(b)) {
+                    v.fail("page " + page + " block " + b + " covers more than one local component");
+                }
+                LongList m = blockCells[b];
+                if (m.size() != to - from) {
+                    v.fail("page " + page + " block " + b + " size=" + m.size()
+                            + " but local component size=" + (to - from));
+                }
+                for (int j = from; j < to; j++) {
+                    long p = packLocal(page, reblockCells[j]);
+                    long val = a.get(p, MISSING);
+                    if (val == MISSING) {
+                        v.fail("page " + page + " local cell " + p + " not in A");
+                        continue;
+                    }
+                    int lb = tagOf(val);
+                    int li = indexOf(val);
+                    if (lb != b || li < 0 || li >= m.size() || m.get(li) != p) {
+                        v.fail("page " + page + " local comp " + c + " cell " + p + " maps to block " + lb
+                                + " idx " + li + " (expected block " + b + ")");
+                    }
+                }
+            }
+            if (seenBlocks.size() != pb.blockIds.length) {
+                v.fail("page " + page + " ownership has " + pb.blockIds.length
+                        + " blocks but local components reference " + seenBlocks.size());
+            } else {
+                for (int b : pb.blockIds) {
+                    if (!seenBlocks.contains(b)) {
+                        v.fail("page " + page + " lists block " + b + " that owns no local component");
+                    }
+                }
+            }
+        }
+        // --- maintained page topology consistency (rebuild and compare as a partition) ---
+        int[] locals = new int[PageTopology.PAGE_CELLS];
+        int[] topoQueue = new int[PageTopology.PAGE_CELLS];
+        for (int page = 0; page < pagesTotal; page++) {
+            PageTopology t = pageTopo[page];
+            if (t == null) {
+                continue;
+            }
+            if (pageDirty[page]) {
+                v.fail("page " + page + " still marked dirty but has topology");
+            }
+            int cnt = a.pageCount(page);
+            if (cnt == 0) {
+                v.fail("page " + page + " has topology but no A cells");
+                continue;
+            }
+            if (cnt != t.aCount) {
+                v.fail("page " + page + " topology aCount=" + t.aCount + " but A has " + cnt);
+            }
+            PageTopology built = buildPageTopology(a, page, locals, topoQueue);
+            if (built == null) {
+                v.fail("page " + page + " topology exists but page is now empty");
+                continue;
+            }
+            if (built.state != t.state) {
+                v.fail("page " + page + " topology state=" + t.state + " but rebuilt state=" + built.state);
+                continue;
+            }
+            if (t.state == PageTopology.COMPLEX) {
+                continue;
+            }
+            if (!sameLocalPartition(t, built)) {
+                v.fail("page " + page + " topology labels differ from current A local components");
+            }
+        }
         return v;
+    }
+
+    private static boolean seenBit(long[][] seenBits, int page, int li) {
+        long[] b = seenBits[page];
+        return b != null && ((b[li >>> 6] >>> (li & 63)) & 1L) != 0L;
+    }
+
+    private static void markSeenBit(long[][] seenBits, LongList touched, int page, int li) {
+        long[] b = seenBits[page];
+        if (b == null) {
+            b = new long[PageTopology.PAGE_CELLS / 64];
+            seenBits[page] = b;
+            touched.add(page);
+        }
+        b[li >>> 6] |= 1L << (li & 63);
+    }
+
+    private static boolean sameLocalPartition(PageTopology a, PageTopology b) {
+        if (a.compCount != b.compCount || a.state != b.state) {
+            return false;
+        }
+        int[] mapA = new int[a.compCount];
+        int[] mapB = new int[b.compCount];
+        Arrays.fill(mapA, -1);
+        Arrays.fill(mapB, -1);
+        for (int li = 0; li < PageTopology.PAGE_CELLS; li++) {
+            int la = a.labels[li];
+            int lb = b.labels[li];
+            if ((la >= 0) != (lb >= 0)) {
+                return false;
+            }
+            if (la < 0) {
+                continue;
+            }
+            if (la >= a.compCount || lb >= b.compCount) {
+                return false;
+            }
+            if (mapA[la] == -1) {
+                mapA[la] = lb;
+            } else if (mapA[la] != lb) {
+                return false;
+            }
+            if (mapB[lb] == -1) {
+                mapB[lb] = la;
+            } else if (mapB[lb] != la) {
+                return false;
+            }
+        }
+        for (int c = 0; c < a.compCount; c++) {
+            if (mapA[c] == -1 || mapB[c] == -1) {
+                return false;
+            }
+            if (a.sizes[c] != b.sizes[c]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Recomputes the canonical partition by pure BFS from A; used as an oracle in tests. */
@@ -3447,8 +3541,8 @@ public final class SealEngine {
             while (!q.isEmpty()) {
                 long p = q.removeLast();
                 for (int d = 0; d < 6; d++) {
-                    long nn = BinaryStarMap.offset(p, d);
-                    if (!inBounds(nn) || seen.contains(nn) || !isA(nn)) {
+                    long nn = neighbor(p, d);
+                    if (nn < 0 || seen.contains(nn) || !a.containsKey(nn)) {
                         continue;
                     }
                     seen.add(nn);
@@ -3460,6 +3554,10 @@ public final class SealEngine {
             Arrays.sort(ca);
             comps.add(ca);
         }
+        return encodeCanonical(comps, sortedCells.length);
+    }
+
+    private static long[] encodeCanonical(List<long[]> comps, int total) {
         comps.sort((x, y) -> {
             int c = Integer.compare(x.length, y.length);
             if (c != 0) return c;
@@ -3469,7 +3567,7 @@ public final class SealEngine {
             }
             return 0;
         });
-        long[] out = new long[sortedCells.length + comps.size()];
+        long[] out = new long[total + comps.size()];
         int n = 0;
         for (long[] c : comps) {
             out[n++] = c.length;
@@ -3482,32 +3580,17 @@ public final class SealEngine {
     /** Canonical partition of the current engine groups (same encoding as oraclePartition). */
     public synchronized long[] currentPartition() {
         List<long[]> comps = new ArrayList<>();
+        int total = 0;
         for (int g = 0; g < nextGroupId; g++) {
-            if (gRoot[g] < 0) continue;
-            LongList m = gMembers[g];
-            long[] ca = m == null ? new long[]{gRoot[g]} : m.toArray();
+            if (gSize[g] == 0) {
+                continue;
+            }
+            long[] ca = groupMembers(g);
             Arrays.sort(ca);
             comps.add(ca);
+            total += ca.length;
         }
-        comps.sort((x, y) -> {
-            int c = Integer.compare(x.length, y.length);
-            if (c != 0) return c;
-            for (int i = 0; i < x.length; i++) {
-                c = Long.compare(x[i], y[i]);
-                if (c != 0) return c;
-            }
-            return 0;
-        });
-        int total = 0;
-        for (long[] c : comps) total += c.length;
-        long[] out = new long[total + comps.size()];
-        int n = 0;
-        for (long[] c : comps) {
-            out[n++] = c.length;
-            System.arraycopy(c, 0, out, n, c.length);
-            n += c.length;
-        }
-        return Arrays.copyOf(out, n);
+        return encodeCanonical(comps, total);
     }
 
     public synchronized long lastBatchNanos() {
@@ -3521,8 +3604,29 @@ public final class SealEngine {
     public synchronized String statsLine() {
         return "rev=" + revision + " groups=" + activeGroups + " A=" + a.size()
                 + " " + a.statsLine()
+                + " owners[blocks=" + liveBlockCount + ",blockHigh=" + blockNextId
+                + ",adjDirty=" + dirtyAdjPages + "]"
+                + " topo[built=" + (topoSinglePages + topoMultiPages + topoComplexPages)
+                + ",single=" + topoSinglePages + ",multi=" + topoMultiPages
+                + ",complex=" + topoComplexPages + ",dirty=" + dirtyTopologyPages + "]"
                 + " map[" + map.pageStats() + "] batches=" + totalBatches
                 + " lastBatchMs=" + String.format(java.util.Locale.ROOT, "%.3f", lastBatchNanos / 1_000_000.0);
+    }
+
+    /** Number of live ownership blocks (page-local components; Path B diagnostic). */
+    public synchronized int ownerBlocks() {
+        return liveBlockCount;
+    }
+
+    /** Number of pages that currently have an ownership partition (Path B diagnostic). */
+    public synchronized int ownerPages() {
+        int n = 0;
+        for (PageBlocks pb : pageBlocks) {
+            if (pb != null) {
+                n++;
+            }
+        }
+        return n;
     }
 
     /** Public read delegates (same snapshot rules as the other read methods). */
@@ -3536,5 +3640,834 @@ public final class SealEngine {
 
     public synchronized int[][] raySegments(long p) {
         return map.raySegments(p);
+    }
+
+    // ------------------------------------------------------------------
+    // GroupArchive v2 import / export / verification
+    // ------------------------------------------------------------------
+    private static long encodeEdge(int pageA, int compA, int pageB, int compB) {
+        return ((long) pageA << 24) | ((long) compA << 21) | ((long) pageB << 3) | compB;
+    }
+
+    private static int edgePageA(long code) {
+        return (int) ((code >>> 24) & 0x3FFFFL);
+    }
+
+    private static int edgeCompA(long code) {
+        return (int) ((code >>> 21) & 7L);
+    }
+
+    private static int edgePageB(long code) {
+        return (int) ((code >>> 3) & 0x3FFFFL);
+    }
+
+    private static int edgeCompB(long code) {
+        return (int) (code & 7L);
+    }
+
+    private void addCleanEdge(LongSet edges, AIndex idx, PageTopology[] topos, long[] pageBase,
+                              int page, int comp, long p, int dir) {
+        long n = neighbor(p, dir);
+        if (n < 0 || idx.get(n, MISSING) == MISSING) {
+            return;
+        }
+        int q = idx.pageOf(n);
+        if (q == page) {
+            return;
+        }
+        PageTopology tq = topos[q];
+        if (tq == null || tq.state == PageTopology.COMPLEX) {
+            return;
+        }
+        int lab = tq.labels[AIndex.localOf(n)];
+        if (lab < 0) {
+            return;
+        }
+        int pa = page;
+        int ca = comp;
+        int pb = q;
+        int cb = lab;
+        if (pa > pb) {
+            int t = pa;
+            pa = pb;
+            pb = t;
+            t = ca;
+            ca = cb;
+            cb = t;
+        }
+        edges.add(encodeEdge(pa, ca, pb, cb));
+    }
+
+    /**
+     * Cross-page adjacency between clean local components ({@code pageA < pageB}), derived from
+     * the labels of both pages. Complex / unbuilt / skipped pages expose no graph nodes and are
+     * excluded. Used by archive export, import validation and archive verification.
+     */
+    private LongSet collectCleanEdges(AIndex idx, PageTopology[] topos, long[] pageBase, int pagesTotal) {
+        LongSet edges = new LongSet(1024);
+        for (int page = 0; page < pagesTotal; page++) {
+            PageTopology t = topos[page];
+            if (t == null || t.state == PageTopology.COMPLEX) {
+                continue;
+            }
+            int[] cells = t.cells;
+            byte[] labels = t.labels;
+            long base = pageBase[page];
+            for (int k = 0; k < cells.length; k++) {
+                int li = cells[k];
+                int comp = labels[li];
+                long p = base | (li & 15) | ((li & 0xF0) << 6) | ((li & 0xF00) << 12);
+                if ((li & 15) == 15) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 0);
+                }
+                if ((li & 15) == 0) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 1);
+                }
+                if (((li >>> 8) & 15) == 15) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 2);
+                }
+                if (((li >>> 8) & 15) == 0) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 3);
+                }
+                if (((li >>> 4) & 15) == 15) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 4);
+                }
+                if (((li >>> 4) & 15) == 0) {
+                    addCleanEdge(edges, idx, topos, pageBase, page, comp, p, 5);
+                }
+            }
+        }
+        return edges;
+    }
+
+    /**
+     * Exports the current state as a 1.1 GroupArchive. Lazy page topology is warmed for every
+     * page that contains a cell of a non-tiny group, so the archive carries complete local
+     * topology + cross-page edges. Pages whose A cells all belong to skip groups become SKIPPED.
+     * When {@code types != null}, optional B boundary cells/types are included (on demand).
+     */
+    public synchronized GroupArchive.Archive exportArchive(GroupArchive.BTypeLookup types) {
+        for (int page = 0; page < pagesTotal; page++) {
+            if (a.pageCount(page) > 0 && pageTopo[page] == null && pageHasMaintainedGroup(page)) {
+                ensureTopology(page, null);
+            }
+        }
+        GroupArchive.Archive ar = new GroupArchive.Archive();
+        ar.sizeX = map.sizeX();
+        ar.sizeY = map.sizeY();
+        ar.sizeZ = map.sizeZ();
+        ar.revision = revision;
+        for (int g : groupIds()) {
+            GroupArchive.GroupRecord r = new GroupArchive.GroupRecord();
+            r.id = g;
+            int n = 0;
+            for (int b = gBlockHead[g]; b >= 0; b = blockNext[b]) {
+                LongList m = blockCells[b];
+                long[] raw = m.raw();
+                for (int i = 0, sz = m.size(); i < sz; i++) {
+                    long p = raw[i];
+                    GroupArchive.AEntry e = new GroupArchive.AEntry();
+                    e.x = BinaryStarMap.px(p);
+                    e.y = BinaryStarMap.py(p);
+                    e.z = BinaryStarMap.pz(p);
+                    r.a.add(e);
+                    n++;
+                }
+            }
+            r.size = n;
+            if (types != null) {
+                Boundary b = boundaryOf(g);
+                for (long p : b.cells) {
+                    GroupArchive.BEntry e = new GroupArchive.BEntry();
+                    e.x = BinaryStarMap.px(p);
+                    e.y = BinaryStarMap.py(p);
+                    e.z = BinaryStarMap.pz(p);
+                    e.passable = map.isPassable(p);
+                    String type = types.typeAt(p);
+                    e.type = (type == null || type.isEmpty()) ? "-" : type;
+                    r.b.add(e);
+                }
+                r.bsize = r.b.size();
+            }
+            ar.groups.add(r);
+        }
+        for (int page = 0; page < pagesTotal; page++) {
+            int cnt = a.pageCount(page);
+            if (cnt == 0) {
+                continue;
+            }
+            GroupArchive.PageRecord pr = new GroupArchive.PageRecord();
+            pr.page = page;
+            pr.aCount = cnt;
+            PageTopology t = pageTopo[page];
+            if (t == null) {
+                pr.state = pageHasMaintainedGroup(page) ? GroupArchive.PAGE_DIRTY : GroupArchive.PAGE_SKIPPED;
+            } else if (t.state == PageTopology.SINGLE) {
+                pr.state = GroupArchive.PAGE_SINGLE;
+                pr.compCount = 1;
+            } else if (t.state == PageTopology.MULTI) {
+                pr.state = GroupArchive.PAGE_MULTI;
+                pr.compCount = t.compCount;
+                pr.componentSizes = Arrays.copyOf(t.sizes, t.compCount);
+                for (int c = 0; c < t.compCount; c++) {
+                    pr.components.add(Arrays.copyOfRange(t.cells, t.offsets[c], t.offsets[c + 1]));
+                }
+            } else {
+                pr.state = GroupArchive.PAGE_COMPLEX;
+                pr.compCount = 0;
+            }
+            ar.pages.add(pr);
+        }
+        LongSet edgeSet = collectCleanEdges(a, pageTopo, pageBase, pagesTotal);
+        LongList codes = new LongList(edgeSet.size());
+        edgeSet.forEach(code -> {
+            codes.add(code);
+            return true;
+        });
+        long[] sorted = codes.toArray();
+        Arrays.sort(sorted);
+        for (long code : sorted) {
+            GroupArchive.Edge e = new GroupArchive.Edge();
+            e.pageA = edgePageA(code);
+            e.compA = edgeCompA(code);
+            e.pageB = edgePageB(code);
+            e.compB = edgeCompB(code);
+            ar.edges.add(e);
+        }
+        return ar;
+    }
+
+    /**
+     * Validates and installs a 1.1 GroupArchive into this engine (StarMap baseline must already
+     * match). Fail-closed: all validation first, using a temporary AIndex; live state is only
+     * replaced after the whole archive is accepted. Installs A groups/members, maintained page
+     * topologies, cross-page edges and validates optional B entries. Lazy B verdicts remain dirty.
+     */
+    public synchronized void importArchive(GroupArchive.Archive ar) {
+        if (ar == null) {
+            throw new IllegalArgumentException("null archive");
+        }
+        if (ar.sizeX != 0 || ar.sizeY != 0 || ar.sizeZ != 0) {
+            if (ar.sizeX != map.sizeX() || ar.sizeY != map.sizeY() || ar.sizeZ != map.sizeZ()) {
+                throw new IllegalArgumentException("archive domain " + ar.sizeX + "x" + ar.sizeY + "x"
+                        + ar.sizeZ + " != map domain " + map.sizeX() + "x" + map.sizeY() + "x" + map.sizeZ());
+            }
+        }
+        int groupCount = ar.groups.size();
+        AIndex tmp = new AIndex(map);
+        LongList[] tmpMembers = new LongList[groupCount];
+        int[] tmpSizes = new int[groupCount];
+        long total = 0;
+        for (int gi = 0; gi < groupCount; gi++) {
+            GroupArchive.GroupRecord r = ar.groups.get(gi);
+            if (r == null) {
+                throw new IllegalArgumentException("null group record " + gi);
+            }
+            if (r.size >= 0 && r.size != r.a.size()) {
+                throw new IllegalArgumentException("group " + gi + " declared size " + r.size + " but has "
+                        + r.a.size() + " A entries");
+            }
+            if (r.a.isEmpty()) {
+                throw new IllegalArgumentException("empty group record " + gi);
+            }
+            LongList m = new LongList(r.a.size());
+            for (GroupArchive.AEntry ae : r.a) {
+                if (ae == null) {
+                    throw new IllegalArgumentException("null A entry in group " + gi);
+                }
+                if (!inBounds(ae.x, ae.y, ae.z)) {
+                    throw new IllegalArgumentException("archive A cell outside domain: " + ae.x + "," + ae.y + "," + ae.z);
+                }
+                long p = BinaryStarMap.pack(ae.x, ae.y, ae.z);
+                if (tmp.containsKey(p)) {
+                    throw new IllegalArgumentException("duplicate A cell in archive: " + p);
+                }
+                if (!map.isStarClosed(p)) {
+                    throw new IllegalArgumentException("archive A cell is not star-closed in baseline: " + p);
+                }
+                int idx = m.size();
+                m.add(p);
+                tmp.put(p, encode(gi, idx));
+            }
+            tmpMembers[gi] = m;
+            tmpSizes[gi] = m.size();
+            total += m.size();
+        }
+        long mapA = countMapStarClosed();
+        if (mapA != total) {
+            throw new IllegalArgumentException("archive A count " + total + " != map A count " + mapA);
+        }
+        // Each archive group must be exactly one 6-connected component and disjoint from others.
+        for (int gi = 0; gi < groupCount; gi++) {
+            LongList m = tmpMembers[gi];
+            int n = m.size();
+            LongSet visited = new LongSet(n * 2 + 8);
+            LongList queue = new LongList(64);
+            long start = m.get(0);
+            visited.add(start);
+            queue.add(start);
+            int reached = 0;
+            while (!queue.isEmpty()) {
+                long p = queue.removeLast();
+                reached++;
+                for (int d = 0; d < 6; d++) {
+                    long nn = neighbor(p, d);
+                    if (nn < 0) {
+                        continue;
+                    }
+                    long v = tmp.get(nn, MISSING);
+                    if (v == MISSING) {
+                        continue;
+                    }
+                    int ng = tagOf(v);
+                    if (ng != gi) {
+                        throw new IllegalArgumentException("archive cross-group A-A edge between group " + gi
+                                + " and " + ng + " at " + p + " - " + nn);
+                    }
+                    if (!visited.contains(nn)) {
+                        visited.add(nn);
+                        queue.add(nn);
+                    }
+                }
+            }
+            if (reached != n) {
+                throw new IllegalArgumentException("archive group " + gi + " is not connected: reached "
+                        + reached + " of " + n);
+            }
+        }
+        // Optional B section: coordinates/class must match the map and group adjacency.
+        for (int gi = 0; gi < groupCount; gi++) {
+            GroupArchive.GroupRecord r = ar.groups.get(gi);
+            if (r.b.isEmpty()) {
+                continue;
+            }
+            if (r.bsize >= 0 && r.bsize != r.b.size()) {
+                throw new IllegalArgumentException("group " + gi + " declared bsize " + r.bsize + " but has "
+                        + r.b.size() + " B entries");
+            }
+            for (GroupArchive.BEntry be : r.b) {
+                if (be == null) {
+                    throw new IllegalArgumentException("null B entry in group " + gi);
+                }
+                if (!inBounds(be.x, be.y, be.z)) {
+                    throw new IllegalArgumentException("archive B cell outside domain: " + be.x + "," + be.y + "," + be.z);
+                }
+                long p = BinaryStarMap.pack(be.x, be.y, be.z);
+                if (tmp.get(p, MISSING) != MISSING) {
+                    throw new IllegalArgumentException("archive B cell is an A cell: " + p);
+                }
+                if (map.isPassable(p) != be.passable) {
+                    throw new IllegalArgumentException("archive B cell class mismatch at " + p);
+                }
+                if (be.type == null || be.type.isEmpty()) {
+                    throw new IllegalArgumentException("archive B cell has no type at " + p);
+                }
+                boolean touches = false;
+                for (int d = 0; d < 6 && !touches; d++) {
+                    long q = neighbor(p, d);
+                    if (q >= 0) {
+                        long v = tmp.get(q, MISSING);
+                        if (v != MISSING && tagOf(v) == gi) {
+                            touches = true;
+                        }
+                    }
+                }
+                if (!touches) {
+                    throw new IllegalArgumentException("archive B cell " + p + " is not on group " + gi + " boundary");
+                }
+            }
+        }
+        // Page topology records.
+        int[] locals = new int[PageTopology.PAGE_CELLS];
+        int[] queue = new int[PageTopology.PAGE_CELLS];
+        GroupArchive.PageRecord[] recByPage = new GroupArchive.PageRecord[pagesTotal];
+        for (GroupArchive.PageRecord pr : ar.pages) {
+            if (pr == null) {
+                throw new IllegalArgumentException("null page record");
+            }
+            if (pr.page < 0 || pr.page >= pagesTotal) {
+                throw new IllegalArgumentException("archive page out of range: " + pr.page);
+            }
+            if (recByPage[pr.page] != null) {
+                throw new IllegalArgumentException("duplicate archive page record: " + pr.page);
+            }
+            if (pr.state == null) {
+                throw new IllegalArgumentException("archive page " + pr.page + " has no state");
+            }
+            recByPage[pr.page] = pr;
+        }
+        PageTopology[] newTopo = new PageTopology[pagesTotal];
+        for (int page = 0; page < pagesTotal; page++) {
+            int cnt = tmp.pageCount(page);
+            GroupArchive.PageRecord pr = recByPage[page];
+            if (cnt == 0) {
+                if (pr != null) {
+                    throw new IllegalArgumentException("archive records topology for empty page " + page);
+                }
+                continue;
+            }
+            if (pr == null) {
+                throw new IllegalArgumentException("archive missing page record for non-empty page " + page);
+            }
+            if (pr.aCount != cnt) {
+                throw new IllegalArgumentException("archive page " + page + " aCount " + pr.aCount
+                        + " != actual " + cnt);
+            }
+            switch (pr.state) {
+                case GroupArchive.PAGE_SINGLE: {
+                    PageTopology built = buildPageTopology(tmp, page, locals, queue);
+                    if (built == null || built.state != PageTopology.SINGLE) {
+                        throw new IllegalArgumentException("archive page " + page + " is not a single local component");
+                    }
+                    newTopo[page] = built;
+                    break;
+                }
+                case GroupArchive.PAGE_MULTI: {
+                    newTopo[page] = installMultiFromArchive(tmp, page, pr, locals, queue);
+                    break;
+                }
+                case GroupArchive.PAGE_COMPLEX: {
+                    PageTopology built = buildPageTopology(tmp, page, locals, queue);
+                    if (built == null || built.state != PageTopology.COMPLEX) {
+                        throw new IllegalArgumentException("archive page " + page + " is not complex (local components <= 8)");
+                    }
+                    newTopo[page] = built;
+                    break;
+                }
+                case GroupArchive.PAGE_SKIPPED: {
+                    int n = tmp.collectPageLocals(page, locals);
+                    for (int i = 0; i < n; i++) {
+                        long p = packLocal(page, locals[i]);
+                        long v = tmp.get(p, MISSING);
+                        if (v != MISSING) {
+                            int g = tagOf(v);
+                            if (tmpSizes[g] >= TINY_GROUP_CELLS) {
+                                throw new IllegalArgumentException("archive page " + page + " is SKIPPED but contains a cell of non-tiny group " + g);
+                            }
+                        }
+                    }
+                    newTopo[page] = null;
+                    break;
+                }
+                case GroupArchive.PAGE_DIRTY: {
+                    newTopo[page] = null;
+                    break;
+                }
+                default:
+                    throw new IllegalArgumentException("unknown archive page state: " + pr.state);
+            }
+        }
+        // Cross-page edges: canonical undirected set, exact match against topology labels.
+        LongSet actualEdges = collectCleanEdges(tmp, newTopo, pageBase, pagesTotal);
+        LongSet archiveEdges = new LongSet(Math.max(16, ar.edges.size() * 2 + 8));
+        for (GroupArchive.Edge e : ar.edges) {
+            if (e == null) {
+                throw new IllegalArgumentException("null edge record");
+            }
+            if (e.pageA < 0 || e.pageA >= pagesTotal || e.pageB < 0 || e.pageB >= pagesTotal) {
+                throw new IllegalArgumentException("archive edge page out of range");
+            }
+            if (e.pageA >= e.pageB) {
+                throw new IllegalArgumentException("archive edge is not canonical (pageA<pageB): "
+                        + e.pageA + "," + e.compA + " -> " + e.pageB + "," + e.compB);
+            }
+            PageTopology ta = newTopo[e.pageA];
+            PageTopology tb = newTopo[e.pageB];
+            if (ta == null || tb == null || ta.state == PageTopology.COMPLEX || tb.state == PageTopology.COMPLEX) {
+                throw new IllegalArgumentException("archive edge references a page without clean local components");
+            }
+            if (e.compA < 0 || e.compA >= ta.compCount || e.compB < 0 || e.compB >= tb.compCount) {
+                throw new IllegalArgumentException("archive edge component out of range");
+            }
+            long code = encodeEdge(e.pageA, e.compA, e.pageB, e.compB);
+            if (!archiveEdges.add(code)) {
+                throw new IllegalArgumentException("duplicate archive edge");
+            }
+            if (!actualEdges.contains(code)) {
+                throw new IllegalArgumentException("archive edge not present in topology: "
+                        + e.pageA + "," + e.compA + " -> " + e.pageB + "," + e.compB);
+            }
+        }
+        if (archiveEdges.size() != actualEdges.size()) {
+            throw new IllegalArgumentException("archive edges count " + archiveEdges.size()
+                    + " != topology edges " + actualEdges.size());
+        }
+        // Commit (validation passed): install the temporary index and restored groups/topology.
+        a.clear();
+        clearAllTopology();
+        this.a = tmp;
+        tmp.setPageListener(this::pageChanged);
+        for (int g = 0; g < gSize.length; g++) {
+            gSize[g] = 0;
+            openValid[g] = false;
+            openFlag[g] = false;
+        }
+        for (int gi = 0; gi < groupCount; gi++) {
+            ensureGroupCapacity(gi);
+            gSize[gi] = tmpSizes[gi];
+            openValid[gi] = false;
+            openFlag[gi] = false;
+        }
+        freeCount = 0;
+        nextGroupId = groupCount;
+        activeGroups = groupCount;
+        // Values currently carry raw group tags from validation; partition pages into page-local
+        // blocks and rewrite them to (block, index) so the loaded engine is on the two-level path.
+        reblockAllPagesFromRawGroups();
+        System.arraycopy(newTopo, 0, pageTopo, 0, pagesTotal);
+        recomputeTopoCounts();
+        Arrays.fill(pageDirty, false);
+        dirtyTopologyList.clear();
+        dirtyTopologyPages = 0;
+    }
+
+    private static PageTopology installMultiFromArchive(AIndex idx, int page, GroupArchive.PageRecord pr,
+                                                        int[] locals, int[] queue) {
+        int cnt = idx.pageCount(page);
+        int k = pr.compCount;
+        if (k < 2 || k > MAX_MULTI_COMPONENTS) {
+            throw new IllegalArgumentException("archive page " + page + " MULTI component count " + k + " out of range");
+        }
+        if (pr.components.size() != k || pr.componentSizes == null || pr.componentSizes.length != k) {
+            throw new IllegalArgumentException("archive page " + page + " MULTI descriptor malformed");
+        }
+        if (pr.aCount != cnt) {
+            throw new IllegalArgumentException("archive page " + page + " aCount " + pr.aCount + " != " + cnt);
+        }
+        byte[] labels = new byte[PageTopology.PAGE_CELLS];
+        Arrays.fill(labels, (byte) -1);
+        int n = idx.collectPageLocals(page, locals);
+        if (n != cnt) {
+            throw new IllegalStateException("page local count mismatch");
+        }
+        for (int i = 0; i < n; i++) {
+            labels[locals[i]] = (byte) -2;
+        }
+        int[] cells = new int[cnt];
+        int[] offsets = new int[k + 1];
+        int[] sizes = new int[k];
+        int pos = 0;
+        boolean[] seen = new boolean[PageTopology.PAGE_CELLS];
+        for (int c = 0; c < k; c++) {
+            int[] comp = pr.components.get(c);
+            if (comp == null || comp.length == 0) {
+                throw new IllegalArgumentException("archive page " + page + " component " + c + " is empty/null");
+            }
+            if (comp.length != pr.componentSizes[c]) {
+                throw new IllegalArgumentException("archive page " + page + " component " + c + " size "
+                        + pr.componentSizes[c] + " != actual " + comp.length);
+            }
+            offsets[c] = pos;
+            for (int li : comp) {
+                if (li < 0 || li >= PageTopology.PAGE_CELLS) {
+                    throw new IllegalArgumentException("archive page " + page + " local index out of range: " + li);
+                }
+                if (labels[li] != (byte) -2) {
+                    throw new IllegalArgumentException("archive page " + page + " component cell is not A or is duplicated: " + li);
+                }
+                labels[li] = (byte) c;
+                cells[pos++] = li;
+            }
+            sizes[c] = comp.length;
+            // Connectivity of the declared local component.
+            Arrays.fill(seen, false);
+            int head = 0;
+            int tail = 0;
+            queue[tail++] = comp[0];
+            seen[comp[0]] = true;
+            int reached = 0;
+            while (head < tail) {
+                int li = queue[head++];
+                reached++;
+                if ((li & 15) != 15 && labels[li + 1] == (byte) c && !seen[li + 1]) {
+                    seen[li + 1] = true;
+                    queue[tail++] = li + 1;
+                }
+                if ((li & 15) != 0 && labels[li - 1] == (byte) c && !seen[li - 1]) {
+                    seen[li - 1] = true;
+                    queue[tail++] = li - 1;
+                }
+                if (((li >>> 8) & 15) != 15 && labels[li + 256] == (byte) c && !seen[li + 256]) {
+                    seen[li + 256] = true;
+                    queue[tail++] = li + 256;
+                }
+                if (((li >>> 8) & 15) != 0 && labels[li - 256] == (byte) c && !seen[li - 256]) {
+                    seen[li - 256] = true;
+                    queue[tail++] = li - 256;
+                }
+                if (((li >>> 4) & 15) != 15 && labels[li + 16] == (byte) c && !seen[li + 16]) {
+                    seen[li + 16] = true;
+                    queue[tail++] = li + 16;
+                }
+                if (((li >>> 4) & 15) != 0 && labels[li - 16] == (byte) c && !seen[li - 16]) {
+                    seen[li - 16] = true;
+                    queue[tail++] = li - 16;
+                }
+            }
+            if (reached != comp.length) {
+                throw new IllegalArgumentException("archive page " + page + " component " + c
+                        + " is not 6-connected: reached " + reached + " of " + comp.length);
+            }
+        }
+        if (pos != cnt) {
+            throw new IllegalArgumentException("archive page " + page + " components cover " + pos + " of " + cnt + " A cells");
+        }
+        offsets[k] = pos;
+        // Distinct declared components must not be adjacent (they would be one local component).
+        for (int li = 0; li < PageTopology.PAGE_CELLS; li++) {
+            int c = labels[li];
+            if (c < 0) {
+                continue;
+            }
+            if ((li & 15) != 15 && labels[li + 1] >= 0 && labels[li + 1] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+            if ((li & 15) != 0 && labels[li - 1] >= 0 && labels[li - 1] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+            if (((li >>> 8) & 15) != 15 && labels[li + 256] >= 0 && labels[li + 256] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+            if (((li >>> 8) & 15) != 0 && labels[li - 256] >= 0 && labels[li - 256] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+            if (((li >>> 4) & 15) != 15 && labels[li + 16] >= 0 && labels[li + 16] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+            if (((li >>> 4) & 15) != 0 && labels[li - 16] >= 0 && labels[li - 16] != c) {
+                throw new IllegalArgumentException("archive page " + page + " adjacent cells in different components");
+            }
+        }
+        return PageTopology.multi(labels, cells, offsets, sizes, cnt);
+    }
+
+    /**
+     * Compares a v2 archive against the current engine: A partition, maintained page topology,
+     * cross-page edges and optional B boundary cells. Throws IllegalArgumentException on mismatch.
+     */
+    public synchronized void verifyArchiveAgainst(GroupArchive.Archive ar) {
+        if (ar == null) {
+            throw new IllegalArgumentException("null archive");
+        }
+        if (ar.sizeX != 0 || ar.sizeY != 0 || ar.sizeZ != 0) {
+            if (ar.sizeX != map.sizeX() || ar.sizeY != map.sizeY() || ar.sizeZ != map.sizeZ()) {
+                throw new IllegalArgumentException("archive domain " + ar.sizeX + "x" + ar.sizeY + "x"
+                        + ar.sizeZ + " != map domain " + map.sizeX() + "x" + map.sizeY() + "x" + map.sizeZ());
+            }
+        }
+        List<long[]> expected = new ArrayList<>(ar.groups.size());
+        for (int gi = 0; gi < ar.groups.size(); gi++) {
+            GroupArchive.GroupRecord r = ar.groups.get(gi);
+            if (r == null) {
+                throw new IllegalArgumentException("null group record " + gi);
+            }
+            if (r.size >= 0 && r.size != r.a.size()) {
+                throw new IllegalArgumentException("archive group " + gi + " declared size " + r.size
+                        + " but has " + r.a.size() + " A entries");
+            }
+            long[] arr = new long[r.a.size()];
+            for (int i = 0; i < arr.length; i++) {
+                GroupArchive.AEntry e = r.a.get(i);
+                arr[i] = BinaryStarMap.pack(e.x, e.y, e.z);
+            }
+            Arrays.sort(arr);
+            expected.add(arr);
+        }
+        List<long[]> actual = new ArrayList<>();
+        for (int g = 0; g < nextGroupId; g++) {
+            if (gSize[g] == 0) {
+                continue;
+            }
+            long[] arr = groupMembers(g);
+            Arrays.sort(arr);
+            actual.add(arr);
+        }
+        sortComponents(expected);
+        sortComponents(actual);
+        if (expected.size() != actual.size()) {
+            throw new IllegalArgumentException("archive groups=" + expected.size() + " engine groups=" + actual.size());
+        }
+        for (int i = 0; i < expected.size(); i++) {
+            if (!Arrays.equals(expected.get(i), actual.get(i))) {
+                throw new IllegalArgumentException("archive group #" + i + " differs from engine A partition");
+            }
+        }
+        // Topology records.
+        GroupArchive.PageRecord[] recByPage = new GroupArchive.PageRecord[pagesTotal];
+        for (GroupArchive.PageRecord pr : ar.pages) {
+            if (pr == null || pr.page < 0 || pr.page >= pagesTotal) {
+                throw new IllegalArgumentException("archive page record out of range");
+            }
+            if (recByPage[pr.page] != null) {
+                throw new IllegalArgumentException("duplicate archive page record: " + pr.page);
+            }
+            recByPage[pr.page] = pr;
+        }
+        for (int page = 0; page < pagesTotal; page++) {
+            int cnt = a.pageCount(page);
+            GroupArchive.PageRecord pr = recByPage[page];
+            if (cnt == 0) {
+                if (pr != null) {
+                    throw new IllegalArgumentException("archive records topology for empty page " + page);
+                }
+                if (pageTopo[page] != null) {
+                    throw new IllegalArgumentException("engine has topology for empty page " + page);
+                }
+                continue;
+            }
+            if (pr == null) {
+                throw new IllegalArgumentException("archive missing page record for non-empty page " + page);
+            }
+            if (pr.aCount != cnt) {
+                throw new IllegalArgumentException("archive page " + page + " aCount " + pr.aCount + " != " + cnt);
+            }
+            PageTopology t = pageTopo[page];
+            switch (pr.state) {
+                case GroupArchive.PAGE_SINGLE:
+                    if (t == null || t.state != PageTopology.SINGLE) {
+                        throw new IllegalArgumentException("archive page " + page + " SINGLE differs from engine topology");
+                    }
+                    break;
+                case GroupArchive.PAGE_MULTI: {
+                    if (t == null || t.state != PageTopology.MULTI) {
+                        throw new IllegalArgumentException("archive page " + page + " MULTI differs from engine topology");
+                    }
+                    if (t.compCount != pr.compCount) {
+                        throw new IllegalArgumentException("archive page " + page + " component count differs: "
+                                + pr.compCount + " vs " + t.compCount);
+                    }
+                    List<int[]> exp = new ArrayList<>(pr.compCount);
+                    for (int c = 0; c < pr.compCount; c++) {
+                        int[] comp = pr.components.get(c);
+                        if (comp == null) {
+                            throw new IllegalArgumentException("archive page " + page + " missing component " + c);
+                        }
+                        int[] cp = Arrays.copyOf(comp, comp.length);
+                        Arrays.sort(cp);
+                        exp.add(cp);
+                    }
+                    List<int[]> act = new ArrayList<>(t.compCount);
+                    for (int c = 0; c < t.compCount; c++) {
+                        int[] cp = Arrays.copyOfRange(t.cells, t.offsets[c], t.offsets[c + 1]);
+                        Arrays.sort(cp);
+                        act.add(cp);
+                    }
+                    sortIntArrays(exp);
+                    sortIntArrays(act);
+                    if (exp.size() != act.size()) {
+                        throw new IllegalArgumentException("archive page " + page + " component count differs");
+                    }
+                    for (int c = 0; c < exp.size(); c++) {
+                        if (!Arrays.equals(exp.get(c), act.get(c))) {
+                            throw new IllegalArgumentException("archive page " + page + " local components differ");
+                        }
+                    }
+                    break;
+                }
+                case GroupArchive.PAGE_COMPLEX:
+                    if (t == null || t.state != PageTopology.COMPLEX) {
+                        throw new IllegalArgumentException("archive page " + page + " COMPLEX differs from engine topology");
+                    }
+                    break;
+                case GroupArchive.PAGE_SKIPPED:
+                case GroupArchive.PAGE_DIRTY:
+                    if (t != null) {
+                        throw new IllegalArgumentException("archive page " + page + " is " + pr.state
+                                + " but engine maintains topology for it");
+                    }
+                    break;
+                default:
+                    throw new IllegalArgumentException("unknown archive page state: " + pr.state);
+            }
+        }
+        // Cross-page edges.
+        LongSet actualEdges = collectCleanEdges(a, pageTopo, pageBase, pagesTotal);
+        LongSet archiveEdges = new LongSet(Math.max(16, ar.edges.size() * 2 + 8));
+        for (GroupArchive.Edge e : ar.edges) {
+            if (e == null) {
+                throw new IllegalArgumentException("null edge record");
+            }
+            if (e.pageA >= e.pageB) {
+                throw new IllegalArgumentException("archive edge is not canonical (pageA<pageB)");
+            }
+            long code = encodeEdge(e.pageA, e.compA, e.pageB, e.compB);
+            if (!archiveEdges.add(code)) {
+                throw new IllegalArgumentException("duplicate archive edge");
+            }
+            if (!actualEdges.contains(code)) {
+                throw new IllegalArgumentException("archive edge not present in engine topology");
+            }
+        }
+        if (archiveEdges.size() != actualEdges.size()) {
+            throw new IllegalArgumentException("archive edges count " + archiveEdges.size()
+                    + " != engine topology edges " + actualEdges.size());
+        }
+        // Optional B: exact boundary set and passable flags for each group that has B entries.
+        for (GroupArchive.GroupRecord r : ar.groups) {
+            if (r.b.isEmpty()) {
+                continue;
+            }
+            if (r.a.isEmpty()) {
+                throw new IllegalArgumentException("archive group with B but no A");
+            }
+            long first = BinaryStarMap.pack(r.a.get(0).x, r.a.get(0).y, r.a.get(0).z);
+            int g = groupOf(first);
+            if (g < 0) {
+                throw new IllegalArgumentException("archive group first A cell not in engine: " + first);
+            }
+            Boundary b = boundaryOf(g);
+            LongSet bset = new LongSet(b.size * 2 + 8);
+            for (long p : b.cells) {
+                bset.add(p);
+            }
+            if (r.b.size() != b.size) {
+                throw new IllegalArgumentException("archive B size " + r.b.size() + " != engine boundary " + b.size
+                        + " for group " + g);
+            }
+            for (GroupArchive.BEntry be : r.b) {
+                long p = BinaryStarMap.pack(be.x, be.y, be.z);
+                if (!bset.contains(p)) {
+                    throw new IllegalArgumentException("archive B cell " + p + " is not on engine boundary of group " + g);
+                }
+                if (map.isPassable(p) != be.passable) {
+                    throw new IllegalArgumentException("archive B cell passable flag mismatch at " + p);
+                }
+                if (be.type == null || be.type.isEmpty()) {
+                    throw new IllegalArgumentException("archive B cell has no type at " + p);
+                }
+            }
+        }
+    }
+
+    private static void sortComponents(List<long[]> comps) {
+        comps.sort((x, y) -> {
+            int c = Integer.compare(x.length, y.length);
+            if (c != 0) {
+                return c;
+            }
+            for (int i = 0; i < x.length; i++) {
+                c = Long.compare(x[i], y[i]);
+                if (c != 0) {
+                    return c;
+                }
+            }
+            return 0;
+        });
+    }
+
+    private static void sortIntArrays(List<int[]> comps) {
+        comps.sort((x, y) -> {
+            int c = Integer.compare(x.length, y.length);
+            if (c != 0) {
+                return c;
+            }
+            for (int i = 0; i < x.length; i++) {
+                c = Integer.compare(x[i], y[i]);
+                if (c != 0) {
+                    return c;
+                }
+            }
+            return 0;
+        });
     }
 }

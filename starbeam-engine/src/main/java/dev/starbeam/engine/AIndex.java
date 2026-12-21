@@ -3,29 +3,39 @@ package dev.starbeam.engine;
 import java.util.Arrays;
 
 /**
- * Compact, cache-friendly A index for {@link SealEngine}.
+ * Compact, cache-friendly A index for {@link SealEngine} (1.1 encoding).
  *
- * <p>Historical layout was one global open-addressing hash table (position -> group/dir/index):
- * every neighbour test in tree walks was a random probe into a 256 MB table for a 7.7M-cell
- * group, and JFR showed ~70% of all CPU samples in {@code LongLongMap.get}. This index keeps the
- * same 64-bit value but stores it in 16^3-page-local arrays once a page holds enough A cells
- * (dense pages, 32 KiB each), while pages with only a few A cells stay in a sparse primitive hash.
- * The 1024^3 domain is sparse in real SkyBlock worlds, so this respects the "small resident
- * structure" principle: a page allocates 32 KiB only when dense enough to benefit, and dense
- * lookups become one array access instead of a hash probe + modulo/mix.</p>
+ * <p>The 1.1 engine has no tree: a value is {@code (tag << 32) | index}. In the Path B two-level
+ * ownership prototype the tag is a page-local ownership block id (see {@link PageBlocks}) and the
+ * index is the position of the cell inside that block's cell list; {@code blockOwner[tag]} resolves
+ * the block's group. (During baseline rebuild / archive import validation the tag temporarily holds
+ * a raw group id and is rewritten to the block id by the ownership rebuild.) The index lets a
+ * removal swap-remove the cell in O(1) and keeps block, index and member views in lockstep. The
+ * old arm-direction bits are gone.</p>
  *
- * <p>API is intentionally the subset of {@link LongLongMap} used by the engine. Missing entries
- * return {@code missing} / {@code false}; values are non-negative engine info words.</p>
+ * <p>Pages with only a few A cells stay in a sparse primitive hash; once a page holds enough A
+ * cells it is promoted to a page-local dense {@code long[4096]} array (32 KiB) so neighbour/label
+ * probes become one array access. A page-local open-boundary contribution cache {@code c(p)} lives
+ * beside the dense array for the lazy {@link SealEngine#isOpen(int)} verdict.</p>
+ *
+ * <p>Every change to the A set (new cell / removed cell) notifies the engine's page listener so
+ * that maintained page topology can be invalidated lazily; updates of an existing cell's tag /
+ * index (page re-partitioning, block ownership changes) do not change the A set and therefore do
+ * not invalidate topology.</p>
  */
 final class AIndex {
     private static final int PAGE_CELLS = 4096;
     /**
      * Promote a page from hash entries to a dense long[4096] once it holds this many A cells.
      * 24 cells cost ~3.4 KiB in the hash table but ~32 KiB dense; promotion is about latency, not
-     * raw memory: from here a page has enough traffic to pay for the dense array. A full 1024^3
-     * dense A world would still be capped by page-local allocation (only touched pages allocate).
+     * raw memory: from here a page has enough traffic to pay for the dense array.
      */
     private static final int PROMOTE_THRESHOLD = 24;
+
+    @FunctionalInterface
+    interface PageListener {
+        void pageChanged(int page);
+    }
 
     private final int pagesX;
     private final int pagesZ;
@@ -36,6 +46,7 @@ final class AIndex {
     private final LongList[] sparseMembers;
     private final int[] pageCount;
     private final LongLongMap sparse = new LongLongMap(1024);
+    private PageListener pageListener;
     private int size;
     private long promotions;
     private long denseLookups;
@@ -49,6 +60,17 @@ final class AIndex {
         this.contribDense = new byte[pageCountTotal][];
         this.sparseMembers = new LongList[pageCountTotal];
         this.pageCount = new int[pageCountTotal];
+    }
+
+    void setPageListener(PageListener listener) {
+        this.pageListener = listener;
+    }
+
+    private void pageChanged(int page) {
+        PageListener l = pageListener;
+        if (l != null) {
+            l.pageChanged(page);
+        }
     }
 
     int pageOf(long p) {
@@ -67,13 +89,18 @@ final class AIndex {
         return size;
     }
 
+    int pagesTotal() {
+        return pageCountTotal;
+    }
+
+    /** Number of A cells currently in a page. */
+    int pageCount(int page) {
+        return pageCount[page];
+    }
+
     /** Internal dense page words (read/write; only for pages that are already promoted). */
     long[] densePage(int page) {
         return dense[page];
-    }
-
-    byte[] contribPage(int page) {
-        return contribDense[page];
     }
 
     /** Cached contribution, or -1 when the cell is sparse / not computed yet. */
@@ -140,6 +167,7 @@ final class AIndex {
                 arr[li] = value;
                 size++;
                 pageCount[page]++;
+                pageChanged(page);
             } else {
                 arr[li] = value;
             }
@@ -159,6 +187,7 @@ final class AIndex {
             sparseMembers[page] = members;
         }
         members.add(p);
+        pageChanged(page);
         if (count >= PROMOTE_THRESHOLD) {
             promote(page);
         }
@@ -186,29 +215,10 @@ final class AIndex {
         sparseMembers[page] = null;
         promotions++;
         // Deleted entries leave tombstones in the global sparse table. When no sparse cell remains,
-        // reset the table instead of making later absent-neighbour probes walk long tombstone chains
-        // (this was a measurable baseline cost before the fast size==0 checks).
+        // reset the table instead of making later absent-neighbour probes walk long tombstone chains.
         if (sparse.size() == 0) {
             sparse.clear();
         }
-    }
-
-    /**
-     * Promotes a sparse page to a dense page even when its A count is below the usual threshold.
-     * Large-removal tree repair needs dense arrays for every page of the affected group; forcing
-     * only the touched boundary pages keeps curved shapes (sphere/egg/island) on the fast path
-     * instead of falling back to a full rebuild for a handful of low-count pages.
-     */
-    long[] forceDense(int page) {
-        long[] arr = dense[page];
-        if (arr != null) {
-            return arr;
-        }
-        if (pageCount[page] == 0) {
-            return null;
-        }
-        promote(page);
-        return dense[page];
     }
 
     long remove(long p) {
@@ -227,6 +237,7 @@ final class AIndex {
             }
             size--;
             int c = --pageCount[page];
+            pageChanged(page);
             if (c == 0) {
                 dense[page] = null;
                 contribDense[page] = null;
@@ -237,10 +248,21 @@ final class AIndex {
         long old = sparse.remove(p);
         if (old != Long.MIN_VALUE) {
             size--;
-            pageCount[page]--;
+            int c = --pageCount[page];
+            LongList members = sparseMembers[page];
+            if (members != null) {
+                int idx = members.indexOf(p);
+                if (idx >= 0) {
+                    members.removeSwap(idx);
+                }
+            }
+            if (c == 0) {
+                sparseMembers[page] = null;
+            }
             if (sparse.size() == 0) {
                 sparse.clear();
             }
+            pageChanged(page);
         }
         return old;
     }
@@ -252,6 +274,38 @@ final class AIndex {
         Arrays.fill(pageCount, 0);
         sparse.clear();
         size = 0;
+    }
+
+    /**
+     * Copies the local indices (x | z<<4 | y<<8) of all A cells in a page into {@code out}.
+     * {@code out} must have room for {@link #pageCount(int)} entries. Returns the number copied.
+     * Dense pages scan their 4096 slots; sparse pages walk their (kept exact) member list.
+     */
+    int collectPageLocals(int page, int[] out) {
+        long[] arr = dense[page];
+        if (arr != null) {
+            int n = 0;
+            for (int li = 0; li < PAGE_CELLS; li++) {
+                if (arr[li] != -1L) {
+                    out[n++] = li;
+                }
+            }
+            return n;
+        }
+        LongList members = sparseMembers[page];
+        if (members == null) {
+            return 0;
+        }
+        return collectSparseLocals(members, out);
+    }
+
+    private static int collectSparseLocals(LongList members, int[] out) {
+        long[] raw = members.raw();
+        int n = 0;
+        for (int i = 0, sz = members.size(); i < sz; i++) {
+            out[n++] = localOf(raw[i]);
+        }
+        return n;
     }
 
     boolean forEach(LongLongMap.EntryVisitor visitor) {
