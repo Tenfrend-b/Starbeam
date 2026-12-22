@@ -1,10 +1,11 @@
 # Starbeam 1.1 第二轮性能速查（最终 A+ 修复版 `31E58568`）
 
-一句话：最终引擎（Path B 两级归属 + 快否定 + A+ 增量 block 修复）在 `shell200` 上：基线重建 662 ms、有序逐块砌墙 1,579 ms（p50 0.026 ms）、整面一批砌 1,227 ms、整面一批拆 68.4 ms、逐块拆墙 527 ms、开门 0.108 ms、关门 2.85 ms；单格 A+1 0.011 ms。下表均为**最终引擎**实测，单位 ms，`总（p50 / p95 / p99）`；旧版对照与残余项放在脚注。
+一句话：最终引擎（Path B 两级归属 + 快否定 + A+ 增量 block 修复）在 `shell200`（官方 208³ 摆放）上：基线重建 p50 662 ms（n=2）、有序逐块砌墙总 1,579 ms（单步 p50 0.026 ms，n=39,204）、整面一批砌 p50 1,227 ms（n=5，同机并发；最快单次 634 ms）、整面一批拆 p50 68.4 ms（n=6）、逐块拆墙总 527 ms（p50 0.0079 ms，n=39,204）、开门 p50 0.108 ms（n=9）、关门 p50 2.85 ms（n=9；重复压力 10 次 p50 1.35 ms）；单格 A+1 p50 0.011 ms（n=3）。下表均为**最终引擎**实测，单位 ms，`总（p50 / p95 / p99）`；旧版对照与残余项放在脚注。
 
 - 数据：`round2_new_{perf,steps,percentiles}.csv`（最终引擎 `opt-aplusfix-31e58568`，247.9 s，0 failure，517,100 步，3,753 checks 全过）、`bench-round2/round2_shapes_new_*`（最终，19:36）、`kernel-mincap-all/tables/baseline_matrix_main_ms.csv`。
 - 口径：官方 `Geometry.java` 摆放（`shell200` 208³/base2）；逐块 = 每步 1 个 `applyChanges`（有序 = 行主序，拆除 = 逆序）；整批 = 整面隔墙一次 `applyChanges`；基线重建 = `rebuildIndexFromMap`（不含地图填充）。不含 oracle/verify。完整 n、p70/p80、min/max、旧→新对照见 [`ROUND2_NEW_TABLES.md`](bench-round2/ROUND2_NEW_TABLES.md)、[`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5、[`SCENARIOS.md`](SCENARIOS.md) §3。
-- 注意：最终全量重跑（19:31–19:35）时同机有 shapes/R512/standalone 并发，整批/整行绝对数偏高（如 `shell200` 整面砌 1,227 ms；初版低负载轮曾 510 ms）；基线与旧轮负载不对称。逐块拆墙 `shell200` 仍有 ~4.7× 残余；`shell128` 单格 A+1、`shadow_repair/shell128`、`shell_perblock_build/shell128` 1.57× 等残余见 ROUND2_BENCH §9.5。
+- 数据可靠性审计（2026-12-22；数值复核、口径、错标修正与来源限制）：[`PERF_DATA_AUDIT.md`](PERF_DATA_AUDIT.md)。
+- 注意：最终全量重跑（19:31–19:35）时同机有 standalone/R512 等并发（`round2_shapes_new_*` 在 19:36 后才启动），整批/整行绝对数偏高（如 `shell200` 整面砌 p50 1,227 ms，单次最快 634 ms；初版 6B 在 19:01–19:07 曾 p50 510 ms）；基线与旧轮负载不对称。逐块拆墙 `shell200` 仍有 ~4.7× 残余；`shell128` 单格 A+1、`shadow_repair/shell128`、`shell_perblock_build/shell128` 1.57× 等残余见 ROUND2_BENCH §9.5。
 
 ## 1. 规则几何体（方盒 + 方形空房；10 个）
 
@@ -125,7 +126,6 @@
 ## 6. 入口与脚注
 
 - 完整报告：[`ROUND2_BENCH.md`](ROUND2_BENCH.md)（§9.5 为最终 A+ 修复版全量；§9.3/§9.4 为初版 6B 对照）· 场景说明：[`SCENARIOS.md`](SCENARIOS.md) · 优势边界：[`DEGRADATION.md`](DEGRADATION.md) · 算法：[`../../../docs/12-round2-algorithms.md`](../../../docs/12-round2-algorithms.md) · 原始数据：[`bench-round2/`](bench-round2/)（`round2_new_*`、`round2_shapes_new_*`、`round2_new_6b9f58f5_*` 初版留档）、`round2_*`（旧 1.1-final 基线）。
-- **脚注（残余与旧→新对照）**：旧 1.1-final 与最终引擎的逐项对照见 [`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5、[`ROUND2_TABLES.md`](bench-round2/ROUND2_TABLES.md)；初版 Path B（`6B9F58F5`）的 A+ 回退（如 `shell200` 逐块拆墙 4,970 ms）已由 A+ 增量 block 修复版（`31E58568`）修掉大部分，**不在主表**（初版对照见 ROUND2_BENCH §9.3、[`DEGRADATION.md`](DEGRADATION.md) §二.9）。最终仍存的较慢项：`shell200` 逐块拆墙 527 ms（旧 111 ms，约 4.7×）、`shell128` 单格 A+1 0.43 ms（旧 0.038 ms，约 11×）、`shadow_repair/shell128` 1.37 ms（旧 0.29 ms，约 4.7×）、`shell_perblock_build/shell128` 2,324 ms（旧 1,478 ms，1.57×）；`shell200` 整行批砌 7,692 ms、随机批砌 18,707 ms、整面砌 p50 1,227 ms（本轮同机并发高，稳态可参考 ROUND2_BENCH §9.5 的说明）。
+- **脚注（残余与旧→新对照）**：旧 1.1-final 与最终引擎的逐项对照见 [`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5、[`ROUND2_TABLES.md`](bench-round2/ROUND2_TABLES.md)；初版 Path B（`6B9F58F5`）的 A+ 回退（如 `shell200` 逐块拆墙 4,970 ms）已由 A+ 增量 block 修复版（`31E58568`）修掉大部分，**不在主表**（初版对照见 ROUND2_BENCH §9.3、[`DEGRADATION.md`](DEGRADATION.md) §二.9）。最终仍存的较慢项：`shell200` 逐块拆墙 527 ms（旧 111 ms，约 4.7×）、`shell128` 单格 A+1 总耗时 0.43 ms（旧 0.038 ms，约 11×；p50 0.156 vs 0.009 ms）、`shadow_repair/shell128` 1.37 ms（旧 0.29 ms，约 4.7×）、`shell_perblock_build/shell128` 2,324 ms（旧 1,478 ms，1.57×）；`shell200` 整行批砌 7,692 ms、随机批砌 18,707 ms、整面砌 p50 1,227 ms（本轮同机并发高；同轮重复压力 `stress_shell200_wall_build` p50 430 ms，n=6）。
 - standalone 17 形状 `build_batch`（最终版）：`shell200` 13,483 ms、`shell128` 3,550 ms、`shell64` 1,268 ms；`toggle_baseline` p50 1.02–2.44 ms；桥 baseline p50 1.44（小）/1.24 ms（大），coalesced 201/601 events→2 batches 2.77/1.37 ms。见 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)。
 - Paper 最终版高负载压测（[`stress-live/REPORT.md`](stress-live/REPORT.md)，20:08 定稿）：A 版长矩阵 28 个 case 完成（17/17 bench-all、step 17、kbatch、heavy、180 s flood、pauseflood、repair/clear；shell64 62×62 长墙 3,844 块完成，shell128 126×126 跑到 1,154/15,876 块主动停止记为未完成）；B 版 `F910CD9E…` 仅诊断差异，验证 auditdeep ack 4.5 ms、280 次 status 轮询 max 5.9 ms、0 watchdog。核心：`shell200` 基线 24.4 s、flood 3,617 ops / 1,851,904 edits / drain 18.4 s / oracle OK / 0 watchdog；`shell128` 基线 5.54 s、`shell64` 0.77 s；详见 [`SCENARIOS.md`](SCENARIOS.md) §6.1。
-

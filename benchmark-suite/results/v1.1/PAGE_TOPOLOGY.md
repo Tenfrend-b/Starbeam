@@ -1,6 +1,8 @@
 # Starbeam 1.1 预备探测：16³ 页拓扑（A 的页内局部分量、页分量图）— 2026-12-21
 
 > 纯几何统计，不实现 1.1 引擎、不跑模组/服务端；使用现有 harness 的 `Geometry`/`Oracle`（baseline A = star-closed PASSABLE 格 = passable interior，17 个几何逐一断言相等）。产物：`page_topology.csv`（每几何一行，17 official + 4 synthetic）、`pages.csv`（每 16³ 页一行，共 3,352 页）、本报告。复跑：`powershell -NoProfile -ExecutionPolicy Bypass -File harness\run-page-topology.ps1`（或 `java -Xmx3g -cp "harness\out;..\starbeam\...jar;..." bench.PageTopologyProbe results/v1.1`；约 11 s）。
+>
+> **审计注（2026-12-22）**：本页是**官方 208³ 摆放**的页几何探针，不是旧 1024³ 摆放；其中的“复杂页阈值/逐格退化”候选建议不是最终 Path B 实现——最终引擎把复杂页的局部块也作为块图节点（见 `ROUND2_BENCH.md` §9）。本文的页数/分量/页图边统计用于规模压缩说明，不等同于耗时排名。
 
 ## 0. 口径与定义
 

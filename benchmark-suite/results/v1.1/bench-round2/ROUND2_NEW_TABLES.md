@@ -1,7 +1,7 @@
 # Starbeam 1.1 Round-2 优化引擎表（`ROUND2_NEW_TABLES.md`）
 
 > 优化引擎快照：`lib/starbeam-engine-1.1-opt.jar`；engine 标签 `opt-aplusfix-31e58568`；strategy `default`；run tag `new-aplusfix-31e58568`；2026-12-21T19:31:44.5028411
-> 运行：failures=0; perfRows=20588; stepRows=517100; elapsedMs=247919.1692
+> 运行：failures=0; perfRows=21066（CSV 实际数据行；`result` 元数据行里的 `perfRows=20588` 是追加 477 条 agg 汇总行前的计数）; stepRows=517100; elapsedMs=247919.1692
 > 正确性：check **3753**；verify **833**（ok=833）；引擎 oracle **138**（match=138）；独立 oracle **3746**（match=3746）；失败 **0**。
 > 数据：`round2_new_{perf,steps,percentiles}.csv`。旧基线/新旧对比、A+ 回退表见 `ROUND2_BENCH.md` §9 与 `ROUND2_TABLES.md`；本文件是优化引擎自身的逐形状数字。
 
@@ -119,4 +119,3 @@
 - 本文件是**最终 A+ 修复版**（`SealEngine.java` 31E58568…；`round2_new_*`，tag `new-aplusfix-31e58568`，247.9 s，0 fail，517,100 步）：A+ 增量 block 更新后逐块拆墙/随机批拆/补阴影/逐块外壳 build 等大幅恢复（对照见 `ROUND2_BENCH.md` §9.5）。初版 6B9F58F5 的 A+ 回退数字保留在 §9.3 与 `round2_new_6b9f58f5_*`。
 - 仍有的残余回退/慢项（final vs 旧 8234971C）：`wall_perblock_destroy/shell200` 526.6 vs 111.3 ms（4.7×；p50 0.0079 vs 0.0015 ms）、`wall_perblock_destroy_rand/shell200` 369.1 vs 117.7（3.1×）、`interior_remove/shell128` 0.43 vs 0.038 ms（11×）、`shadow_repair/shell128` 1.37 vs 0.29（4.7×）、`shell_perblock_build/shell128` 2,323.9 vs 1,478.5（1.57×）、`baseline_build/shell200` 1,387.7 vs 旧低负载 ~999 ms（1.4×）；`wall_rows_build/shell200` 7,691.6 vs 2,658.9（中位 11.08 vs 4.04 ms）与 `wall_randbatch_build/shell200` 18,706.9 vs 11,796.5（1.6×）在 final 上比初版 6B 还慢，是残余的批处理 A−/页重写代价。
 - 分位数 nearest-rank；`n=1` 的 baseline_build 为单次；`splits` 语义（事件数 vs 新群数）与口径见 `ROUND2_BENCH.md` §1。新形状（葡萄/球/环）在 `ROUND2_SHAPES.md`。
-

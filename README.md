@@ -11,9 +11,9 @@
 
 ---
 
-Starbeam 是面向 Minecraft 生态的**超大跨度气密结构**实时维护与判定引擎，以 Paper 为主要目标平台：用**驻留星图 + 动态空气群**，以单格增量更新维护整片世界区域，回答**任意坐标的空气是否完全密封**，并为其他插件提供查询、区域管理、接管分类、可视化、审计与性能追踪能力。它同时追求大跨度与高性能：一个边长 200 格的正立方体空壳有 7,762,392 格密封空气，只需要 2,197 个 16³ 页与约 2,366 个页内局部块来维护。
+Starbeam 是面向 Minecraft 生态的**超大跨度气密结构**实时维护与判定引擎，以 Paper 为主要目标平台：用**驻留星图 + 动态空气群**，以单格增量更新维护整片世界区域，回答**任意坐标的空气是否完全密封**，并为其他插件提供查询、区域管理、接管分类、可视化、审计与性能追踪能力。它同时追求大跨度与高性能：一个边长 200 格的正立方体空壳有 7,762,392 格密封空气，只需要 2,197 个 16³ 页与 2,197 个页内局部块来维护。
 
-**玩家对气密建筑的每一次操作，都会以极快的速度反映到气密群的实时解析中。** 放置或破坏一格方块后，事件桥在下一 tick 将变化同步给增量引擎；引擎只更新受影响的页内 ownership block 与群，重算相关群的成员、开放边界判定与 `SEALED` / `OPEN` 状态，而无需等待全量重扫。普通单格操作的引擎处理 p50 约 0.01–0.05 毫秒，门洞关闭引起大群分裂的 p50 约 2.85 毫秒。查询通过 revision/epoch 新鲜度门读取最新已发布结果；尚未追上时明确返回 `PENDING`，不会把过期的状态当作 `SEALED`。
+**玩家对气密建筑的局部单格操作，会在引擎侧以毫秒到亚毫秒级完成增量解析。** 放置或破坏一格方块后，事件桥在下一 tick 将变化同步给增量引擎；引擎只更新受影响的页内 ownership block 与群，重算相关群的成员、开放边界判定与 `SEALED` / `OPEN` 状态，而无需等待全量重扫。`shell200` 纯引擎探针中，室内单格放置/拆除的 p50 为 0.043 / 0.011 ms，门洞关闭引起大群分裂的 p50 为 2.85 ms（n=9，p95 3.57 ms；重复压力 10 次为 1.35 ms）。以上为引擎处理时间，不含服务器 tick 调度、事件桥合并与网络；真分裂、大合并和批量操作的成本见下文。查询通过 revision/epoch 新鲜度门读取最新已发布结果；尚未追上时明确返回 `PENDING`，不会把过期的状态当作 `SEALED`。
 
 它面向的问题是“**这片区域里，哪些空气属于哪个密封群，这个群现在是否严密**”。建筑可以逐格建造、开窗、炸洞、拆墙、替换内饰；Starbeam 持续维护这份索引，并给出带新鲜度语义的答案。
 
@@ -48,7 +48,7 @@ Starbeam 的核心思路是**维护一个气密性结构**。先找出可能成�
 
 ### 为什么是大跨度
 
-一个边长 200 格的正立方体空壳有 7,762,392 格密封空气。按 16³ 页组织，它只需要 2,197 个页与约 2,366 个页内局部块：页内局部连通块作为归属单位，块指向群，群拥有一组块。玩家在室内放一格或拿走一格，单次操作 p50 为 0.043 ms 与 0.011 ms；门洞关闭引起大群分裂，p50 为 2.85 ms。大跨度结构因此可以常驻内存、随每次改动增量更新，整片区域的答案随 revision 一起发布。
+一个边长 200 格的正立方体空壳有 7,762,392 格密封空气。按 16³ 页组织，它只需要 2,197 个页与 2,197 个页内局部块（每页一个单腔分量）：页内局部连通块作为归属单位，块指向群，群拥有一组块。玩家在室内放一格或拿走一格，单次操作 p50 为 0.043 ms 与 0.011 ms；门洞关闭引起大群分裂，p50 为 2.85 ms。大跨度结构可以常驻内存；非分裂单格编辑只更新局部页与块，真分裂/大合并则重分区受影响页并遍历整群块图。整片区域的答案随 revision 一起发布。
 
 Starbeam 的判定与维护流程：
 
@@ -67,7 +67,7 @@ Starbeam 的判定与维护流程：
 
 从星图的角度看，Starbeam 最理想的环境是**区域里绝大部分格子都是 `PASSABLE`，屏障与 A 格都很稀疏**的世界。空岛类世界、在开放空气中搭建的基地或太空舱是最直接的表现形式；一个有稳定地表的世界如果通过 `barrier-list`、`passable-list` 或 `BlockStateOracle` 把地表主要方块归为 `PASSABLE`，星图整体同样处于“大部分为空”的状态，也能获得接近空岛场景的性能。
 
-起决定作用的是**星图自身的分布**：只要大多数方块为 `PASSABLE`、屏障很少，现实中的地表是虚空、水面还是被归为可通行的月面岩土，对算法的局部性前提没有区别。几何探针覆盖官方 17 个基准几何：非空页 3,137 个，其中单腔页 3,136 个，占 99.968% 页、99.994% A 格；包含 30.73% A 格的部分/边缘页也属于单腔页。在旧 1024³ 摆放的页拓扑探针中，边长 200 格的正立方体空壳把 7,762,392 个 A 格压缩为 2,197 个页级分量节点与 6,084 条跨页边。详见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。
+起决定作用的是**星图自身的分布**：只要大多数方块为 `PASSABLE`、屏障很少，现实中的地表是虚空、水面还是被归为可通行的月面岩土，对算法的局部性前提没有区别。几何探针覆盖官方 17 个基准几何：非空页 3,137 个，其中单腔页 3,136 个，占 99.968% 页、99.994% A 格；1,435 个部分/边缘页中有 1,434 个是单腔页（唯一例外是 dumbbell 的 1 个双分量页，611 个 A 格），它们合计贡献 30.73% 的 A 格。在官方 208³ 摆放的页拓扑探针中，边长 200 格的正立方体空壳把 7,762,392 个 A 格压缩为 2,197 个页级分量节点与 6,084 条页图邻接边（按页对去重；原始跨页 A–A 邻接为 1,411,344 对）。详见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。
 
 如果行星地表上的绝大多数方块被归为 `BARRIER`，或者星图中大片区域是密集屏障与混合页，这套判定仍然可以工作，但性能特征会变化：
 
@@ -116,7 +116,7 @@ Starbeam 的判定与维护流程：
 
 ### 安装
 
-1. 下载 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar)，大小 **395,288 B**，SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`；也可从 Releases 获取或自行构建。`dist/SHA256SUMS.txt` 列出发布产物。
+1. 下载 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar)，大小 **422,399 B**，SHA256 `68C26293018AEC5240709F4DAACE26B4DF84FEE5ED94EFACCAA2B2F3D39DFB8D`；也可从 Releases 获取或自行构建。`dist/SHA256SUMS.txt` 列出发布产物。
 2. 放入 Paper 1.20.1 服务器的 `plugins/`，删除旧的 `Starbeam-*.jar`，避免同时加载多个版本。
 3. 启动一次，生成 `plugins/Starbeam/config.yml` 与 `plugins/Starbeam/lang/{zh-CN,zh-TW,en}.yml`。`runtime.coalesce-window-ms` 默认 250，位于 `config.yml` 的 `runtime:` 段。
 4. 用 `/starbeam regions`、`/starbeam at <x y z>`、`/starbeam api` 检查运行状态；完整命令见 [GUIDE.md](GUIDE.md)。
@@ -179,13 +179,13 @@ policy:
 
 ## 大跨度与高性能实测
 
-> 最新速查：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。完整报告：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) 与 [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)。能力边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。算法：[docs/12-round2-algorithms.md](docs/12-round2-algorithms.md)。
+> 最新速查：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。完整报告：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) 与 [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)。能力边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。算法：[docs/12-round2-algorithms.md](docs/12-round2-algorithms.md)。**数据可靠性审计（数值核对、口径与来源，2026-12-22）：[PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md)。**
 
-**读数方式**：表中 **p50 / p95 / p99 是单次玩家放置或破坏方块的操作耗时**，单位 ms；**总耗时是 n 次操作累计的流程时间，不是一次卡顿**。逐块流程的每次平均等于总耗时除以 n。整批操作单独标明，一行是一次完整批次的耗时；总耗时对应 n 批或 n 步。以下数据来自最终引擎 `SealEngine.java` SHA256 `31E58568…D206` 的纯 Java 探针，官方 17 形状摆放；`shell200` 是边长 200 格的正立方体空壳，使用 208³ 域、2,197 页与约 2,366 个本地块，A=7,762,392，1 群。数据在共享机器上采集，样本数与负载见报告；`verify` 与 oracle 不计入耗时。
+**读数方式**：表中 **p50 / p95 / p99 是单次玩家放置或破坏方块的操作耗时**，单位 ms；**总耗时是 n 次操作累计的流程时间，不是一次卡顿**。逐块流程的每次平均等于总耗时除以 n。整批操作单独标明，一行是一次完整批次的耗时；总耗时对应 n 批或 n 步。以下数据来自最终引擎 `SealEngine.java` SHA256 `31E58568…D206` 的纯 Java 探针，官方 17 形状摆放；`shell200` 是边长 200 格的正立方体空壳，使用 208³ 域、2,197 页与 2,197 个页内局部块（每页一个单腔分量），A=7,762,392，1 群。数据在共享机器上采集，样本数与负载见报告；`verify` 与 oracle 不计入耗时。
 
 ### 规模与单次操作
 
-一个边长 200 格的正立方体空壳拥有 7,762,392 个 A 格。Starbeam 用 2,197 个 16³ 页与约 2,366 个 ownership block 来维护它：页内局部连通块作为一个归属单位，块指向群，群拥有一组块。玩家在室内的普通单格操作，单次操作 p50 为 0.043 ms 与 0.011 ms；门洞关闭引起大群分裂，单次操作 p50 为 2.85 ms；单管截面切断，单次操作 p50 为 0.184 ms。大跨度结构常驻内存，每次修改只更新局部页与块；之前计算的结果被后续操作复用与继承。
+一个边长 200 格的正立方体空壳拥有 7,762,392 个 A 格。Starbeam 用 2,197 个 16³ 页与 2,197 个 ownership block 来维护它：页内局部连通块作为一个归属单位，块指向群，群拥有一组块。玩家在室内的普通单格操作，单次操作 p50 为 0.043 ms 与 0.011 ms；门洞关闭引起大群分裂，单次操作 p50 为 2.85 ms（n=9；重复压力 10 次为 1.35 ms）；单管 3×3 截面整批切断（压力 ×40）p50 为 0.116 ms，`manifold_cut3` 截面处关闭 1×1 门洞 p50 为 0.184 ms。非分裂单格编辑只更新局部页与块；真分裂/大合并会重分区受影响页并遍历整群块图（`shell200` 关门一次约遍历 772 万格、2,197 页），之前计算的结果仍被复用与继承。真分裂时块图 flood 遍历的分裂态 `floodBulkComponents` 为 2,366（2,028 个单腔页 + 169 个双分量页 ×2），这是遍历量，不是基线 ownership block 数。
 
 ### 每次玩家操作
 
@@ -233,7 +233,7 @@ policy:
 
 说明：总耗时是各步或各次 `applyChanges` 的时间之和，单次操作 p50/p95/p99 才是玩家单次体感；一次性初始创建衡量从已有完整地图建立索引，逐格初始创建衡量从空图逐格搭建；整批拆除是一次大操作，不能按单格体感看。创建与拆除的耗时口径为纯引擎 `applyChanges` wall 计时，不含 `verify`、oracle、`map_fill` 与完整房间准备，与 Paper 实机全流程不同。详尽来源：[SHELL200_LIFECYCLE.md](benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md)。
 
-- 一次性初始创建主行取 Round 2 最终规范值 n=2；本轮空闲复测 n=3 为 p50 520.88 ms、总 1,540.76 ms，差异来自同机负载。两种口径均通过 `verify` 与 oracle。
+- 一次性初始创建主行取 Round 2 最终规范值 n=2（受同机负载影响）；本轮空闲复测 n=3 为 p50 520.88 ms、总 1,540.76 ms，差异来自同机负载。两种口径均通过 `verify` 与 oracle。
 - 逐格初始创建的单步均值为 23.77 µs，最小 0.0007 ms、最大 7.3858 ms；过程 25% / 50% / 75% 处 A 分别为 778,159 / 2,252,889 / 4,171,825。5,590.00 ms 为纯 `applyChanges` wall 合计，`BatchResult.nanos` 合计 5,545.42 ms；含探针每步 CSV 与 `aCount` 开销的循环墙钟 6,851.87 ms 不当作引擎时间。
 - 整批拆除的三次分别为 17,828.31 / 22,135.64 / 24,236.59 ms，每次从完整房间开始，完整房间准备约 1.85–2.30 s 不计入；它是一次高成本整批操作，明显快于逐格拆除，但仍远慢于初始创建。
 - 逐格拆除的单步均值为 0.4756 ms，最小 0.0028 ms、最大 21.5238 ms；每步都是玩家单次拆方块，重尾来自 115,285 次 flood，访问约 8.34 亿格、重建 590,941 个页。111,875.11 ms 为纯 `applyChanges` wall 合计，`BatchResult.nanos` 合计 111,601.37 ms；含探针开销的循环墙钟 116,960.00 ms 未采用。总体耗时高，是因为需要把 7,762,392 个 A 格逐块放空。
@@ -254,13 +254,13 @@ policy:
 
 ### 读法
 
-- **单次玩家操作**进入毫秒与亚毫秒区间：室内单格放置 p50 0.043 ms、拿走 0.011 ms、单管截面切断 0.184 ms、门洞关闭 2.85 ms、整面隔墙逐块砌单步 0.026 ms。快否定覆盖了有序逐块砌墙中 99.57% 的步骤，其余步骤由块图洪水精确处理。
-- **整面隔墙一批砌**是一次批次操作，包含 39,204 次改动的逐一登记与判定。另一轮 1024³ 摆放的同 bench 分解显示，在 438.9 ms 整墙分裂总耗时里约 328 ms 是放置扫描、约 38 ms 是状态变更，块图 flood 约 20 ms；**放置扫描是整墙路径的主要成本**。官方摆放当前全量中，整面隔墙一批砌 p50 为 1,227 ms，整面隔墙逐块砌累计 1,579 ms、单步 p50 0.026 ms。
-- **A+ 路径**的合并与整墙恢复便宜：门洞打开 0.108 ms、整墙恢复 30.2 ms、单格 A+1 0.011 ms。累计耗时里 `shell200` 逐块拆墙 526.6 ms 由少量大群分裂步骤主导，单步 p50 只有 0.0079 ms；`shell128` 单格 A+1 与外壳破口补回仍有残余，绝对值在亚毫秒到毫秒级。
+- **单次玩家操作**进入毫秒与亚毫秒区间（以下除注明外为 `shell200` 官方 208³ 摆放）：室内单格放置 p50 0.043 ms、拿走 0.011 ms、门洞关闭（1 格 A− 真分裂）2.85 ms（n=9，p95 3.57 ms；重复压力 10 次为 1.35 ms）、整面隔墙逐块砌单步 p50 0.026 ms（n=39,204）。快否定覆盖了 `shell200` 有序逐块砌墙的 39,035/39,204 步（99.57%），其余 169 步由块图洪水精确处理；随机顺序命中率为 34,234/39,204（87.32%）。
+- **整面隔墙一批砌**是一次批次操作，包含 39,204 次改动的逐一登记与判定。Path B 的 `TwoLevelBench`（旧 1024³ 摆放，非官方 208³ 数据）给出 438.9 ms 中位耗时（三轮 514/439/367 ms），其中约 328 ms 是放置扫描、约 38 ms 是状态变更，块图 flood 约 20 ms；**放置扫描是整墙路径的主要成本**。官方 208³ 摆放的最终全量中，整面隔墙一批砌 p50 为 1,227 ms（n=5，本轮同机有并发，单次最快 634 ms；同轮重复压力 p50 430 ms），整面隔墙逐块砌累计 1,579 ms、单步 p50 0.026 ms。
+- **A+ 路径**的合并与整墙恢复便宜：门洞打开 0.108 ms、整墙恢复 30.2 ms（`stress_shell200_wall_restore`，n=6）、单格 A+1 0.011 ms。`shell200` 逐块拆墙累计 526.6 ms，但 39,204 步全程 `splits=0`、`flood=0`（全部是 A+1/合并）；耗时来自少量 A+ 合并长尾：最大单步 124.4 ms，最慢 10 步合计 153.4 ms（占累计 29%），单步 p50 只有 0.0079 ms。`shell128` 单格 A+1 与外壳破口补回仍有残余，绝对值在亚毫秒到毫秒级。
 - **在群中随机放置方块**：32³ 方盒 1,500 步总 7.28 ms、单步 p50 0.0036 ms；64³ 空壳 600 步总 6.19 ms、单步 p50 0.0083 ms。
 - **代价随结构变化**：小群、碎片页、长细通道与随机逐块拆外壳更贵；`shell200` 逐块外壳拆、长细 1 格通道与分散多洞尚无正式测量。详见 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
-- **Paper 实机**的数字是另一套口径，包含搭房、事件、调度与等待。最终版高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)：17 个形状全部通过；边长 200 格空壳整房建立与清空约 24.4 s 与 19.4 s；180 秒每 tick 高频编辑下 pending 峰值 39,203、队列保持 0/1024、accepted 仅新增 25 批、0 watchdog、oracle 全部通过。第一轮 live smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)。
-- **独立复核**：最终引擎全量 247.9 s，21,066 行性能记录、517,100 个逐块步骤、3,753 个 checkpoint；`verify()` 833 次全部通过，引擎 oracle 138 次全部一致，独立 oracle 3,746 次全部一致，0 failure。
+- **Paper 实机**的数字是另一套口径，包含搭房、事件、调度与等待。第二轮高负载压测（Paper 1.20.1 / JDK 17 / 2 GB heap）在 395,288 B / `F910CD9E…` 构建上完成；该构建与当前发布 jar 的 `SealEngine` 源码同为 `31E58568…`，但当前 422,399 B 发布 jar 未重跑该压测。详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)：17 个形状全部通过；边长 200 格空壳整房建立与清空约 24.4 s 与 19.4 s；180 秒每 tick 高频编辑共 3,617 次操作 / 1,851,904 次改动，pending 峰值 39,203（队列保持 0/1024，accepted 仅新增 25 批，drain 18.4 s），0 watchdog、oracle 全部通过。第一轮 live smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)。
+- **独立复核**：最终引擎全量 247.9 s，21,066 行 CSV 记录（16,668 条操作、3,753 条检查、477 条汇总及 144 条基线与 24 条环境行）、517,100 个逐块步骤、3,753 条检查记录；`verify()` 833 次全部通过，引擎 oracle 138 次全部一致，独立 oracle 3,746 次全部一致，0 failure。
 
 ---
 
@@ -279,15 +279,15 @@ policy:
 | 几何 | 按方块面或碰撞形状；半砖、楼梯、门、栅栏、树叶、模组标签可逐面判定 | 整格二值 `PASSABLE` / `BARRIER`；六向星封 + 群边界 |
 | 玩法 | 氧气生产与消耗、温度、重力、宇航服、破封气流等一体化 | 只做密封几何与索引/API；不产氧、不耗氧 |
 
-Starbeam 的工作原理与其他插件不同：它先**寻找可能成为气密结构的区域**，再在这些区域上做气密性验证并长期维护。多数太空模组直接从机器或气源出发做洪水探测。Starbeam 在部分情况下也使用与模组相似的洪水算法；由于预先确定了气密性可能存在的区域，洪水始终在稳定、可预期的预算内。本插件使用洪水算法时会优先对一个页内的连通块进行拓扑探测。如果一个块内只含有一个空腔，就会使用**高级洪水**：向四周一次性传播，相当于整个空腔的洪水；在大跨度建筑下，这非常高效地增加了洪水的传播效率。官方 17 形状的几何探针中，99.968% 的非空页只含有一个空腔，覆盖 99.994% 的星封空气；边长 200 格的正立方体空壳把 7,762,392 格星封空气归约为 2,197 个页。这种面向候选区域的洪水合并，极大提升了探测效率。
+Starbeam 的工作原理与其他插件不同：它先**寻找可能成为气密结构的区域**，再在这些区域上做气密性验证并长期维护。多数太空模组直接从机器或气源出发做洪水探测。Starbeam 在部分情况下也使用与模组相似的洪水算法；洪水只发生在候选区域、受影响的页或群内，成本随幸存群/页规模增长，而不是全图扫描。本插件使用洪水算法时会优先对一个页内的连通块进行拓扑探测。如果一个页内只含有一个空腔，就会使用**高级洪水**：向四周一次性传播，相当于整个空腔的洪水。官方 17 形状的几何探针中，99.968% 的非空页只含有一个空腔，覆盖 99.994% 的星封空气；边长 200 格的正立方体空壳把 7,762,392 格星封空气归约为 2,197 个页。该探针没有单独做“高级洪水 vs 逐格”的 A/B；同轮可核对的是 Path B + 快否定相对旧引擎的整墙/门洞耗时（见上）。
 
 ### Starbeam 的特点
 
-- **面向超大跨度结构**：边长 200 格的正立方体空壳有 7.76M A 格，由 16³ 页内的 ownership block 与块图维护；整面隔墙逐块砌 39,204 步总 1.58 s，快否定命中 99.57%；室内单格 A−1 p50 0.043 ms、门洞关闭 2.85 ms、单管截面切断 0.184 ms。
+- **面向超大跨度结构**：边长 200 格的正立方体空壳有 7.76M A 格，由 16³ 页内的 ownership block 与块图维护；整面隔墙逐块砌 39,204 步总 1.58 s，有序快否定命中 99.57%；室内单格 A−1 p50 0.043 ms、门洞关闭 2.85 ms（n=9）、单管 3×3 截面整批切断 0.116 ms（压力 ×40）。
 - **全区域、任意位置、多群**：不依赖制氧机；同一区域可有任意多个互不相连的房间、管道、夹层；`groups()` 列出全部群。
 - **及时性与明确状态**：revision/epoch 新鲜度门；`PENDING` 明确表示未追上最新改动；积压时合并到最终状态，不用陈旧星图做 diff。
 - **可编程与可扩展**：Paper 插件 API、平台宿主 API、多区域、归档、接管 oracle、可视化、审计与逐次追踪；不局限于氧气机器。
-- **空闲成本**：没有改动时不做周期扫描，CPU 上没有持续计算开销；但星图、群索引与页内结构常驻内存，会增大内存占用。
+- **空闲成本**：设计上没有改动时不安排周期重扫；本轮未单独测空闲 CPU，不能据此给出空闲开销数字。星图、群索引与页内结构常驻内存，会增大内存占用。
 
 模组侧数据与完整对照见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。
 
@@ -332,12 +332,12 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 |---|---|---|
 | 曲面与异形大空间：球、椭球、卵、岛、多面体 | 边界页 A 稀疏；破壳后 16³ 页内可能分成多个局部分量 | 页内按 6 邻接划 ownership block；单腔页整块入图；复杂页局部块同样是块图节点。官方 17 几何探针：单腔 99.968% 页、99.994% A；部分/边缘页贡献 30.73% A。`sphere200` 逐块砌 619.3 ms、`torus_200_r32` 136.8 ms。 |
 | 超大跨度整壳：边长 200 格的正立方体空壳，A=7.76M | 大面积失封或分裂时，逐格重写整群代价高 | 两级归属：大群分裂只重指 ownership block 的 owner。门洞关闭，1 格 A− 引起大群分裂 p50 2.85 ms；整墙逐块砌 1,579 ms，快否定命中 99.57%；整墙恢复 p50 30.2 ms。剩余大项是整墙放置扫描与逐块拆墙的 526.6 ms 累计重尾。 |
-| 大群持续增长：玻璃房 A 约 2,280 | 封顶、接入新 A 会并群；A 增长后计算量上升 | A+ 增量页内 block 更新，新块并入或合并相邻群，块列表拼接；整墙恢复 p50 30.2 ms，门洞打开 p50 0.108 ms。单格 A+1 p50 0.011 ms；`shell128` 单格 A+1 与外壳破口补回仍有残余。 |
-| 大量小群与碎片化：花峰值 110 群、哑铃 64、管道 66 | 封顶频繁建群、并群；碎片页会让块数接近格数 | 群级阈值 `TINY_GROUP_CELLS=512`，可用 `-Dstarbeam.engine.tinyGroupCells` 覆盖；少于 512 格的群走精确逐格 BFS。2–8 分量页与复杂页的局部块都进入块图。`dumbbell`、`pipegrid`、`manifold` 全部与 oracle 一致。 |
-| 薄壳、弯曲通道、多腔室：管道网格、蛇形管、花、双房 | 星封为六向视线，弯曲路径可能绕出；管道屏障间会自然围出额外小气穴；OPEN 与 SEALED 群混杂 | 以群边界判定 SEALED/OPEN；`groups()` 列出全部群；`/starbeam glass` 做独立 flood 审计。`manifold` 单管截面切断 p50 0.184 ms；管道阵整面切 ×100 p50 2.71 ms；`thinwall` 逐块 3.07 ms。 |
+| 大群持续增长：1.0 实测玻璃房 A 约 2,280（历史数据，非 1.1 基准） | 封顶、接入新 A 会并群；A 增长后计算量上升 | A+ 增量页内 block 更新，新块并入或合并相邻群，块列表拼接；整墙恢复 p50 30.2 ms，门洞打开 p50 0.108 ms。单格 A+1 p50 0.011 ms；`shell128` 单格 A+1 与外壳破口补回仍有残余。 |
+| 大量小群与碎片化：1.0 历史 ShapeBench 花峰值 110 群、哑铃 64、管道 66（1.1 的 `dumbbell` 基线为 2 群、`pipegrid` 为 144 群） | 封顶频繁建群、并群；碎片页会让块数接近格数 | 群级阈值 `TINY_GROUP_CELLS=512`，可用 `-Dstarbeam.engine.tinyGroupCells` 覆盖；少于 512 格的群走精确逐格 BFS。2–8 分量页与复杂页的局部块都进入块图。`dumbbell`、`pipegrid`、`manifold` 全部与 oracle 一致。 |
+| 薄壳、弯曲通道、多腔室：管道网格、蛇形管、花、双房 | 星封为六向视线，弯曲路径可能绕出；管道屏障间会自然围出额外小气穴；OPEN 与 SEALED 群混杂 | 以群边界判定 SEALED/OPEN；`groups()` 列出全部群；`/starbeam glass` 做独立 flood 审计。`manifold_cut3` 单管 3×3 截面整批切（压力 ×40）p50 0.116 ms，同形截面处关门（1 格）p50 0.184 ms（n=38）；管道阵整面切 ×100 p50 2.71 ms；`thinwall` 逐块砌整面墙总耗时 3.07 ms（n=576，p50 0.0037 ms）。 |
 | 开放与半开放结构；星封与物理封闭差异 | 六向星封不保证 flood 封闭；整格模型无法表达半砖等逐面规则 | `/starbeam glass` 报告物理内部、幽灵空气与 A-not-enclosed；`/starbeam viz ghost` 用红点标幽灵空气；OPEN A 仍显示白点。逐面几何由外部玩法层配合。 |
 | 冷启动与大区域 | 初始扫描在主线程加载 chunk 并遍历区域；大区域会带来启动停顿 | `preload:false`、`preload-owners`、缩小区域、`.sbm` warm-load、卸载释放内存。边长 200 格空壳一次性初始创建 p50 为 662.4 ms，空闲复测为 520.9 ms，随同机负载变化；实际服务器初始扫描还包含 chunk 加载与主线程开销，需按区域实测。 |
-| 内存与 1024³ 上限 | 稠密页的理论内存需求高；块结构还有固定开销 | 16³ 页局部稀疏存储；ownership block 与页拓扑按需维护；边长 200 格空壳 `System.gc()` 后堆使用约 161 MB，属于数量级参考，不是 footprint 测量；区域可收缩、卸载释放。 |
+| 内存与 1024³ 上限 | 稠密页的理论内存需求高；块结构还有固定开销 | 16³ 页局部稀疏存储；ownership block 与页拓扑按需维护；在 `TwoLevelBench`（旧 1024³ 摆放）中，边长 200 格空壳 `System.gc()` 后堆使用约 161 MB，属于数量级参考，不是 footprint 测量；区域可收缩、卸载释放。 |
 | 主线程同步与积压 | 事件分类、读取世界、比较与提交在主线程；积压时旧 diff 可能丢先放后破 | 候选剪枝；同类替换零提交；`SyncCoalescer` + `FlushPolicy` 只在区域 quiescent 时 diff，积压时保留并合并 pending，恢复后一次最终 diff。`/starbeam status` 与 `regions` 在 worker 繁忙时不抢引擎锁，`audit` 与 `auditdeep` 异步执行。 |
 | 事件覆盖与一致性 | 依赖 Bukkit 事件、CoreProtect 或通知；FAWE、异步、直接改文件可能绕过；多格事件与重复事件 | `notifyBlockChanged(s)` 幂等；事件下一 tick 读取真实世界比较；UNLOADED 跳过并在加载时扫描；接管模式要求 fresh world scan；积压期间不做陈旧 diff。 |
 | 存档兼容 | 群存档 v2 保存成员、页拓扑记录与规范边；旧版 v1 结构不同 | 当前只读 `#STARBEAM-GROUP-ARCHIVE v2`；旧版 v1 被明确拒绝；`.sbm` 可加载并从 A 重建群与页拓扑。升级前备份，详见 [GUIDE.md](GUIDE.md)。 |
@@ -354,8 +354,8 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 - 1024³ 是单图尺寸上限；稠密页理论内存约 9 GiB，块结构还有额外开销，实际可承载的 A 密度受 JVM heap 与形状影响。
 - 每区域只有一个写者 worker；多区域可以并行，单区域内部串行。
 - 跨区域边界的连通空间不会合并到同一群。
-- **剩余性能成本**：整墙批量构建由放置扫描主导；`shell200` 逐块拆墙累计 526.6 ms，包含少量大群分裂重尾；`shell128` 单格 A+1、外壳破口补回与逐块外壳搭仍有残余；整面、整行与随机批砌墙在并发运行中绝对数偏高；碎片页、小群、长细通道与随机逐块拆外壳更贵。`shell200` 逐块外壳拆、长细 1 格通道、分散多洞与 2 GB 下整墙大群分裂内存尚无正式测量。详见 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) 与 [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11。
-- **验证范围**：自动测试 172 个全部通过；standalone smoke 38/38、17 几何与 R512 均由最终引擎重跑；Paper 第一轮 live smoke 通过 selftest 8/8、auditdeep 与 pause+notify 合并测试；第二轮高负载压测已完成，详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终发布 jar `F910CD9E…` 的审计与状态诊断修复在其中验证。
+- **剩余性能成本**：整墙批量构建由放置扫描主导；`shell200` 逐块拆墙累计 526.6 ms，重尾来自少量 A+ 合并/块重归属步骤（max 124.4 ms；`splits=0`、`flood=0`、`merges=39,205`）；`shell128` 单格 A+1、外壳破口补回与逐块外壳搭仍有残余；整面、整行与随机批砌墙在并发运行中绝对数偏高；碎片页、小群、长细通道与随机逐块拆外壳更贵。`shell200` 逐块外壳拆、长细 1 格通道、分散多洞与 2 GB 下整墙大群分裂内存尚无正式测量。详见 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) 与 [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11。
+- **验证范围**：当前反应堆自动测试 213 个全部通过（core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33）；standalone smoke 38/38、17 几何与 R512 均由最终引擎重跑；Paper 第一轮 live smoke 通过 selftest 8/8、auditdeep 与 pause+notify 合并测试；第二轮高负载压测在 395,288 B / `F910CD9E…` 构建（19:55，Paper 诊断修复版）上完成，详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)。该构建与当前发布 jar（422,399 B / `68C26293…`）的 `SealEngine` 源码同为 `31E58568…`；当前 jar 未重跑该 Paper 压测。
 - **尚未覆盖**：v1→v2 群存档离线迁移工具未实现；`TOPOLOGY_PENDING` 与 `BOUNDARY_PENDING` 未启用；1×1 细管阵列耗时仅做页统计；模组侧室内单格、整墙与门洞没有 harness 场景。
 - **多语言与界面**：`zh-CN`、`zh-TW`、`en` 三份预设；底层调试、基准、`selftest`、`audit`、`glass` 的技术输出保持英文技术字段。
 - `PENDING` 原因名仍为既有集合，如 `STALE_REVISION`；插件尚未提交的世界改动不在 accepted revision 内；查询按已发布 revision 返回。
@@ -396,15 +396,15 @@ starbeam/
 
 ```bash
 # 需要 JDK 17 与 Maven；首次构建会从公开仓库下载依赖
-mvn -o test                                    # 172 tests：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 4
+mvn -o test                                    # 213 tests：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33
 mvn -o -q clean package                        # clean build；产物 target/ 与 dist/ 同源，构建时间戳可能造成 hash 不同
 ```
 
 - **当前版本 1.1**：`plugin.yml` 与全部 pom 模块为 1.1；引擎源码 `SealEngine.java` SHA256 `31E585687CEB82BD69CDE2E840C839E3CF665F5AB06F458DFB472CE5CC91D206`。
-- **发布产物**：`dist/Starbeam-1.1.jar`，395,288 B，SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`；无服务端宿主 [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar)，381,733 B，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。构建产物位于各自 `target/`，与 `dist/` 同源；`dist/SHA256SUMS.txt` 列出校验值，`dist/Starbeam-1.0.jar` 为历史归档。
-- **模块共 7 个**：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`。
+- **发布产物**：`dist/Starbeam-1.1.jar`，422,399 B，SHA256 `68C26293018AEC5240709F4DAACE26B4DF84FEE5ED94EFACCAA2B2F3D39DFB8D`；无服务端宿主 [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar)，381,733 B，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。构建产物位于各自 `target/`，与 `dist/` 同源；`dist/SHA256SUMS.txt` 列出校验值，`dist/Starbeam-1.0.jar` 为历史归档。
+- **模块共 8 个**：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`、`starbeam-platform`。
 - **无服务端宿主**：`java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`。`serve` 提供交互式场景命令；`run` 执行脚本；`extreme` 运行 R512 圆环，仅在 standalone 中提供。详见 [starbeam-standalone/README.md](starbeam-standalone/README.md)。
-- **基准入口**：`dev.starbeam.engine.bench.EngineBench`、`ShapeBench`；第二轮全量基准源码与脚本在 `benchmark-suite/results/v1.1/bench-round2/`。结果速查见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)，逐形状分位见 `bench-round2/ROUND2_NEW_TABLES.md`。
+- **基准入口**：`dev.starbeam.engine.bench.EngineBench`、`ShapeBench`；第二轮报告、逐系列聚合/生命周期数据与探针入口说明在 `benchmark-suite/results/v1.1/`。完整探针源码与逐操作/逐步骤 raw CSV 位于本地 `benchmark-suite` 工作副本；当前仓库提交的是报告与聚合数据（来源边界见 [PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md) §4）。结果速查见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)，逐形状分位见 `bench-round2/ROUND2_NEW_TABLES.md`。
 - 发布与版本流程见 [MAINTAINING.md](MAINTAINING.md)；变更记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)；贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题见 [SECURITY.md](SECURITY.md)。CI 在 push/PR 上运行 `mvn -B test` 并上传插件 jar。
 
 ---

@@ -44,7 +44,7 @@ Starbeam 对“某个位置的空气是否气密”返回四种状态：
 ### 环境与安装
 
 - 运行环境：Paper **1.20.1**，Java **17**。可选安装 BentoBox/BSkyBlock 用于自动按岛绑定，CoreProtect CE 作为补充事件源；Essentials 仅列在软依赖中。
-- 下载 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar)，大小 **395,288 B**，SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`。`dist/SHA256SUMS.txt` 列出发布产物校验值。
+- 下载 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar)，大小 **422,399 B**，SHA256 `68C26293018AEC5240709F4DAACE26B4DF84FEE5ED94EFACCAA2B2F3D39DFB8D`。`dist/SHA256SUMS.txt` 列出发布产物校验值。
 - 把 jar 放入服务器 `plugins/`，删除旧的 `Starbeam-*.jar`，避免同时加载多个版本。
 - 启动一次，生成 `plugins/Starbeam/config.yml` 与 `plugins/Starbeam/lang/{zh-CN,zh-TW,en}.yml`。修改配置后重启服务器或使用 `/starbeam reload`。
 - 只部署无服务端宿主时，使用 [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar)，大小 **381,733 B**，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。它不启动 Minecraft 服务端，详见[无服务端宿主](#无服务端宿主)。
@@ -275,7 +275,7 @@ diagnostics:
 - **按需加载**：默认 `preload:false`，只加载活跃岛。`preload-owners` 用于启动时预载指定岛；长期不用的区域用 `/starbeam region unload <id>` 或 API 卸载，卸载会先保存 `.sbm` 与群存档，再释放 map、A 索引、块结构、群与 worker。
 - **控制区域大小**：区域越贴近实际建筑，基线扫描、A 集与页数量越小。`auto-size` 覆盖保护范围即可，不必把 1024³ 作为默认。
 - **冷启动**：基线扫描在主线程同步执行，并需要加载 chunk。大区域会带来启动停顿，可能触发 Paper Watchdog 告警。上线前在实际存档上测试；也可用 Chunky 预生成或保持 chunk 常驻。`.sbm` warm-load 可以减少重复扫描，但首次建立仍要付扫描成本。
-- **内存**：200³ 壳的同 bench `System.gc()` 后堆使用约 161 MB，是数量级参考，不是 footprint 测量。1024³ 稠密页的理论上限约 9 GiB，块结构还有额外开销；实际容量取决于堆与形状。把 `-Xmx` 留给世界、区块与其他插件。
+- **内存**：旧 1024³ 摆放的 `TwoLevelBench` 中，200³ 壳 `System.gc()` 后堆使用约 161 MB，是数量级参考，不是 footprint 测量。1024³ 稠密页的理论上限约 9 GiB，块结构还有额外开销；实际容量取决于堆与形状。把 `-Xmx` 留给世界、区块与其他插件。
 - **队列与合并**：`runtime.queue-capacity` 默认 1024。持续大规模改动时，worker 会积压，事件桥保留并合并 pending 位置；watchdog 不被打断，但查询会按已发布 revision 回答。压测或监控用 `/starbeam runtime`，避免高频 `/starbeam status`。
 - **诊断开销**：生产环境可关闭 `debug.log-batches` 与 `diagnostics.track-player`，把 `debug.auto-audit` 保留给测试服或按需开启。`/starbeam audit`、`auditdeep`、`bench`、`glass` 是诊断工具，不在正常编辑路径上。
 - **分区**：多区域可并行；单个区域内部串行。超大建筑可拆为互不相连的区域，但跨区域边界的连通空间不会合并为同一群。
@@ -449,12 +449,12 @@ boolean takeover = starbeam.isTakeoverMode();
 仓库共 7 个 Maven 模块：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`。
 
 ```powershell
-mvn -o test                          # 172 tests：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 4
+mvn -o test                          # 213 tests：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33
 mvn -o -q clean package              # clean build；产物在 starbeam-paper/target 与 starbeam-standalone/target
 ```
 
 - 测试全部通过，surefire 0 failures、0 errors。standalone smoke 38/38；17 几何与 R512 由最终引擎重跑。
-- 最终构建：Paper 插件 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar) 395,288 B，SHA256 `F910CD9EA8AD80F20DCD57CA6A4016E6BCE6383ABF1C9F6CDD76A8173C33DEF4`；standalone [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar) 381,733 B，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。各自 `target/` 与 `dist/` 同源；构建时间戳可能造成 hash 不同。
+- 最终构建：Paper 插件 [dist/Starbeam-1.1.jar](dist/Starbeam-1.1.jar) 422,399 B，SHA256 `68C26293018AEC5240709F4DAACE26B4DF84FEE5ED94EFACCAA2B2F3D39DFB8D`；standalone [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar) 381,733 B，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。各自 `target/` 与 `dist/` 同源；构建时间戳可能造成 hash 不同。
 - 依赖：Java 17 编译；Paper 1.20.1 API；可选 BentoBox 2.4.0 与 CoreProtect 25.0，编译期 `provided`，不 shade。Maven 从 PaperMC、CodeMC、PlayPro 仓库解析依赖；仓库不包含第三方 jar，首次构建需联网下载依赖，之后可用 `mvn -o`。
 - 本地测试服：Paper 1.20.1-196 与 Java 17，启动示例 `java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`，工作目录为服务器目录。RCON 工具 `tools/rcon.py` 从环境变量 `STARBEAM_RCON_HOST`、`STARBEAM_RCON_PORT`、`STARBEAM_RCON_PASSWORD` 读取凭据。
 

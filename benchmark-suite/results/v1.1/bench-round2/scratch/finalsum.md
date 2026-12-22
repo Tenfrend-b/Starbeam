@@ -1,4 +1,4 @@
-﻿incr_perblock_build/box32: old total=126.4086 p50=0.0108 | 6B total=278.9246 | FINAL total=103.5624 p50=0.0081 p95=0.0556 p99=0.0973 max=0.4101 floods=0 fast=0/0
+incr_perblock_build/box32: old total=126.4086 p50=0.0108 | 6B total=278.9246 | FINAL total=103.5624 p50=0.0081 p95=0.0556 p99=0.0973 max=0.4101 floods=0 fast=0/0
 incr_perblock_build/shell64: old total=554.5535 p50=0.0133 | 6B total=2004.8978 | FINAL total=863.3560 p50=0.0274 p95=0.1025 p99=0.1966 max=5.5449 floods=0 fast=0/0
 incr_perblock_destroy/box32: old total=1155.4014 p50=0.0179 | 6B total=470.1556 | FINAL total=390.5383 p50=0.0072 p95=0.3115 p99=0.5197 max=1.9571 floods=3564 fast=2000/801
 incr_perblock_destroy/shell64: old total=48973.8053 p50=0.0189 | 6B total=4364.6011 | FINAL total=4089.0929 p50=0.0196 p95=0.8740 p99=1.7421 max=4.8188 floods=21525 fast=14664/5844
@@ -36,5 +36,5 @@ archive_multipage_cut/archive_stress: old=0.4084 6B=0.5556 FINAL=0.3909 p50=0.14
 archive_complex_cut/archive_stress: old=0.2048 6B=0.0695 FINAL=0.0365 p50=0.0155
 shell_perblock_build/archive_roomA: old=27.6818 6B=20.0454 FINAL=10.5737 p50=0.0023
 shell_perblock_destroy/archive_roomA: old=16.9923 6B=46.9468 FINAL=27.8565 p50=0.0022
-FINAL env: opt-aplusfix-31e58568 | tag: new-aplusfix-31e58568 | timestamp: 2026-12-21T19:31:44.5028411 | result: failures=0; perfRows=20588; stepRows=517100; elapsedMs=247919.1692
+FINAL env: opt-aplusfix-31e58568 | tag: new-aplusfix-31e58568 | timestamp: 2026-12-21T19:31:44.5028411 | result: failures=0; perfRows=20588 in the result row (before 477 agg rows were appended); actual CSV rows=21066; stepRows=517100; elapsedMs=247919.1692
 checks 3753 verify 833 833 engOracle 138 138 oracle2 3746 3746 bad 0
