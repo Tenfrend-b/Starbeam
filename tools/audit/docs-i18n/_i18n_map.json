@@ -1,0 +1,436 @@
+[
+ {
+  "source": "README.md",
+  "target": "README.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "README.en.md",
+  "target": "README.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "CHANGELOG.zh-CN.md",
+  "target": "CHANGELOG.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "CHANGELOG.en.md",
+  "target": "CHANGELOG.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "GUIDE.md",
+  "target": "GUIDE.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "GUIDE.en.md",
+  "target": "GUIDE.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "GLASS_HOUSE_AUDIT.md",
+  "target": "GLASS_HOUSE_AUDIT.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "GLASS_HOUSE_AUDIT.en.md",
+  "target": "GLASS_HOUSE_AUDIT.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "IMPLEMENTATION.md",
+  "target": "IMPLEMENTATION.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "IMPLEMENTATION.en.md",
+  "target": "IMPLEMENTATION.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "MAINTAINING.md",
+  "target": "MAINTAINING.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "MAINTAINING.en.md",
+  "target": "MAINTAINING.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "SHAPE_BENCH.md",
+  "target": "SHAPE_BENCH.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "SHAPE_BENCH.en.md",
+  "target": "SHAPE_BENCH.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "CONTRIBUTING.zh-CN.md",
+  "target": "CONTRIBUTING.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "CONTRIBUTING.md",
+  "target": "CONTRIBUTING.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "SECURITY.zh-CN.md",
+  "target": "SECURITY.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "SECURITY.md",
+  "target": "SECURITY.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "THIRD_PARTY_NOTICES.zh-CN.md",
+  "target": "THIRD_PARTY_NOTICES.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "THIRD_PARTY_NOTICES.md",
+  "target": "THIRD_PARTY_NOTICES.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md",
+  "target": "benchmark-suite/results/kernel-mincap-all/REPORT.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/kernel-mincap-all/REPORT.md",
+  "target": "benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/DEGRADATION.md",
+  "target": "benchmark-suite/results/v1.1/DEGRADATION.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/DEGRADATION.en.md",
+  "target": "benchmark-suite/results/v1.1/DEGRADATION.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md",
+  "target": "benchmark-suite/results/v1.1/PAGE_TOPOLOGY.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PAGE_TOPOLOGY.en.md",
+  "target": "benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PERF.md",
+  "target": "benchmark-suite/results/v1.1/PERF.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PERF.en.md",
+  "target": "benchmark-suite/results/v1.1/PERF.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md",
+  "target": "benchmark-suite/results/v1.1/PERF_DATA_AUDIT.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/PERF_DATA_AUDIT.en.md",
+  "target": "benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/ROUND2_BENCH.md",
+  "target": "benchmark-suite/results/v1.1/ROUND2_BENCH.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/ROUND2_BENCH.en.md",
+  "target": "benchmark-suite/results/v1.1/ROUND2_BENCH.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md",
+  "target": "benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.en.md",
+  "target": "benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/SCENARIOS.md",
+  "target": "benchmark-suite/results/v1.1/SCENARIOS.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/SCENARIOS.en.md",
+  "target": "benchmark-suite/results/v1.1/SCENARIOS.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md",
+  "target": "benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.en.md",
+  "target": "benchmark-suite/results/v1.1/bench-round2/SHELL200_LIFECYCLE.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md",
+  "target": "benchmark-suite/results/v1.1/live-smoke/REPORT.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/live-smoke/REPORT.md",
+  "target": "benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md",
+  "target": "benchmark-suite/results/v1.1/stress-live/REPORT.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "benchmark-suite/results/v1.1/stress-live/REPORT.md",
+  "target": "benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "benchmarks/README.zh-CN.md",
+  "target": "benchmarks/README.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "benchmarks/README.md",
+  "target": "benchmarks/README.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "dist/PLATFORMS.md",
+  "target": "dist/PLATFORMS.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "dist/PLATFORMS.en.md",
+  "target": "dist/PLATFORMS.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/10-v1.1-architecture.md",
+  "target": "docs/10-v1.1-architecture.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/10-v1.1-architecture.en.md",
+  "target": "docs/10-v1.1-architecture.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/11-v1.1-migration-and-plan.md",
+  "target": "docs/11-v1.1-migration-and-plan.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/11-v1.1-migration-and-plan.en.md",
+  "target": "docs/11-v1.1-migration-and-plan.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/12-round2-algorithms.md",
+  "target": "docs/12-round2-algorithms.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/12-round2-algorithms.en.md",
+  "target": "docs/12-round2-algorithms.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/adr/ADR-010-tree-free-flood-v1.1.md",
+  "target": "docs/adr/ADR-010-tree-free-flood-v1.1.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/adr/ADR-010-tree-free-flood-v1.1.en.md",
+  "target": "docs/adr/ADR-010-tree-free-flood-v1.1.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/space-mod-algorithm-audit.md",
+  "target": "docs/space-mod-algorithm-audit.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/space-mod-algorithm-audit.en.md",
+  "target": "docs/space-mod-algorithm-audit.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "docs/starbeam-performance-origins.md",
+  "target": "docs/starbeam-performance-origins.en.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "docs/starbeam-performance-origins.en.md",
+  "target": "docs/starbeam-performance-origins.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": false
+ },
+ {
+  "source": "starbeam-standalone/README.zh-CN.md",
+  "target": "starbeam-standalone/README.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": false
+ },
+ {
+  "source": "starbeam-standalone/README.md",
+  "target": "starbeam-standalone/README.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/RAW_DATA.zh-CN.md",
+  "target": "benchmark-suite/results/RAW_DATA.md",
+  "source_lang": "zh",
+  "target_lang": "en",
+  "exists": true
+ },
+ {
+  "source": "benchmark-suite/results/RAW_DATA.md",
+  "target": "benchmark-suite/results/RAW_DATA.zh-CN.md",
+  "source_lang": "en",
+  "target_lang": "zh",
+  "exists": true
+ }
+]

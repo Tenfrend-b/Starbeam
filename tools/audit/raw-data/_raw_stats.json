@@ -1,0 +1,12 @@
+{
+ "files": 1059,
+ "gzip": 41,
+ "raw": 1018,
+ "stored_bytes": 160490315,
+ "uncompressed_bytes": 1032510512,
+ "redacted": [
+  "benchmark-suite/results/v1.1/live-smoke/rcon.py",
+  "benchmark-suite/results/v1.1/stress-live/scripts/rconlib.py"
+ ],
+ "lines": 6589505
+}
