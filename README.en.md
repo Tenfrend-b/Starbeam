@@ -11,26 +11,6 @@
 
 ---
 
-## A note from the author
-
-> Back in 2020, the Minecraft server I played on most was one called “Diamond Planet”. It combined RPG, Diamond Continent, skyblock and tempering gameplay, and it was a lot of fun. It has since shut down. One of its sub-modes was called the Space Station: a skyblock world re-themed around outer space. Every room on the station had to be sealed, or you took vacuum damage. That was the first time I understood the word “airtightness”.
->
-> The Space Station had a flaw I have never been able to forget: a sealed compartment could hold at most 100 blocks. One hundred blocks. That is a very small home. I understand the choice the server owner had to make: in an age before AI, it was extremely hard to step outside the flood-fill mindset when computing building airtightness, and a large volume limit would have hurt server performance badly. But I was not willing to accept it. Since then I have kept thinking about airtightness and about how to build a large-span, high-performance airtightness algorithm that could support compartments of hundreds, thousands or even millions of blocks.
->
-> I thank AI for letting five years of intuition finally crystallise into a workable large-span, high-performance algorithm. I thank DeepSeek 4.1 flash 1214 for letting me see my own intellectual work take shape before my eyes. I thank the Qwen open platform for the free credit it offers students. I stand on the shoulders of giants, and the current of the times gave me the chance to realise this dream.
->
-> You can read [How Starbeam achieves large-span airtight structures](docs/starbeam-performance-origins.md) to learn how this large-span, high-performance algorithm works. The concepts of “star-closed air” and “groups” came from me originally. The first implementation based on my raw idea did not perform nearly as well; with remarkable intuition and speed, AI explored the potential of the prototype and pushed its performance to the limit. I thank DeepSeek once more: without DeepSeek, this level of accessible intelligence would not exist, and Starbeam would not exist.
->
-> I will always be a faithful Minecraft player. Server owners are welcome to use this airtightness engine to support advanced space gameplay. If you are preparing to launch a server with such gameplay, please let me know; I will be its most loyal player.
-
----
-
-## Acknowledgements
-
-> Thanks to the Starlight team and their Starlight mod. Starlight showed me that the performance cost of sky light can be made very small. That led me to think of the six faces along X, Y and Z as a kind of unusual “sky”. This is what guided me to propose the concept of **star-closed air**. From star-closed air I gradually built groups, boundary trees, pages and other concepts; early structures such as boundary trees were not carried into the current version because their performance was not good enough. But it was Starlight that gave this project its initial direction. My sincere thanks to the Starlight team and their work: their effort sparked the original inspiration. Without Starlight, there would be no Starbeam.
-
----
-
 Starbeam is a real-time maintenance and verdict engine for **ultra-large-span airtight structures** across the Minecraft ecosystem, with Paper as its primary target: it combines a **resident StarMap with dynamic air groups** to maintain an entire world region through single-block incremental updates, answer **whether the air at any coordinate is fully enclosed**, and give other plugins query, region management, takeover classification, visualisation, audit and performance-tracking capabilities. It pursues both large span and high performance: a cube-shaped shell with an edge length of 200 blocks holds 7,762,392 cells of sealed air and needs only 2,197 16³ pages and about 2,366 page-local blocks to maintain; ordinary single-cell edits inside the room have a p50 of about 0.01 to 0.05 ms, and closing a doorway to split the large group takes about 2.85 ms.
 
 The question it answers is “**which air in this region belongs to which sealed group, and is that group airtight right now?**” Buildings can be added block by block, opened, blown up, demolished or redecorated; Starbeam keeps the index current and returns answers with explicit freshness semantics.
@@ -39,8 +19,6 @@ Starbeam’s core idea is to **maintain an airtightness structure**: first find 
 
 ## Contents
 
-- [A note from the author](#a-note-from-the-author)
-- [Acknowledgements](#acknowledgements)
 - [How it works](#how-it-works)
 - [Where Starbeam fits best: worlds whose StarMap is mostly empty](#where-starbeam-fits-best-worlds-whose-starmap-is-mostly-empty)
 - [Features](#features)
@@ -55,6 +33,8 @@ Starbeam’s core idea is to **maintain an airtightness structure**: first find 
 - [Documentation map](#documentation-map)
 - [License and third-party notices](#license-and-third-party-notices)
 - [Feedback and discussion](#feedback-and-discussion)
+- [A note from the author](#a-note-from-the-author)
+- [Acknowledgements](#acknowledgements)
 
 ---
 
@@ -464,3 +444,23 @@ mvn -o -q clean package                        # clean build; target/ and dist/ 
 - For problems, reproducible configs and logs, documentation fixes or code changes, open an Issue or Pull Request; please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - Report security issues privately as described in [SECURITY.md](SECURITY.md); do not open public Issues with exploit details.
 - Author: Tenfrend_b. Current version: **1.1**.
+
+---
+
+## A note from the author
+
+> Back in 2020, the Minecraft server I played on most was one called “Diamond Planet”. It combined RPG, Diamond Continent, skyblock and tempering gameplay, and it was a lot of fun. It has since shut down. One of its sub-modes was called the Space Station: a skyblock world re-themed around outer space. Every room on the station had to be sealed, or you took vacuum damage. That was the first time I understood the word “airtightness”.
+>
+> The Space Station had a flaw I have never been able to forget: a sealed compartment could hold at most 100 blocks. One hundred blocks. That is a very small home. I understand the choice the server owner had to make: in an age before AI, it was extremely hard to step outside the flood-fill mindset when computing building airtightness, and a large volume limit would have hurt server performance badly. But I was not willing to accept it. Since then I have kept thinking about airtightness and about how to build a large-span, high-performance airtightness algorithm that could support compartments of hundreds, thousands or even millions of blocks.
+>
+> I thank AI for letting five years of intuition finally crystallise into a workable large-span, high-performance algorithm. I thank DeepSeek 4.1 flash 1214 for letting me see my own intellectual work take shape before my eyes. I thank the Qwen open platform for the free credit it offers students. I stand on the shoulders of giants, and the current of the times gave me the chance to realise this dream.
+>
+> You can read [How Starbeam achieves large-span airtight structures](docs/starbeam-performance-origins.md) to learn how this large-span, high-performance algorithm works. The concepts of “star-closed air” and “groups” came from me originally. The first implementation based on my raw idea did not perform nearly as well; with remarkable intuition and speed, AI explored the potential of the prototype and pushed its performance to the limit. I thank DeepSeek once more: without DeepSeek, this level of accessible intelligence would not exist, and Starbeam would not exist.
+>
+> I will always be a faithful Minecraft player. Server owners are welcome to use this airtightness engine to support advanced space gameplay. If you are preparing to launch a server with such gameplay, please let me know; I will be its most loyal player.
+
+---
+
+## Acknowledgements
+
+> Thanks to the Starlight team and their Starlight mod. Starlight showed me that the performance cost of sky light can be made very small. That led me to think of the six faces along X, Y and Z as a kind of unusual “sky”. This is what guided me to propose the concept of **star-closed air**. From star-closed air I gradually built groups, boundary trees, pages and other concepts; early structures such as boundary trees were not carried into the current version because their performance was not good enough. But it was Starlight that gave this project its initial direction. My sincere thanks to the Starlight team and their work: their effort sparked the original inspiration. Without Starlight, there would be no Starbeam.
