@@ -3,3 +3,26 @@
 *.png binary
 *.jpg binary
 *.jfr binary
+
+# Raw benchmark data is published for byte-level audit: keep text-like data files exactly as imported
+# (CRLF is not normalised; RAW_DATA_MANIFEST.csv records their SHA-256). Markdown reports stay text.
+benchmark-suite/**/*.csv -text
+benchmark-suite/**/*.log -text
+benchmark-suite/**/*.txt -text
+benchmark-suite/**/*.json -text
+benchmark-suite/**/*.jsonl -text
+benchmark-suite/**/*.py -text
+benchmark-suite/**/*.pid -text
+benchmark-suite/**/*.yml -text
+benchmark-suite/**/*.yaml -text
+benchmark-suite/**/*.tsv -text
+benchmark-suite/**/*.out -text
+benchmark-suite/**/*.dat -text
+benchmark-suite/**/*.ps1 -text
+benchmark-suite/**/*.java -text
+benchmark-suite/**/*.sh -text
+benchmark-suite/**/*.toml -text
+benchmark-suite/**/*.properties -text
+benchmark-suite/**/*.cfg -text
+benchmark-suite/**/*.ini -text
+benchmark-suite/**/*.conf -text

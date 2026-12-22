@@ -77,7 +77,7 @@ benchmark-suite/
   online-mode=false
   enable-rcon=true
   rcon.port=25577
-  rcon.password=starbeam-bench-northstar
+  rcon.password=<redacted-local-test-password>
   level-name=world
   level-type=minecraft\:flat
   generate-structures=false
@@ -119,7 +119,7 @@ benchmark-suite/
 - **模组加载**：Create 6.0.8、Northstar 维度、spark 均初始化；`Found 6 dependencies adding them to mods collection`；无崩溃/致命错误。
 - **RCON 客户端**（沿用 `starbeam-project\starbeam\tools\rcon.py`，读环境变量）：
   ```powershell
-  $env:STARBEAM_RCON_PORT='25577'; $env:STARBEAM_RCON_PASSWORD='starbeam-bench-northstar'
+  $env:STARBEAM_RCON_PORT='25577'; $env:STARBEAM_RCON_PASSWORD='<redacted-local-test-password>'
   & 'C:\Python314\python.exe' 'C:\Users\tenfr\Documents\deepseek-harness\第四工作区\starbeam-project\starbeam\tools\rcon.py' 'list' 'forge tps' 'seed'
   ```
   | 命令 | 实际返回（原文摘要） |
@@ -145,7 +145,7 @@ benchmark-suite/
 - 同时只应运行一个重型服务端；两者同时起时内存约 3.5 GB+，本机空闲约 3–4 GB，偏紧。root 实测时两张服务端都曾短暂同时运行（Zulu 21 ~2.1 GB + JDK 17 ~1.45 GB），未 OOM，但建议串行。
 
 ### 2.6 停止（重要）
-- 优雅：`STARBEAM_RCON_PORT=25577` + `STARBEAM_RCON_PASSWORD=starbeam-bench-northstar`，`rcon.py stop`（或 `stop`）；等待 5–15 s 让日志出现 `Stopping server` / `Stopping the server` 与进程退出。
+- 优雅：`STARBEAM_RCON_PORT=25577` + `STARBEAM_RCON_PASSWORD=<redacted-local-test-password>`，`rcon.py stop`（或 `stop`）；等待 5–15 s 让日志出现 `Stopping server` / `Stopping the server` 与进程退出。
 - 强制兜底（仅当 RCON 无响应）：`Get-Process java | Where-Object Path -like '*jdk-17*' | Stop-Process`（先确认 PID/Path 是本服务端的，不要误杀 root 的 Zulu-21 / Paper）。
 - 确认：`Get-Process java -ErrorAction SilentlyContinue` 为空；端口：`Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 25567,25577` 无结果。
 - 本文交接时 Forge PID **18196** 仍在运行（root 正在用）；root 测完后执行上述 `stop` 即可。
@@ -156,7 +156,7 @@ benchmark-suite/
 
 - 目录 `servers/fabric-gc5/`，内容（摘自只读列表）：`fabric-server.jar`（181,841 B，sha256 `b3b9936a…` = `downloads/fabric/fabric-server-mc.1.21.1-loader.0.16.14-launcher.1.1.2.jar` 改名）、`mods/`（`Galacticraft-5.0.0-prealpha+733.jar`、`fabric-api-0.116.19+1.21.1.jar`、`spark-1.10.109-fabric.jar`）、`eula.txt`（`eula=true`）、`server.properties`、`.fabric/`、`libraries/`、`versions/`、`world/`、`logs/`、`config/`、`debug/`（JFR 采样 `server-2026-12-20-172456.jfr` + `jfr-report-server-2026-12-20-172456.json`）、`gc5-jfr-30s.jfr`、`console-retry2.log`、`fabricloader.log`。
 - 实际启动命令（root）：Zulu 21 `C:\Program Files\Zulu\zulu-21\bin\java.exe -jar fabric-server.jar nogui`（工作目录 `servers/fabric-gc5`；首次启动时 Fabric launcher 自行下载 vanilla server / libraries 到 `.fabric/`、`libraries/`、`versions/`；`fabricloader.log` 17:16:43 记录 `Loading Minecraft 1.21.1 with Fabric Loader 0.16.14`，17:16:44 首次 remap 因临时文件曾失败，重试后成功）。
-- `server.properties`（只读核对）：`server-port=25569`、`online-mode=false`、`enable-rcon=true`、`rcon.port=25576`、`rcon.password=starbeam-bench-gc5`、`level-type=minecraft\:flat`、`generate-structures=false`、`spawn-protection=0`、`view-distance=4`、`simulation-distance=4`、`max-players=2`、`difficulty=peaceful`、`allow-flight=true`、`pause-when-empty-seconds=0`、`spawn-monsters/animals/npcs=false`。
+- `server.properties`（只读核对）：`server-port=25569`、`online-mode=false`、`enable-rcon=true`、`rcon.port=25576`、`rcon.password=<redacted-local-test-password>`、`level-type=minecraft\:flat`、`generate-structures=false`、`spawn-protection=0`、`view-distance=4`、`simulation-distance=4`、`max-players=2`、`difficulty=peaceful`、`allow-flight=true`、`pause-when-empty-seconds=0`、`spawn-monsters/animals/npcs=false`。
 - 冒烟证据（`servers/fabric-gc5/logs/latest.log`，只读）：`Loading 50 mods:` 含 `galacticraft 5.0.0-prealpha+733`；`Starting minecraft server version 1.21.1`；`Starting Minecraft server on *:25569`；`[17:33:05] Done (1.238s)! For help, type "help"`；`[17:33:05] RCON running on 0.0.0.0:25576`。另见 `console-retry2.log`（首次 remap 失败）与 `logs/2026-12-20-1.log.gz`。
 - GC5 sealer 实机线索（日志）：`[17:33:05] Adding sealer at class_2338{x=5, y=81, z=5} in dimension minecraft:overworld`，以及 `x=21, 37, 53` 的同类行；随后 17:34:32 RCON `Changed the block at 5/21/37/53, 82, 5`。即 root 用 4 个 GC5 sealer（y=81）做了试验；**GC5 的方块 ID、供能/供氧条件与 SealerManager 触发细节请以 root 的实测/记录为准**（本 agent 未独立探测 GC5，避免与 root 并发改 world）。
 - 注意：`fabric-gc5/logs/latest.log` 里有 `CapesLoader` 的 `SSLHandshakeException: PKIX path building failed`（GC5 异步加载披风资源，证书错误），**非致命**，不影响启动/tick。
@@ -260,7 +260,7 @@ public void tick() {
 
 ```powershell
 # 环境变量（RCON）
-$env:STARBEAM_RCON_PORT='25577'; $env:STARBEAM_RCON_PASSWORD='starbeam-bench-northstar'
+$env:STARBEAM_RCON_PORT='25577'; $env:STARBEAM_RCON_PASSWORD='<redacted-local-test-password>'
 $rcon = 'C:\Python314\python.exe','C:\Users\tenfr\Documents\deepseek-harness\第四工作区\starbeam-project\starbeam\tools\rcon.py'
 # 探活
 & $rcon[0] $rcon[1] 'list' 'forge tps' 'seed'

@@ -1,8 +1,10 @@
+**简体中文** | [English](ADR-010-tree-free-flood-v1.1.en.md)
+
 # ADR-010 · 无树洪水：1.1 以 16³ 小群分量图取代 A 树
 
 > 状态：**已采纳（用户 1.1 方向 + root 细化，2026-12-21），1.1 实施中；本文是设计决策，不是实测结论。**  
 > 本文**取代** [ADR-009](ADR-009-tree-driven-split.md)（A 树/armDir/根锚/树切/reroot/B∩A 合并）与 [ADR-005](ADR-005-dual-merge-paths.md) 的双合并路径；**修订** [ADR-007](ADR-007-group-archive.md) 的群存档字段（不再有朝向/根锚，改为页拓扑 + 可选 B 段）；[ADR-006](ADR-006-binary-whole-set.md) 的二值语义/整体 B 判据与 [ADR-008](ADR-008-resident-domain.md) 的常驻域保持不变。  
-> 相关：架构细节 [10](../10-v1.1-architecture.md)、迁移清单 [11](../11-v1.1-migration-and-plan.md)、几何探针 [PAGE_TOPOLOGY.md](../../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)（仓库外 `benchmark-suite/`）、[00](../00-requirements-and-decisions.md)、[01](../01-formal-spec.md)、[03](../03-seal-groups.md)、[04](../04-concurrency-and-integration.md)、[05](../05-performance-and-validation.md)、[IMPLEMENTATION](../../IMPLEMENTATION.md)。
+> 相关：架构细节 [10](../10-v1.1-architecture.md)、迁移清单 [11](../11-v1.1-migration-and-plan.md)、几何探针 [PAGE_TOPOLOGY.md](../../benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)（`benchmark-suite/` 现随仓库提交）、[00](../00-requirements-and-decisions.md)、[01](../01-formal-spec.md)、[03](../03-seal-groups.md)、[04](../04-concurrency-and-integration.md)、[05](../05-performance-and-validation.md)、[IMPLEMENTATION](../../IMPLEMENTATION.md)。
 
 ## 背景
 
@@ -116,5 +118,5 @@
 
 ## 状态与复审条件
 
-- **状态**：已采纳（1.1 设计基线）并**已实现/冻结**：最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；clean build `mvn -o -q clean package`（13:46）通过；**135** tests 全绿（core 9 + reference 12 + engine 93 + paper 21）；最终 [PERF.md](../../benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s）与实机 [live-smoke/REPORT.md](../../benchmark-suite/results/v1.1/live-smoke/REPORT.md) 已出；`dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 已更新到第二轮最终提交。1.0 数字来自 IMPLEMENTATION/SHAPE_BENCH，几何统计来自 PAGE_TOPOLOGY 探针（baseline）。
+- **状态**：已采纳（1.1 设计基线）并**已实现/冻结**：最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；clean build `mvn -o -q clean package`（13:46）通过；**135** tests 全绿（core 9 + reference 12 + engine 93 + paper 21）；最终 [PERF.md](../../benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s）与实机 [live-smoke/REPORT.md](../../benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md) 已出；`dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 已更新到第二轮最终提交。1.0 数字来自 IMPLEMENTATION/SHAPE_BENCH，几何统计来自 PAGE_TOPOLOGY 探针（baseline）。
 - **复审触发**：(a) FloodBench 数据齐全后冻结 `TINY_GROUP_CELLS`、多源/单源、合并窗口、B 策略；(b) 若实际内容中复杂页占比高/性能不达标，评估阈值 16 或 9–16 分量图，必要时新 ADR/修订；(c) 若运行时 PENDING 语义/API 字段最终确定，同步 10/11 与 04/05；(d) 若实现发现页拓扑/早停条件在特定形状不 sound，立即以逐格 oracle 为准修正并更新本 ADR。

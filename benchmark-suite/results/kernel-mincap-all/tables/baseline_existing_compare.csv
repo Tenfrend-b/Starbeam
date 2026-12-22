@@ -1,0 +1,25 @@
+engine,geometry,existing_ms,fresh_ms,ratio_fresh_over_existing,existing_ticks,fresh_ticks,existing_source,fresh_tag
+gc5,box10,0.639,1.4307,2.239,1,1,"warm W=1,R=2 (median)",baseline_small_r5_gc5
+northstar,box10,0.86,2.1808,2.536,9,9,"warm W=1,R=2 (median)",baseline_small_r5_northstar
+adastra,box10,1.237,0.7094,0.573,1,1,"warm W=1,R=2 (median)",baseline_small_r5_adastra
+beyondoxygen,box10,0.8572,1.7437,2.034,1,1,"warm W=1,R=2 (median)",baseline_small_r5_beyondoxygen
+gc5,net4,2.0568,0.6422,0.312,1,1,"warm W=1,R=2 (median)",baseline_small_r5_gc5
+northstar,net4,1.2923,0.9774,0.756,23,23,"warm W=1,R=2 (median)",baseline_small_r5_northstar
+adastra,net4,1.21,0.6103,0.504,1,1,"warm W=1,R=2 (median)",baseline_small_r5_adastra
+beyondoxygen,net4,1.2154,0.6912,0.569,1,1,"warm W=1,R=2 (median)",baseline_small_r5_beyondoxygen
+gc5,box16,1.826,1.7056,0.934,1,1,"warm W=1,R=2 (median)",baseline_small_r5_gc5
+northstar,box16,2.9704,3.2249,1.086,33,33,"warm W=1,R=2 (median)",baseline_small_r5_northstar
+adastra,box16,1.1786,1.9226,1.631,1,1,"warm W=1,R=2 (median)",baseline_small_r5_adastra
+beyondoxygen,box16,1.4684,1.6948,1.154,1,1,"warm W=1,R=2 (median)",baseline_small_r5_beyondoxygen
+gc5,shell64,104.998,89.5129,0.853,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_gc5
+northstar,shell64,89.2423,183.8154,2.06,1863,1863,"cold W=0,R=1 (one full pass)",baseline_shellwarm_northstar
+adastra,shell64,96.1608,158.13,1.644,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_adastra
+beyondoxygen,shell64,87.9035,65.7993,0.749,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_beyondoxygen
+gc5,shell128,4015.702,3867.5606,0.963,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_gc5
+northstar,shell128,741.5574,1210.0833,1.632,15629,15629,"cold W=0,R=1 (one full pass)",baseline_shellwarm_northstar
+adastra,shell128,2451.5907,4968.9694,2.027,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_adastra
+beyondoxygen,shell128,3293.5194,3232.2086,0.981,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_beyondoxygen
+gc5,shell200,35623.9402,43316.6319,1.216,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_gc5
+northstar,shell200,3458.9107,4511.0127,1.304,60645,60645,"cold W=0,R=1 (one full pass)",baseline_shellwarm_northstar
+adastra,shell200,20829.2778,22177.4593,1.065,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_adastra
+beyondoxygen,shell200,29371.3524,39027.1574,1.329,1,1,"cold W=0,R=1 (one full pass)",baseline_shellwarm_beyondoxygen

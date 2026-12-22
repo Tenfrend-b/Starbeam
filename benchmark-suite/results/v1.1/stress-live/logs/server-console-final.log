@@ -1,0 +1,165 @@
+Starting org.bukkit.craftbukkit.Main
+System Info: Java 17 (Java HotSpot(TM) 64-Bit Server VM 17.0.9+11-LTS-201) Host: Windows 11 10.0 (amd64)
+Loading libraries, please wait...
+2026-12-21 19:53:11,931 ServerMain WARN Advanced terminal features are not available in this environment
+[19:53:24 INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[19:53:25 INFO]: Found new data pack file/bukkit, loading it automatically
+[19:53:27 ERROR]: No key layers in MapLike[{}]
+[19:53:29 INFO]: Loaded 7 recipes
+[19:53:30 INFO]: Starting minecraft server version 1.20.1
+[19:53:30 INFO]: Loading properties
+[19:53:30 INFO]: This server is running Paper version git-Paper-196 (MC: 1.20.1) (Implementing API version 1.20.1-R0.1-SNAPSHOT) (Git: 773dd72)
+[19:53:31 INFO]: Server Ping Player Sample Count: 12
+[19:53:31 INFO]: Using 4 threads for Netty based IO
+[19:53:32 WARN]: [!] The timings profiler has been enabled but has been scheduled for removal from Paper in the future.
+    We recommend installing the spark profiler as a replacement: https://spark.lucko.me/
+    For more information please visit: https://github.com/PaperMC/Paper/issues/8948
+[19:53:32 INFO]: [ChunkTaskScheduler] Chunk system is using 1 I/O threads, 4 worker threads, and gen parallelism of 4 threads
+[19:53:32 INFO]: Default game type: SURVIVAL
+[19:53:32 INFO]: Generating keypair
+[19:53:32 INFO]: Starting Minecraft server on *:25580
+[19:53:32 INFO]: Using default channel type
+[19:53:32 INFO]: Paper: Using Java compression from Velocity.
+[19:53:32 INFO]: Paper: Using Java cipher from Velocity.
+[19:53:33 INFO]: [Starbeam] Loading server plugin Starbeam v1.1
+[19:53:33 INFO]: [SBStress] Loading server plugin SBStress v1.1.0
+[19:53:33 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[19:53:33 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[19:53:33 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[19:53:33 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[19:53:33 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[19:53:33 INFO]: Preparing level "world"
+[19:53:33 ERROR]: No key layers in MapLike[{}]
+[19:53:35 ERROR]: No key layers in MapLike[{}]
+[19:53:36 INFO]: Preparing start region for dimension minecraft:overworld
+[19:53:36 INFO]: Time elapsed: 58 ms
+[19:53:36 INFO]: Preparing start region for dimension minecraft:the_end
+[19:53:36 INFO]: Time elapsed: 19 ms
+[19:53:36 INFO]: [Starbeam] Enabling Starbeam v1.1
+[19:53:36 INFO]: [Starbeam] Language=en (keys=87; env STARBEAM_LANG overrides config 'language'; files: plugins/Starbeam/lang/)
+[19:53:36 INFO]: [Starbeam] Public API registered: dev.starbeam.paper.api.StarbeamAPI (Bukkit ServicesManager)
+[19:53:36 INFO]: [Starbeam] Starbeam config: language=en world=world origin=(-512,-64,288) scan=(0,80,800) r=96 y=[32,192] test=(100,100,100) policy.mode=barrier-list extraPassable=[] barrierList=[STONE, GLASS] runtime.queueCapacity=1024 runtime.coalesceWindowMs=250
+[19:53:36 INFO]: [Starbeam] CoreProtect not present; using Bukkit event bridge + commands
+[19:53:36 INFO]: [SBStress] Enabling SBStress v1.1.0
+[19:53:36 INFO]: [SBStress] SBStress enabled; api=true world=true dataDir=plugins\SBStress
+[19:53:37 INFO]: Starting remote control listener
+[19:53:37 INFO]: Thread RCON Listener started
+[19:53:37 INFO]: RCON running on 0.0.0.0:25579
+[19:53:37 INFO]: Running delayed init tasks
+[19:53:37 INFO]: Done (6.636s)! For help, type "help"
+[19:53:37 INFO]: Timings Reset
+[19:53:37 INFO]: [Starbeam] Multi-region mode=multi: bindings=1 preload=true preloadOwners=[] bench[unloaded]
+[19:53:41 INFO]: [Starbeam] Baseline ready: scannedBlocks=16056320 barrierCells=0 scanMs=3670 indexMs=55 rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000
+[19:53:41 INFO]: [Starbeam] Runtime started: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[19:53:41 INFO]: [Starbeam] Region bench loaded: [-8..215, -64..255, -8..215] 224x320x224 rev=1 A=0 groups=0 initMs=3752
+[19:53:41 INFO]: [Starbeam] Starbeam ready (attempt 1): mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=3670 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:53:54 INFO]: Thread RCON Client /127.0.0.1 started
+[19:53:54 INFO]: [SBStress] SBStress START: auditdeep empty
+[19:53:54 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:53:54 INFO]: [SBStress] SBStress auditdeep: label=empty completed=true wallMs=153 polls=1 statusCallMs[p50=18 p95=18 max=18] [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH 
+[19:53:54 INFO]: [SBStress] SBStress DONE: auditdeep empty elapsedMs=302
+[19:53:54 INFO]: Thread RCON Client /127.0.0.1 started
+[19:53:54 INFO]: [SBStress] SBStress START: kbatch shell200 ks=[256]
+[19:53:54 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:54:40 INFO]: [SBStress] SBStress kbatch shell200 K=256 openWait=850.3511 closeWait=263.9340
+[19:54:40 INFO]: [SBStress] SBStress kbatch done shell200 status=RUNNING accepted=3 applied=3 queue=0/1024 batches=3 overloads=0 resyncs=0 lastApplyMs=255.462 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=235736 duplicates=0 flushes=3 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:54:40 INFO]: [SBStress] SBStress DONE: kbatch shell200 ks=[256] elapsedMs=45632
+[19:54:40 INFO]: Thread RCON Client /127.0.0.1 started
+[19:54:40 INFO]: [SBStress] SBStress START: auditdeep shell200-sealed
+[19:54:40 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:54:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:54:53 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:54:53 ERROR]: ------------------------------
+[19:54:53 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:54:53 ERROR]: ------------------------------
+[19:54:53 ERROR]: Current Thread: Server thread
+[19:54:53 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:54:54 ERROR]: 	Stack:
+[19:54:54 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3605)
+[19:54:54 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.engineStatsForDisplay(RegionService.java:240)
+[19:54:54 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:843)
+[19:54:54 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:54:54 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:54:54 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:54:54 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:54:54 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:54:54 ERROR]: 		org.bukkit.Bukkit.dispatchCommand(Bukkit.java:1063)
+[19:54:54 ERROR]: 		SBStress.jar//stress.SBStressPlugin.lambda$captureStarbeam$14(SBStressPlugin.java:466)
+[19:54:54 ERROR]: 		SBStress.jar//stress.SBStressPlugin$$Lambda$5597/0x000001df0205d660.call(Unknown Source)
+[19:54:54 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.scheduler.CraftFuture.run(CraftFuture.java:88)
+[19:54:54 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.scheduler.CraftScheduler.mainThreadHeartbeat(CraftScheduler.java:480)
+[19:54:54 ERROR]: 		net.minecraft.server.MinecraftServer.tickChildren(MinecraftServer.java:1479)
+[19:54:54 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.tickChildren(DedicatedServer.java:446)
+[19:54:54 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1393)
+[19:54:54 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:54:54 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:54:54 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4645/0x000001df01a2d2f0.run(Unknown Source)
+[19:54:54 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:54:54 ERROR]: ------------------------------
+[19:54:54 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:54:54 ERROR]: ------------------------------
+[19:54:55 WARN]: Can't keep up! Is the server overloaded? Running 14443ms or 288 ticks behind
+[19:54:56 INFO]: [SBStress] SBStress auditdeep: label=shell200-sealed completed=true wallMs=15090 polls=3 statusCallMs[p50=2785 p95=11945 max=11945] [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH 
+[19:54:56 INFO]: [SBStress] SBStress DONE: auditdeep shell200-sealed elapsedMs=15243
+[19:55:51 INFO]: Thread RCON Client /127.0.0.1 started
+[19:55:51 INFO]: Thread RCON Client /127.0.0.1 started
+[19:55:52 INFO]: [SBStress] SBStress START: wall w=62 host=shell64 teardown=true
+[19:55:52 INFO]: [SBStress] SBStress wall: host=shell64 W=62 height=62 wallX=26 cells=3844 left=119164 right=115320 srcExpected=119164 teardown=true
+[19:55:52 INFO]: [SBStress] SBStress ensureEmpty: clearing 235224 glass, 0 stone
+[19:56:20 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=925.8133 notifyMs=23.0682 waitMs=26764.5442 status=RUNNING accepted=4 applied=4 queue=0/1024 batches=4 overloads=0 resyncs=0 lastApplyMs=26119.453 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=470960 duplicates=0 flushes=4 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:57:11 INFO]: [SBStress] SBStress wall progress 1000/3844 avgWaitMs=50.0054
+[19:58:01 INFO]: [SBStress] SBStress wall progress 2000/3844 avgWaitMs=50.0043
+[19:58:51 INFO]: [SBStress] SBStress wall progress 3000/3844 avgWaitMs=50.0020
+[19:59:34 INFO]: [SBStress] SBStress wall built: host=shell64 wallW=62 height=62 wallX=26 wallCells=3844 teardown=true hostBaseline: editMs=54.6502 notifyMs=1.9735 waitMs=941.6767 wallBuild: totalMs=192311 p50=15.2650 p90=15.8547 p95=16.0358 p99=16.4319 p999=16.9717 max=61.0522 avg=50.0289 wallBuild.slow(>50ms)=1 >100ms=0 >250ms=0 final: status=RUNNING accepted=3849 applied=3849 queue=0/1024 batches=3849 overloads=0 resyncs=0 lastApplyMs=46.603 A=234484 groups=2 quiescent=true pending=0 peakPending=235224 enqueued=497868 duplicates=0 flushes=3849 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false final: verdict=SEALED srcSize=119164 a=true obsGroupSizes=[115320, 119164] expGroupSizes=[115320, 119164] wallOk=true sizesOk=true 
+[20:02:46 INFO]: [SBStress] SBStress wall teardown: wallTeardown: totalMs=192404 p50=15.2896 p95=16.0244 p99=16.4398 max=17.7894 ok=true final: status=RUNNING accepted=7693 applied=7693 queue=0/1024 batches=7693 overloads=0 resyncs=0 lastApplyMs=0.05 A=238328 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=501712 duplicates=0 flushes=7693 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[20:02:46 INFO]: [SBStress] SBStress wall done elapsedMs=386100
+[20:02:46 INFO]: [SBStress] SBStress DONE: wall w=62 host=shell64 teardown=true elapsedMs=414409
+[20:02:46 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:02:47 INFO]: [SBStress] SBStress START: auditdeep wall-shell64
+[20:02:48 INFO]: [SBStress] SBStress auditdeep: label=wall-shell64 completed=true wallMs=1142 polls=3 statusCallMs[p50=204 p95=567 max=567] [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH 
+[20:02:48 INFO]: [SBStress] SBStress DONE: auditdeep wall-shell64 elapsedMs=1281
+[20:02:48 INFO]: [SBStress] SBStress START: clear
+[20:02:49 INFO]: [SBStress] SBStress clearAll: cells=23064 editMs=43.2385 notifyMs=1.9946 waitMs=790.7152 status=RUNNING accepted=7694 applied=7694 queue=0/1024 batches=7694 overloads=0 resyncs=0 lastApplyMs=770.447 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=524776 duplicates=0 flushes=7694 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[20:02:49 INFO]: [SBStress] SBStress DONE: clear elapsedMs=1184
+[20:02:50 INFO]: [SBStress] SBStress START: auditdeep clear-after-wall-shell64
+[20:02:50 INFO]: [SBStress] SBStress auditdeep: label=clear-after-wall-shell64 completed=true wallMs=152 polls=1 statusCallMs[p50=42 p95=42 max=42] [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH 
+[20:02:50 INFO]: [SBStress] SBStress DONE: auditdeep clear-after-wall-shell64 elapsedMs=301
+[20:02:50 INFO]: Thread RCON Client /127.0.0.1 started
+[20:02:51 INFO]: [SBStress] SBStress START: wall w=126 host=shell128 teardown=false
+[20:02:52 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:02:52 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:02:52 INFO]: [SBStress] SBStress wall: host=shell128 W=126 height=126 wallX=58 cells=15876 left=1000188 right=984312 srcExpected=1000188 teardown=false
+[20:03:50 INFO]: [SBStress] SBStress wall progress 1000/15876 avgWaitMs=49.9673
+[20:03:57 INFO]: Thread RCON Client /127.0.0.1 started
+[20:03:57 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:03:57 ERROR]: [SBStress] SBStress FAILED: wall w=126 host=shell128 teardown=false -> java.lang.IllegalStateException: stop requested
+[20:03:57 WARN]: java.lang.IllegalStateException: stop requested
+[20:03:57 WARN]: 	at SBStress.jar//stress.SBStressPlugin.runWall(SBStressPlugin.java:2154)
+[20:03:57 WARN]: 	at SBStress.jar//stress.SBStressPlugin.lambda$onCommand$6(SBStressPlugin.java:230)
+[20:03:57 WARN]: 	at SBStress.jar//stress.SBStressPlugin.lambda$launch$11(SBStressPlugin.java:276)
+[20:03:57 WARN]: 	at java.base/java.lang.Thread.run(Thread.java:842)
+[20:04:00 INFO]: Thread RCON Client /127.0.0.1 started
+[20:04:00 INFO]: [Rcon: Stopping the server]
+[20:04:00 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:04:00 INFO]: Stopping server
+[20:04:00 INFO]: [SBStress] Disabling SBStress v1.1.0
+[20:04:00 INFO]: [Starbeam] Disabling Starbeam v1.1
+[20:04:01 INFO]: Saving players
+[20:04:01 INFO]: Saving worlds
+[20:04:01 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[20:04:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world'
+[20:04:01 INFO]: [ChunkHolderManager] Halted chunk system for world 'world'
+[20:04:01 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world'
+[20:04:02 INFO]: [ChunkHolderManager] Saved 909 block chunks, 0 entity chunks, 0 poi chunks in world 'world' in 0.63s
+[20:04:02 INFO]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[20:04:02 INFO]: Saving chunks for level 'ServerLevel[world_the_end]'/minecraft:the_end
+[20:04:02 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world_the_end'
+[20:04:02 INFO]: [ChunkHolderManager] Halted chunk system for world 'world_the_end'
+[20:04:02 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world_the_end'
+[20:04:02 INFO]: [ChunkHolderManager] Saved 978 block chunks, 10 entity chunks, 0 poi chunks in world 'world_the_end' in 0.48s
+[20:04:02 INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[20:04:02 INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[20:04:02 INFO]: Flushing Chunk IO
+2026-12-21 20:04:02,863 Log4j2-AsyncAppenderEventDispatcher-1-Async WARN Advanced terminal features are not available in this environment
+[20:04:02 INFO]: Closing Thread Pool
+[20:04:02 INFO]: Closing Server

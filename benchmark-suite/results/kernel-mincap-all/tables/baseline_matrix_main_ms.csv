@@ -1,0 +1,18 @@
+geometry,gc5_ms,northstar_ms,northstar_ticks,adastra_ms,beyondoxygen_ms,gc5_cap,northstar_cap,adastra_cap,beyondoxygen_cap,sealed_all,runs
+box5,0.4067,0.5772,2,0.3248,0.4594,4221,4221,6000,4221,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box8,0.8313,0.9919,5,1.2352,1.0952,4608,4608,6000,4608,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box10,1.4307,2.1808,9,0.7094,1.7437,5096,5096,6000,5096,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box12,1.0783,1.4214,15,0.806,0.7505,5824,5824,6000,5824,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box16,1.7056,3.2249,33,1.9226,1.6948,8192,8192,8192,8192,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box18,1.5696,2.5973,47,1.8862,1.5241,9928,9928,9928,9928,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+box32,9.3519,14.0501,257,7.5571,5.9727,36864,36864,36864,36864,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+shell64,89.5129,183.8154,1863,158.13,65.7993,242424,242424,242424,242424,see flags,gc5:1;northstar:1;adastra:1;beyondoxygen:1
+shell128,3867.5606,1210.0833,15629,4968.9694,3232.2086,2004472,2004472,2004472,2004472,see flags,gc5:1;northstar:1;adastra:1;beyondoxygen:1
+shell200,43316.6319,4511.0127,60645,22177.4593,39027.1574,7766488,7766488,7766488,7766488,see flags,gc5:1;northstar:1;adastra:1;beyondoxygen:1
+hall_x,0.7314,1.1381,26,0.6267,0.9855,7183,7183,7183,7183,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+hall_y,0.7793,1.2284,26,0.7,1.1547,7183,7183,7183,7183,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+hall_z,0.537,1.4527,26,0.3859,0.6946,7183,7183,7183,7183,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+sphere9,0.7079,1.2161,25,0.6418,0.7084,7167,7167,7167,7167,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+utube,0.1291,0.2714,7,0.1663,0.1704,4771,4771,6000,4771,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+net4,0.6422,0.9774,23,0.6103,0.6912,6904,6904,6904,6904,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5
+dumbbell,0.2632,0.3875,8,0.2065,0.2299,5889,5889,6000,5889,see flags,gc5:5;northstar:5;adastra:5;beyondoxygen:5

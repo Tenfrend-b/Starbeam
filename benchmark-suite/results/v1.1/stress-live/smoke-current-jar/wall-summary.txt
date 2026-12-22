@@ -1,0 +1,6 @@
+host=box32 wallW=32 height=32 wallX=11 wallCells=1024 teardown=false
+hostBaseline: editMs=5.2910 notifyMs=0.5074 waitMs=43.4589
+wallBuild: totalMs=51199 p50=2.8117 p90=3.8826 p95=4.3107 p99=5.3529 p999=5.6310 max=5.6793 avg=49.9990
+wallBuild.slow(>50ms)=0 >100ms=0 >250ms=0
+final: status=RUNNING accepted=1364 applied=1364 queue=0/1024 batches=1364 overloads=0 resyncs=0 lastApplyMs=2.459 A=31744 groups=2 quiescent=true pending=0 peakPending=95256 enqueued=756085 duplicates=45309 flushes=1364 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false
+final: verdict=SEALED srcSize=16384 a=true obsGroupSizes=[15360, 16384] expGroupSizes=[15360, 16384] wallOk=true sizesOk=true

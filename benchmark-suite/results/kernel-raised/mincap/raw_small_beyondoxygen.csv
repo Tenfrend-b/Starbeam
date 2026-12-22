@@ -1,0 +1,7 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+beyondoxygen,box10,baseline,,main,1,0,0,0,0.982300,1,1,0,,,999,1,bake,bake ok: newBlocks=999 (< LIMIT 5096); hermetic=true
+beyondoxygen,box10,baseline,,main,2,0,0,0,0.732100,1,1,0,,,999,1,bake,bake ok: newBlocks=999 (< LIMIT 5096); hermetic=true
+beyondoxygen,box16,baseline,,main,1,0,0,0,2.100400,1,1,0,,,4095,1,bake,bake ok: newBlocks=4095 (< LIMIT 8192); hermetic=true
+beyondoxygen,box16,baseline,,main,2,0,0,0,0.836300,1,1,0,,,4095,1,bake,bake ok: newBlocks=4095 (< LIMIT 8192); hermetic=true
+beyondoxygen,net4,baseline,,main,1,0,0,0,1.378900,1,1,0,,,2807,1,bake,bake ok: newBlocks=2807 (< LIMIT 6904); hermetic=true
+beyondoxygen,net4,baseline,,main,2,0,0,0,1.051900,1,1,0,,,2807,1,bake,bake ok: newBlocks=2807 (< LIMIT 6904); hermetic=true

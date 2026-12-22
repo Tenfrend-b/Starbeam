@@ -1,0 +1,161 @@
+        // ---- baseline (single build: rebuild on all-BARRIER 512^3/1024^3 is the expensive part) ----
+        long t0 = System.nanoTime();
+        BinaryStarMap map = g.allBarrierMap();
+        long t1 = System.nanoTime();
+        SealEngine e = new SealEngine(map);
+        long t2 = System.nanoTime();
+        e.rebuildIndexFromMap();
+        long t3 = System.nanoTime();
+        Map<String, String> mf = row("baseline", section, g.name, g.label, "map_fill", "map_fill");
+        mf.put("rep", "0"); mf.put("warmup", "false"); mf.put("ns", "" + (t1 - t0)); mf.put("ms", ms(t1 - t0));
+        mf.put("notes", "all-BARRIER map + setBarrier(false) for " + g.a0 + " carved cells");
+        s.writePerf(mf);
+        Map<String, String> bb = row("baseline", section, g.name, g.label, "baseline_build", "baseline_build");
+        bb.put("rep", "0"); bb.put("warmup", "false"); bb.put("ns", "" + (t3 - t2)); bb.put("ms", ms(t3 - t2));
+        bb.put("aBefore", "0"); bb.put("aAfter", "" + e.aCount()); bb.put("groupsAfter", "" + e.activeGroups()); topo(bb, e);
+        s.writePerf(bb);
+        s.expect(e.aCount() == g.a0 && e.activeGroups() == meta.baseSizes.length,
+                "grape baseline " + g.name + " A=" + e.aCount() + " expected " + g.a0 + " groups=" + e.activeGroups());
+        s.addSeries("baseline_build/" + g.name, "baseline", section, g.name, g.label, "baseline_build", "", t3 - t2, null, 0, e.aCount(), e.activeGroups(), "single build; all-BARRIER sparse world");
+        checkGrape(s, section, meta, "baseline", "baseline_check", 0, e, g, null, true, "verify + sparse grape oracle");
+        // ---- interior A-1 / A+1 (center of a ball in sac 0) ----
+        int ix = def.sacX[0] + def.ballOff[0][0], iy = def.sacY[0] + def.ballOff[0][1], iz = def.sacZ[0] + def.ballOff[0][2];
+        for (int rep = 0; rep < 2; rep++) {
+            SealEngine.BatchResult im = op(s, section, meta, "interior_put", "interior_a_minus_1", "single", 0, rep, 1, false, e,
+                    List.of(EngineChange.barrier(ix, iy, iz)), "interior_put/" + g.name, "single ball-centre A-1 at (" + ix + "," + iy + "," + iz + ")");
+            s.expect(im.removedA == 1 && im.splits == 0 && im.groupsAfter == meta.baseSizes.length, "grape interior put counters " + g.name);
+            SealEngine.BatchResult ip = op(s, section, meta, "interior_remove", "interior_a_plus_1", "single", 0, rep, 1, false, e,
+                    List.of(EngineChange.passable(ix, iy, iz)), "interior_remove/" + g.name, "restore ball-centre cell");
+            s.expect(ip.addedA == 1 && ip.groupsAfter == meta.baseSizes.length, "grape interior remove counters " + g.name);
+        }
+        // ---- neck: per-block cut / door open / door close / per-block restore (one engine, reused across cycles) ----
+        int[] wall = grapeCutCells(g, def, chainLen, chain, sacA, sacB);
+        int W = wall.length;
+        int a = chain * chainLen + sacA, b = chain * chainLen + sacB;
+        int doorX = (def.sacX[a] + def.sacX[b]) / 2, doorY = def.sacY[a], doorZ = def.sacZ[a];
+        int doorIdx = (doorY * g.dim + doorZ) * g.dim + doorX;
+        s.expect(g.isCarved(doorIdx), "grape door cell not carved " + g.name);
+        System.out.println("  [grape] " + g.name + " neck wall W=" + W + " at x=" + doorX + " y=" + doorY + " z=" + doorZ);
+        int cycles = 6;
+        for (int cycle = 0; cycle < cycles; cycle++) {
+            boolean[] cut = g.newCut();
+            for (int k = 0; k < W; k++) {
+                int wc = wall[k];
+                int a0 = e.aCount();
+                long ns0 = System.nanoTime();
+                SealEngine.BatchResult br = e.applyChanges(List.of(EngineChange.barrier(xof(meta, wc), yof(meta, wc), zof(meta, wc))));
+                long ns = System.nanoTime() - ns0;
+                cut[g.local(wc % g.dim, (wc / g.dim) / g.dim, (wc / g.dim) % g.dim)] = true;
+                s.step(section, g.name, g.label, "necksplit_perblock_cut", "ordered", cycle, k,
+                        (k == W - 1) ? "closing" : "", 1, ns, a0, br, "necksplit_perblock_cut/" + g.name, null);
+                if (br.removedA != 1 || br.addedA != 0) s.fail("grape neck cut step counters " + g.name + " cycle=" + cycle + " k=" + k);
+                int placed = k + 1;
+                if (placed == W - 1 || placed == W) {
+                    checkGrape(s, section, meta, "necksplit_perblock_cut", "checkpoint", cycle, e, g, cut,
+                            cycle == 0 && placed == W, "placed=" + placed + "/" + W);
+                }
+            }
+            SealEngine.BatchResult od = op(s, section, meta, "neck_door_open", "neck_door_open", "single", cycle, 0, 1, false, e,
+                    List.of(EngineChange.passable(doorX, doorY, doorZ)), "neck_door_open/" + g.name, "open 1-cell door in the neck cross-section");
+            cut[g.local(doorX, doorY, doorZ)] = false;
+            s.expect(od.addedA == 1 && od.merges >= 1, "grape neck door open counters " + g.name + " addedA=" + od.addedA + " merges=" + od.merges);
+            checkGrape(s, section, meta, "neck_door_open", "door_open_check", cycle, e, g, cut, false, "neck door open");
+            SealEngine.BatchResult cd = op(s, section, meta, "neck_door_close", "neck_door_close", "single", cycle, 0, 1, false, e,
+                    List.of(EngineChange.barrier(doorX, doorY, doorZ)), "neck_door_close/" + g.name, "close 1-cell neck door -> re-split");
+            cut[g.local(doorX, doorY, doorZ)] = true;
+            s.expect(cd.removedA == 1 && cd.splits >= 1, "grape neck door close counters " + g.name + " removedA=" + cd.removedA + " splits=" + cd.splits);
+            checkGrape(s, section, meta, "neck_door_close", "door_close_check", cycle, e, g, cut, false, "neck door close");
+            for (int k = W - 1; k >= 0; k--) {
+                int wc = wall[k];
+                int a0 = e.aCount();
+                long ns0 = System.nanoTime();
+                SealEngine.BatchResult br = e.applyChanges(List.of(EngineChange.passable(xof(meta, wc), yof(meta, wc), zof(meta, wc))));
+                long ns = System.nanoTime() - ns0;
+                cut[g.local(wc % g.dim, (wc / g.dim) / g.dim, (wc / g.dim) % g.dim)] = false;
+                int removedCount = W - k;
+                s.step(section, g.name, g.label, "necksplit_perblock_restore", "ordered", cycle, removedCount - 1,
+                        (k == 0) ? "closing" : "", 1, ns, a0, br, "necksplit_perblock_restore/" + g.name, null);
+                if (br.addedA != 1 || br.removedA != 0 || br.splits != 0) s.fail("grape neck restore step counters " + g.name + " cycle=" + cycle + " k=" + k);
+            }
+            checkGrape(s, section, meta, "necksplit_perblock_restore", "restore_check", cycle, e, g, cut,
+                    cycle == 0 || cycle == cycles - 1, "neck restored cycle " + cycle);
+        }
+        // ---- batch neck cut/restore (same engine; each restore returns to baseline) ----
+        int batchCycles = 5;
+        for (int cycle = 0; cycle < batchCycles; cycle++) {
+            boolean[] cut = g.newCut();
+            List<EngineChange> cs = new ArrayList<>(W);
+            for (int wc : wall) cs.add(EngineChange.barrier(xof(meta, wc), yof(meta, wc), zof(meta, wc)));
+            SealEngine.BatchResult bc = op(s, section, meta, "necksplit_batch_cut", "necksplit_batch_cut", "batch", cycle, 0, W, false, e, cs,
+                    "necksplit_batch_cut/" + g.name, "cut whole neck cross-section in one batch");
+            for (int wc : wall) cut[g.local(wc % g.dim, (wc / g.dim) / g.dim, (wc / g.dim) % g.dim)] = true;
+            s.expect(bc.removedA == W && bc.splits >= 1, "grape batch cut counters " + g.name + " removedA=" + bc.removedA + " splits=" + bc.splits);
+            checkGrape(s, section, meta, "necksplit_batch_cut", "split_check", cycle, e, g, cut, cycle == 0, "batch neck cut");
+            List<EngineChange> back = new ArrayList<>(W);
+            for (int wc : wall) back.add(EngineChange.passable(xof(meta, wc), yof(meta, wc), zof(meta, wc)));
+            SealEngine.BatchResult r = op(s, section, meta, "necksplit_batch_restore", "necksplit_batch_restore", "batch", cycle, 0, W, false, e, back,
+                    "necksplit_batch_restore/" + g.name, "restore whole neck cross-section in one batch");
+            for (int wc : wall) cut[g.local(wc % g.dim, (wc / g.dim) / g.dim, (wc / g.dim) % g.dim)] = false;
+            s.expect(r.addedA == W && r.groupsAfter == meta.baseSizes.length && r.aAfter == g.a0, "grape batch restore counters " + g.name);
+            checkGrape(s, section, meta, "necksplit_batch_restore", "restore_check", cycle, e, g, cut, cycle == 0, "batch neck restore");
+        }
+        // ---- per-block carve / fill of ONE ball (r=12, 7,238 cells) in an all-BARRIER world ----
+        int r = def.ballR;
+        int bx = def.sacX[0] + def.ballOff[0][0], by = def.sacY[0] + def.ballOff[0][1], bz = def.sacZ[0] + def.ballOff[0][2];
+        int minX = bx - r, minY = by - r, minZ = bz - r;
+        int sw = 2 * r + 1, shh = 2 * r + 1, sd = 2 * r + 1;
+        boolean[] ballCarved = new boolean[sw * shh * sd];
+        List<Integer> ballCells = new ArrayList<>();
+        for (int z = minZ; z <= bz + r; z++) for (int y = minY; y <= by + r; y++) for (int x = minX; x <= bx + r; x++) {
+            int dx = x - bx, dy = y - by, dz = z - bz;
+            if (dx * dx + dy * dy + dz * dz <= r * r) {
+                ballCarved[((y - minY) * sd + (z - minZ)) * sw + (x - minX)] = true;
+                ballCells.add((y * g.dim + z) * g.dim + x);
+            }
+        }
+        int ballA0 = ballCells.size();
+        Grape ballG = new Grape(g.name, g.label, g.dim, minX, minY, minZ, sw, shh, sd, ballCarved,
+                ballCells.stream().mapToInt(Integer::intValue).toArray(), ballA0);
+        System.out.println("  [grape] " + g.name + " per-block carve unit: 1 ball r=" + r + " cells=" + ballA0 + " at (" + bx + "," + by + "," + bz + ")");
+        BinaryStarMap empty = new BinaryStarMap(g.dim, g.dim, g.dim);
+        empty.resetAllBarrier();
+        SealEngine ce = new SealEngine(empty);
+        ce.rebuildIndexFromMap();
+        boolean[] cut = ballG.newCut();
+        Arrays.fill(cut, true); // not carved yet
+        s.expect(ce.aCount() == 0, "grape ball carve start A=" + ce.aCount());
+        int total = ballCells.size();
+        int[] order = new int[total];
+        for (int i = 0; i < total; i++) order[i] = i;
+        Random rnd = new Random(0x6EA9E000L + g.name.hashCode());
+        shuffle(order, rnd);
+        for (int k = 0; k < total; k++) {
+            int c = ballCells.get(order[k]);
+            int a0 = ce.aCount();
+            long ns0 = System.nanoTime();
+            SealEngine.BatchResult br = ce.applyChanges(List.of(EngineChange.passable(xof(meta, c), yof(meta, c), zof(meta, c))));
+            long ns = System.nanoTime() - ns0;
+            cut[ballG.local(c % g.dim, (c / g.dim) / g.dim, (c / g.dim) % g.dim)] = false;
+            s.step(section, g.name, g.label, "grape_ball_build", "random", 0, k, "", 1, ns, a0, br, "grape_ball_build/" + g.name, null);
+            int placed = k + 1;
+            if (placed == total / 4 || placed == total / 2 || placed == 3 * total / 4 || placed == total) {
+                checkGrape(s, section, meta, "grape_ball_build", "checkpoint", 0, ce, ballG, cut, placed == total, "placed=" + placed + "/" + total + " random per-block carve of one ball");
+            }
+        }
+        s.expect(ce.aCount() == ballA0 && ce.activeGroups() == 1, "grape ball build final A=" + ce.aCount() + " groups=" + ce.activeGroups());
+        for (int k = total - 1; k >= 0; k--) {
+            int c = ballCells.get(order[k]);
+            int a0 = ce.aCount();
+            long ns0 = System.nanoTime();
+            SealEngine.BatchResult br = ce.applyChanges(List.of(EngineChange.barrier(xof(meta, c), yof(meta, c), zof(meta, c))));
+            long ns = System.nanoTime() - ns0;
+            cut[ballG.local(c % g.dim, (c / g.dim) / g.dim, (c / g.dim) % g.dim)] = true;
+            int removedCount = total - k;
+            s.step(section, g.name, g.label, "grape_ball_destroy", "reverse_random", 0, removedCount - 1, "", 1, ns, a0, br, "grape_ball_destroy/" + g.name, null);
+            if (removedCount == total / 4 || removedCount == total / 2 || removedCount == 3 * total / 4 || removedCount == total) {
+                checkGrape(s, section, meta, "grape_ball_destroy", "checkpoint", 0, ce, ballG, cut, removedCount == total, "removed=" + removedCount + "/" + total + " per-block fill of one ball");
+            }
+        }
+        s.expect(ce.aCount() == 0 && ce.activeGroups() == 0, "grape ball destroy final A=" + ce.aCount() + " groups=" + ce.activeGroups());
+        System.out.println("  [grape] " + g.name + " per-block carve/fill done; A=" + ce.aCount());
+    }

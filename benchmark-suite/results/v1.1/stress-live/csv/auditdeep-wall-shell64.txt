@@ -1,0 +1,2 @@
+label=wall-shell64 completed=true wallMs=1142 polls=3 statusCallMs[p50=204 p95=567 max=567]
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH

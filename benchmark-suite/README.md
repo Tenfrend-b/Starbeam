@@ -112,19 +112,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File harness\run.ps1 -Engines sta
 
 **Paper + Starbeam live**
 
-- 目录 `servers/paper-starbeam`：`paper-1.20.1-196.jar`、`plugins/Starbeam-1.0.jar`、`plugins/SBBench.jar`、`plugins/Starbeam/config.yml`（区域 `bench` 224×320×224、`barrier-list: [GLASS]`）。启动（JDK 17）：`java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`。RCON 25578 / `starbeam-bench-paper`。  
+- 目录 `servers/paper-starbeam`：`paper-1.20.1-196.jar`、`plugins/Starbeam-1.0.jar`、`plugins/SBBench.jar`、`plugins/Starbeam/config.yml`（区域 `bench` 224×320×224、`barrier-list: [GLASS]`）。启动（JDK 17）：`java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`。RCON 25578 / `<redacted-local-test-password>`。  
 - RCON `sbbench run box5,box10,box16,box18,net4,dumbbell,hall_x,hall_y,hall_z,shell64,shell128,shell200`。SBBench 源码在 `servers/paper-starbeam/bridge-src/`；结果写 `plugins/SBBench/live-results.csv`（已复制到 `results/live/paper-live-run1.csv`）。  
 - 注意：`shell200` 在本环境 2 GB 下失败；详见 LIVE_FINDINGS。
 
 **Fabric GC5 live**
 
-- 目录 `servers/fabric-gc5`（Fabric Loader 0.16.14、Fabric API 0.116.19、GC5 5.0.0-prealpha+733、Spark；JDK 21）。`java -Xms1G -Xmx2G -jar fabric-server.jar nogui`；游戏端口 25569，RCON 25576 / `starbeam-bench-gc5`。  
+- 目录 `servers/fabric-gc5`（Fabric Loader 0.16.14、Fabric API 0.116.19、GC5 5.0.0-prealpha+733、Spark；JDK 21）。`java -Xms1G -Xmx2G -jar fabric-server.jar nogui`；游戏端口 25569，RCON 25576 / `<redacted-local-test-password>`。  
 - 4 个 sealer 能量/氧气 NBT 填法、`forceload` 与重载步骤见 `notes/live-setup.md` §3 / `results/live/LIVE_FINDINGS.md` §2。测试完记得 `stop`。  
 - 2026-12-20 收尾时全部服务端已停止，`Get-Process java` 为空。
 
 **Forge Northstar live**
 
-- 目录 `servers/forge-northstar`：`powershell -ExecutionPolicy Bypass -File .\start-forge.ps1`（Forge 47.4.0 + Create 6.0.8 + GeckoLib 4.8.6 + Northstar 0.6.6 + Spark；JDK 17；游戏 25567 / RCON 25577 / `starbeam-bench-northstar`）。  
+- 目录 `servers/forge-northstar`：`powershell -ExecutionPolicy Bypass -File .\start-forge.ps1`（Forge 47.4.0 + Create 6.0.8 + GeckoLib 4.8.6 + Northstar 0.6.6 + Spark；JDK 17；游戏 25567 / RCON 25577 / `<redacted-local-test-password>`）。  
 - sealer 触发配方与 `forceload`/`data merge` 坑见 `notes/live-setup.md` §4。本轮未取得活跃扫描数据。
 
 ## 校验与诚实边界（必须一起引用）

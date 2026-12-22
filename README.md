@@ -259,14 +259,14 @@ policy:
 - **A+ 路径**的合并与整墙恢复便宜：门洞打开 0.108 ms、整墙恢复 30.2 ms（`stress_shell200_wall_restore`，n=6）、单格 A+1 0.011 ms。`shell200` 逐块拆墙累计 526.6 ms，但 39,204 步全程 `splits=0`、`flood=0`（全部是 A+1/合并）；耗时来自少量 A+ 合并长尾：最大单步 124.4 ms，最慢 10 步合计 153.4 ms（占累计 29%），单步 p50 只有 0.0079 ms。`shell128` 单格 A+1 与外壳破口补回仍有残余，绝对值在亚毫秒到毫秒级。
 - **在群中随机放置方块**：32³ 方盒 1,500 步总 7.28 ms、单步 p50 0.0036 ms；64³ 空壳 600 步总 6.19 ms、单步 p50 0.0083 ms。
 - **代价随结构变化**：小群、碎片页、长细通道与随机逐块拆外壳更贵；`shell200` 逐块外壳拆、长细 1 格通道与分散多洞尚无正式测量。详见 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
-- **Paper 实机**的数字是另一套口径，包含搭房、事件、调度与等待。第二轮高负载压测（Paper 1.20.1 / JDK 17 / 2 GB heap）在 395,288 B / `F910CD9E…` 构建上完成；该构建与当前发布 jar 的 `SealEngine` 源码同为 `31E58568…`，但当前 422,399 B 发布 jar 未重跑该压测。详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)：17 个形状全部通过；边长 200 格空壳整房建立与清空约 24.4 s 与 19.4 s；180 秒每 tick 高频编辑共 3,617 次操作 / 1,851,904 次改动，pending 峰值 39,203（队列保持 0/1024，accepted 仅新增 25 批，drain 18.4 s），0 watchdog、oracle 全部通过。第一轮 live smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)。
+- **Paper 实机**的数字是另一套口径，包含搭房、事件、调度与等待。第二轮高负载压测（Paper 1.20.1 / JDK 17 / 2 GB heap）在 395,288 B / `F910CD9E…` 构建上完成；该构建与当前发布 jar 的 `SealEngine` 源码同为 `31E58568…`，但当前 422,399 B 发布 jar 未重跑该压测。详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)：17 个形状全部通过；边长 200 格空壳整房建立与清空约 24.4 s 与 19.4 s；180 秒每 tick 高频编辑共 3,617 次操作 / 1,851,904 次改动，pending 峰值 39,203（队列保持 0/1024，accepted 仅新增 25 批，drain 18.4 s），0 watchdog、oracle 全部通过。第一轮 live smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)。
 - **独立复核**：最终引擎全量 247.9 s，21,066 行 CSV 记录（16,668 条操作、3,753 条检查、477 条汇总及 144 条基线与 24 条环境行）、517,100 个逐块步骤、3,753 条检查记录；`verify()` 833 次全部通过，引擎 oracle 138 次全部一致，独立 oracle 3,746 次全部一致，0 failure。
 
 ---
 
 ## 与太空模组的气密与氧气算法对比
 
-完整模组数据与最小上限矩阵见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。
+完整模组数据与最小上限矩阵见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md)。
 
 ### 工作原理的区别
 
@@ -289,7 +289,7 @@ Starbeam 的工作原理与其他插件不同：它先**寻找可能成为气密
 - **可编程与可扩展**：Paper 插件 API、平台宿主 API、多区域、归档、接管 oracle、可视化、审计与逐次追踪；不局限于氧气机器。
 - **空闲成本**：设计上没有改动时不安排周期重扫；本轮未单独测空闲 CPU，不能据此给出空闲开销数字。星图、群索引与页内结构常驻内存，会增大内存占用。
 
-模组侧数据与完整对照见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。
+模组侧数据与完整对照见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md)。
 
 ### 边界与模组更直接的地方
 
@@ -355,7 +355,7 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 - 每区域只有一个写者 worker；多区域可以并行，单区域内部串行。
 - 跨区域边界的连通空间不会合并到同一群。
 - **剩余性能成本**：整墙批量构建由放置扫描主导；`shell200` 逐块拆墙累计 526.6 ms，重尾来自少量 A+ 合并/块重归属步骤（max 124.4 ms；`splits=0`、`flood=0`、`merges=39,205`）；`shell128` 单格 A+1、外壳破口补回与逐块外壳搭仍有残余；整面、整行与随机批砌墙在并发运行中绝对数偏高；碎片页、小群、长细通道与随机逐块拆外壳更贵。`shell200` 逐块外壳拆、长细 1 格通道、分散多洞与 2 GB 下整墙大群分裂内存尚无正式测量。详见 [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) 与 [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md) §11。
-- **验证范围**：当前反应堆自动测试 213 个全部通过（core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33）；standalone smoke 38/38、17 几何与 R512 均由最终引擎重跑；Paper 第一轮 live smoke 通过 selftest 8/8、auditdeep 与 pause+notify 合并测试；第二轮高负载压测在 395,288 B / `F910CD9E…` 构建（19:55，Paper 诊断修复版）上完成，详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)。该构建与当前发布 jar（422,399 B / `68C26293…`）的 `SealEngine` 源码同为 `31E58568…`；当前 jar 未重跑该 Paper 压测。
+- **验证范围**：当前反应堆自动测试 213 个全部通过（core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33）；standalone smoke 38/38、17 几何与 R512 均由最终引擎重跑；Paper 第一轮 live smoke 通过 selftest 8/8、auditdeep 与 pause+notify 合并测试；第二轮高负载压测在 395,288 B / `F910CD9E…` 构建（19:55，Paper 诊断修复版）上完成，详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)。该构建与当前发布 jar（422,399 B / `68C26293…`）的 `SealEngine` 源码同为 `31E58568…`；当前 jar 未重跑该 Paper 压测。
 - **尚未覆盖**：v1→v2 群存档离线迁移工具未实现；`TOPOLOGY_PENDING` 与 `BOUNDARY_PENDING` 未启用；1×1 细管阵列耗时仅做页统计；模组侧室内单格、整墙与门洞没有 harness 场景。
 - **多语言与界面**：`zh-CN`、`zh-TW`、`en` 三份预设；底层调试、基准、`selftest`、`audit`、`glass` 的技术输出保持英文技术字段。
 - `PENDING` 原因名仍为既有集合，如 `STALE_REVISION`；插件尚未提交的世界改动不在 accepted revision 内；查询按已发布 revision 返回。
@@ -377,10 +377,13 @@ Starbeam 与太空模组各有职责：模组通常解决带机器、带玩法�
 ```text
 starbeam/
 ├── README.md / README.en.md                       # 简体中文 / English
-├── GUIDE.md / MAINTAINING.md / IMPLEMENTATION.md / CHANGELOG.zh-CN.md + CHANGELOG.en.md（双语；CHANGELOG.md 为语言索引）
-├── GLASS_HOUSE_AUDIT.md / SHAPE_BENCH.md          # 1.0 时期实测与审计记录
-├── LICENSE / THIRD_PARTY_NOTICES.md
-├── benchmarks/                                    # 1.0 原始数据与复现说明；1.1 数据在 benchmark-suite/results/v1.1
+├── GUIDE.md / GUIDE.en.md；MAINTAINING.md / MAINTAINING.en.md；IMPLEMENTATION.md / IMPLEMENTATION.en.md（中英双语）
+├── GLASS_HOUSE_AUDIT.md / .en.md；SHAPE_BENCH.md / .en.md   # 中英双语，1.0 时期实测与审计记录
+├── CHANGELOG.zh-CN.md + CHANGELOG.en.md（CHANGELOG.md 为语言索引）
+├── CONTRIBUTING.md / .zh-CN.md；SECURITY.md / .zh-CN.md；THIRD_PARTY_NOTICES.md / .zh-CN.md
+├── LICENSE
+├── benchmarks/                                    # 1.0 原始数据与复现说明（中英双语 README）
+├── benchmark-suite/                               # 第二轮报告、聚合表、完整原始数据/日志/探针源码（入口 results/RAW_DATA.zh-CN.md）与复跑脚本
 ├── dist/Starbeam-1.1.jar + Starbeam-1.1-standalone.jar + Starbeam-1.0.jar + SHA256SUMS.txt
 ├── docs/                                          # 设计、算法与审计：10、11、12、ADR-010；00–07 为早期设计记录
 ├── tools/rcon.py                                  # 本地 RCON 工具，凭据仅从环境变量读取
@@ -403,16 +406,19 @@ mvn -o -q clean package                        # clean build；产物 target/ �
 - **当前版本 1.1**：`plugin.yml` 与全部 pom 模块为 1.1；引擎源码 `SealEngine.java` SHA256 `31E585687CEB82BD69CDE2E840C839E3CF665F5AB06F458DFB472CE5CC91D206`。
 - **发布产物**：`dist/Starbeam-1.1.jar`，422,399 B，SHA256 `68C26293018AEC5240709F4DAACE26B4DF84FEE5ED94EFACCAA2B2F3D39DFB8D`；无服务端宿主 [dist/Starbeam-1.1-standalone.jar](dist/Starbeam-1.1-standalone.jar)，381,733 B，SHA256 `C85D464C5EEBAF8449BE631A9711D4A0642B6304D445EDB744264A9C5E909747`。构建产物位于各自 `target/`，与 `dist/` 同源；`dist/SHA256SUMS.txt` 列出校验值，`dist/Starbeam-1.0.jar` 为历史归档。
 - **模块共 8 个**：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`、`starbeam-platform`。
-- **无服务端宿主**：`java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`。`serve` 提供交互式场景命令；`run` 执行脚本；`extreme` 运行 R512 圆环，仅在 standalone 中提供。详见 [starbeam-standalone/README.md](starbeam-standalone/README.md)。
-- **基准入口**：`dev.starbeam.engine.bench.EngineBench`、`ShapeBench`；第二轮报告、逐系列聚合/生命周期数据与探针入口说明在 `benchmark-suite/results/v1.1/`。完整探针源码与逐操作/逐步骤 raw CSV 位于本地 `benchmark-suite` 工作副本；当前仓库提交的是报告与聚合数据（来源边界见 [PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md) §4）。结果速查见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)，逐形状分位见 `bench-round2/ROUND2_NEW_TABLES.md`。
-- 发布与版本流程见 [MAINTAINING.md](MAINTAINING.md)；变更记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)；贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题见 [SECURITY.md](SECURITY.md)。CI 在 push/PR 上运行 `mvn -B test` 并上传插件 jar。
+- **无服务端宿主**：`java -jar dist/Starbeam-1.1-standalone.jar smoke|bench|geometries|extreme|serve|run`。`serve` 提供交互式场景命令；`run` 执行脚本；`extreme` 运行 R512 圆环，仅在 standalone 中提供。详见 [starbeam-standalone/README.md](starbeam-standalone/README.zh-CN.md)。
+- **基准入口**：`dev.starbeam.engine.bench.EngineBench`、`ShapeBench`；第二轮报告、逐系列聚合/生命周期数据与探针入口说明在 `benchmark-suite/results/v1.1/`。探针源码、逐操作/逐步骤 raw CSV、运行日志与脚本现已随仓库提交（大型 CSV 无损压缩为 `.csv.gz`）；逐文件清单、SHA-256 与校验/还原方法见 [RAW_DATA.zh-CN.md](benchmark-suite/results/RAW_DATA.zh-CN.md)，可运行 `python benchmark-suite/results/verify_raw_data.py` 校验。来源边界与审计口径见 [PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md) §4。结果速查见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)，逐形状分位见 `bench-round2/ROUND2_NEW_TABLES.md`。
+- 发布与版本流程见 [MAINTAINING.md](MAINTAINING.md)；变更记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)；贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.zh-CN.md)；安全问题见 [SECURITY.md](SECURITY.zh-CN.md)。CI 在 push/PR 上运行 `mvn -B test` 并上传插件 jar。
 
 ---
 
 ## 文档地图
 
+下表与正文直接引用的文档均提供中文版和英文版；每篇顶部可切换语言，各语言版本的链接指向同语言的子文档。多数文档以 `*.md` 为中文、`*.en.md` 为英文；原文为英文的报告以 `*.md` 为英文、`*.zh-CN.md` 为中文。
+
 | 想了解 | 读这里 |
 |---|---|
+| 原始基准数据、逐文件 SHA-256、校验/还原脚本与运行日志 | [RAW_DATA.zh-CN.md](benchmark-suite/results/RAW_DATA.zh-CN.md) |
 | 当前版本速查与大跨度性能数据 | [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md) |
 | 第二轮完整基准、A/B、逐块分位与限制 | [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md) |
 | 玩家、服主、开发者使用说明 | [GUIDE.md](GUIDE.md) |
@@ -421,13 +427,13 @@ mvn -o -q clean package                        # clean build；产物 target/ �
 | 第二轮算法：路径 B、快否定、A+ 增量更新 | [docs/12-round2-algorithms.md](docs/12-round2-algorithms.md) |
 | 迁移、兼容与待实测登记 | [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md) |
 | 实现、不变量与维护流程 | [IMPLEMENTATION.md](IMPLEMENTATION.md)、[MAINTAINING.md](MAINTAINING.md) |
-| 无服务端宿主、R512、场景命令 | [starbeam-standalone/README.md](starbeam-standalone/README.md)、`starbeam-standalone/results/` |
-| 模组最小上限矩阵 17×4 | [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md) |
+| 无服务端宿主、R512、场景命令 | [starbeam-standalone/README.md](starbeam-standalone/README.zh-CN.md)、`starbeam-standalone/results/` |
+| 模组最小上限矩阵 17×4 | [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md) |
 | 几何探针与页拓扑统计 | [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md) |
-| Paper 实机记录 | [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)、[stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md) |
+| Paper 实机记录 | [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)、[stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md) |
 | 版本历史与升级提示 | [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md) |
 | 太空模组对比的审计记录 | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
-| 1.0 时期历史记录 | [SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)、[benchmarks/](benchmarks/README.md) |
+| 1.0 时期历史记录 | [SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)、[benchmarks/](benchmarks/README.zh-CN.md) |
 
 ---
 
@@ -436,15 +442,15 @@ mvn -o -q clean package                        # clean build；产物 target/ �
 - Starbeam 源码与文档采用 **GNU GPL v3.0 or later**，即 `GPL-3.0-or-later`；见 [LICENSE](LICENSE)。Copyright (C) 2026 Tenfrend_b and Starbeam contributors。
 - 选择该许可的背景：Paper 与 Paper API 为 GPL-3.0；CoreProtect 为 Artistic-2.0，BentoBox 为 EPL-2.0。后两者以编译期 `provided`、不打包、不修改的方式可选集成，符合 GPL-3.0-or-later 的使用方式。
 - 仓库不包含第三方 jar。Maven 从 [PaperMC](https://repo.papermc.io/repository/maven-public/)、[CodeMC BentoBox](https://repo.codemc.io/repository/bentoboxworld/) 与 [PlayPro CoreProtect](https://maven.playpro.com) 解析依赖。
-- 完整的第三方组件、许可证链接与太空模组审计引用见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。BentoBox、BSkyBlock、CoreProtect、Paper、FAWE、WorldEdit、PlaceholderAPI、LuckPerms、Vault、EssentialsX、Chunky、spark、Oxygen System、Cosmonautics、Towny、GriefPrevention、Lands、Residence、Slimefun 等名称属于各自作者或项目；Starbeam 与它们没有隶属或背书关系。
+- 完整的第三方组件、许可证链接与太空模组审计引用见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.zh-CN.md)。BentoBox、BSkyBlock、CoreProtect、Paper、FAWE、WorldEdit、PlaceholderAPI、LuckPerms、Vault、EssentialsX、Chunky、spark、Oxygen System、Cosmonautics、Towny、GriefPrevention、Lands、Residence、Slimefun 等名称属于各自作者或项目；Starbeam 与它们没有隶属或背书关系。
 - 太空模组对比基于各项目公开源码的静态审计；未复制或再许可其代码。固定 commit 与源码引用见 [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md)。
 
 ---
 
 ## 反馈与交流
 
-- 使用中遇到的问题、可复现的配置与日志、文档修正或代码改动，可以通过 Issue 或 Pull Request 提出；提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- 安全相关问题请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开包含利用细节的 Issue。
+- 使用中遇到的问题、可复现的配置与日志、文档修正或代码改动，可以通过 Issue 或 Pull Request 提出；提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.zh-CN.md)。
+- 安全相关问题请按 [SECURITY.md](SECURITY.zh-CN.md) 私下报告，不要公开包含利用细节的 Issue。
 - 项目作者：Tenfrend_b。当前版本 **1.1**。
 
 ---

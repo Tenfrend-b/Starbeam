@@ -1,3 +1,5 @@
+[简体中文](REPORT.zh-CN.md) | **English**
+
 # Minimal-cap mod coverage — all 17 geometries and edit scenarios
 
 **Starbeam 1.1 scenario comparison · mod (`gc5`, `northstar`, `adastra`, `beyondoxygen`) minimal-cap gaps**  

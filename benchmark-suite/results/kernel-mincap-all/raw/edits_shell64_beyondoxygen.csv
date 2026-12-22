@@ -1,0 +1,199 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+beyondoxygen,shell64,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,0,1,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,1,2,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,2,3,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,3,4,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,4,5,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,5,6,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,6,7,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,7,8,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,8,9,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,9,10,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,10,11,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,11,12,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,12,13,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,13,14,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,14,15,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,15,16,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,16,17,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,17,18,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,18,19,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,2,19,20,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,toggle_1,,main,1,0,1,1,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,toggle_1,,main,1,1,2,1,107.529600,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,2,3,1,92.729500,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,3,4,1,147.324800,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,4,5,1,111.835600,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,5,6,1,138.093800,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,6,7,1,115.158000,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,7,8,1,147.980100,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,8,9,1,133.623100,1,1,0,,,238327,8,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,9,10,1,153.336900,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,10,11,1,66.476800,1,1,0,,,238327,10,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,11,12,1,99.561000,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,12,13,1,58.699600,1,1,0,,,238327,12,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,13,14,1,83.776000,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,14,15,1,73.207800,1,1,0,,,238327,14,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,15,16,1,171.008400,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,16,17,1,94.057000,1,1,0,,,238327,16,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,17,18,1,108.559500,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,1,18,19,1,100.307000,1,1,0,,,238327,18,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,1,19,20,1,67.821300,0,0,1,,,242424,19,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,settle,1,20,21,0,61.920500,1,1,0,,,238327,20,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,0,1,1,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,toggle_1,,main,2,1,2,1,66.864100,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,2,3,1,63.015100,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,3,4,1,92.291300,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,4,5,1,56.766000,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,5,6,1,94.726300,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,6,7,1,85.548900,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,7,8,1,105.904800,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,8,9,1,100.544900,1,1,0,,,238327,8,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,9,10,1,112.910000,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,10,11,1,61.280000,1,1,0,,,238327,10,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,11,12,1,92.300100,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,12,13,1,67.058200,1,1,0,,,238327,12,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,13,14,1,87.845400,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,14,15,1,117.223700,1,1,0,,,238327,14,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,15,16,1,100.510300,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,16,17,1,89.192100,1,1,0,,,238327,16,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,17,18,1,101.869300,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,main,2,18,19,1,101.000900,1,1,0,,,238327,18,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,toggle_1,,main,2,19,20,1,67.666700,0,0,1,,,242424,19,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,toggle_1,,settle,2,20,21,0,62.202400,1,1,0,,,238327,20,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,1,0,1,64,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_wall,K=64,main,1,1,2,64,69.653500,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,main,1,2,3,64,59.055500,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,1,3,4,64,88.772900,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,main,1,4,5,64,57.616500,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,1,5,6,64,89.200900,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,settle,1,6,7,0,84.269500,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,2,0,1,64,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_wall,K=64,main,2,1,2,64,67.772000,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,main,2,2,3,64,57.346400,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,2,3,4,64,86.870600,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,main,2,4,5,64,73.207900,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=64,main,2,5,6,64,97.563500,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=64,settle,2,6,7,0,78.373800,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,1,0,1,256,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_wall,K=256,main,1,1,2,256,70.429000,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,main,1,2,3,256,59.618800,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,1,3,4,256,86.124900,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,main,1,4,5,256,59.789000,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,1,5,6,256,93.956600,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,settle,1,6,7,0,81.050600,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,2,0,1,256,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_wall,K=256,main,2,1,2,256,68.799400,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,main,2,2,3,256,61.380300,1,1,0,,,238327,2,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,2,3,4,256,84.568100,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,main,2,4,5,256,61.538800,1,1,0,,,238327,4,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_wall,K=256,main,2,5,6,256,96.390400,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,batch_wall,K=256,settle,2,6,7,0,79.882200,1,1,0,,,238327,6,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_same_class,K=64,settle,1,1,2,0,68.522400,1,1,0,,,238327,1,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,batch_same_class,K=64,main,2,0,1,64,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_same_class,K=64,settle,2,1,2,0,64.864000,1,1,0,,,238327,1,bake,bake ok: newBlocks=238327 (< LIMIT 242424); hermetic=true
+beyondoxygen,shell64,rate_sweep,r=1,main,1,0,1,1,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,rate_sweep,r=1,main,1,1,2,1,91.218800,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,2,3,1,69.519600,0,0,1,,,242424,2,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,3,4,1,76.806200,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,4,5,1,81.544900,0,0,1,,,242424,4,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,5,6,1,101.011800,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,6,7,1,106.876900,0,0,1,,,242424,6,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,7,8,1,78.362500,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,8,9,1,75.494400,0,0,1,,,242424,8,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,9,10,1,89.717900,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,10,11,1,98.309100,0,0,1,,,242424,10,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,11,12,1,111.377900,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,12,13,1,121.397200,0,0,1,,,242424,12,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,13,14,1,78.475200,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,14,15,1,80.290200,0,0,1,,,242424,14,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,15,16,1,84.272100,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,16,17,1,84.326900,0,0,1,,,242424,16,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,17,18,1,104.719800,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,18,19,1,114.637400,0,0,1,,,242424,18,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,1,19,20,1,73.419700,0,0,1,,,242424,19,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,settle,1,20,21,0,78.758500,0,0,1,,,242424,20,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,0,1,1,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,rate_sweep,r=1,main,2,1,2,1,76.757300,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,2,3,1,83.052200,0,0,1,,,242424,2,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,3,4,1,78.578300,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,4,5,1,81.267800,0,0,1,,,242424,4,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,5,6,1,99.366500,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,6,7,1,110.862700,0,0,1,,,242424,6,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,7,8,1,95.431300,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,8,9,1,91.220900,0,0,1,,,242424,8,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,9,10,1,91.448400,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,10,11,1,91.564100,0,0,1,,,242424,10,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,11,12,1,94.255600,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,12,13,1,98.400000,0,0,1,,,242424,12,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,13,14,1,79.268500,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,14,15,1,77.704800,0,0,1,,,242424,14,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,15,16,1,93.532000,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,16,17,1,71.699700,0,0,1,,,242424,16,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,17,18,1,84.344200,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,18,19,1,109.963900,0,0,1,,,242424,18,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,main,2,19,20,1,68.643600,0,0,1,,,242424,19,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=1,settle,2,20,21,0,72.358200,0,0,1,,,242424,20,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,0,1,4,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,rate_sweep,r=4,main,1,1,2,4,108.228000,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,2,3,4,109.660500,0,0,1,,,242424,2,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,3,4,4,116.133700,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,4,5,4,134.478900,0,0,1,,,242424,4,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,5,6,4,129.891700,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,6,7,4,132.287500,0,0,1,,,242424,6,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,7,8,4,80.822600,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,8,9,4,82.110900,0,0,1,,,242424,8,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,9,10,4,119.862400,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,10,11,4,115.251700,0,0,1,,,242424,10,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,11,12,4,118.160200,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,12,13,4,124.857100,0,0,1,,,242424,12,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,13,14,4,82.043100,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,14,15,4,86.850800,0,0,1,,,242424,14,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,15,16,4,92.722200,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,16,17,4,111.581400,0,0,1,,,242424,16,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,17,18,4,115.844500,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,18,19,4,124.574600,0,0,1,,,242424,18,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,1,19,20,4,92.664000,0,0,1,,,242426,19,bake,bake failed: newBlocks=242426 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,settle,1,20,21,0,90.300300,0,0,1,,,242424,20,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,0,1,4,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,rate_sweep,r=4,main,2,1,2,4,87.964500,0,0,1,,,242424,1,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,2,3,4,105.331800,0,0,1,,,242424,2,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,3,4,4,99.962000,0,0,1,,,242424,3,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,4,5,4,98.713200,0,0,1,,,242424,4,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,5,6,4,100.280600,0,0,1,,,242424,5,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,6,7,4,134.135900,0,0,1,,,242424,6,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,7,8,4,80.634500,0,0,1,,,242424,7,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,8,9,4,99.622000,0,0,1,,,242424,8,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,9,10,4,109.388000,0,0,1,,,242424,9,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,10,11,4,111.022100,0,0,1,,,242424,10,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,11,12,4,137.698300,0,0,1,,,242424,11,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,12,13,4,138.653700,0,0,1,,,242424,12,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,13,14,4,104.014800,0,0,1,,,242424,13,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,14,15,4,120.517200,0,0,1,,,242424,14,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,15,16,4,125.642300,0,0,1,,,242424,15,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,16,17,4,122.112700,0,0,1,,,242424,16,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,17,18,4,125.909000,0,0,1,,,242424,17,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,18,19,4,137.663700,0,0,1,,,242424,18,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,main,2,19,20,4,100.510000,0,0,1,,,242426,19,bake,bake failed: newBlocks=242426 >= LIMIT 242424; hermetic=false
+beyondoxygen,shell64,rate_sweep,r=4,settle,2,20,21,0,122.777500,0,0,1,,,242424,20,bake,bake failed: newBlocks=242424 >= LIMIT 242424; hermetic=false

@@ -1,0 +1,180 @@
+geometry,phase,ops,total_ms,ops_per_s,p50_ms,p95_ms,p99_ms,max_ms,engine_ms,batches,toggles,a_cells,groups,sealed,verify_ok,note
+box5,boot,0,0.5702,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=16x16x16 barrier=150 interior=125 plugs=0 topSkin=25
+box5,build_step,150,32.1299,4668.5486,0.1787,0.3320,0.3867,0.5227,10.8632,150,150,125,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=150"
+box5,destroy_batch,1,4.6556,214.7951,0.0000,0.0000,0.0000,0.0000,3.8485,1,150,0,0,0,-1,single direct batch passable for all barrier cells; toggles=150
+box5,build_batch,1,2.6791,373.2597,0.0000,0.0000,0.0000,0.0000,1.9835,1,150,125,1,1,-1,single direct batch of 150 barrier blocks; toggles=150 A=125 groups=1
+box5,verify,1,1.2316,811.9519,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,125,1,1,1,engine.verify()+oraclePartition ok=1
+box5,query,1000,2.8957,345339.6415,0.0013,0.0058,0.0299,0.0914,0.0000,0,0,125,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box5,toggle_baseline,20,31.5800,633.3122,1.4806,2.5364,2.5428,2.5428,3.6798,20,20,125,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box5,toggle_coalesced,21,2.5216,8328.0457,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,125,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+box5,archive_save,2,89.3923,22.3733,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,125,1,1,1,groupsMs=32.59 sbmMs=56.80 groupsBytes=3623 sbmBytes=884
+box5,archive_load,2,77.0427,25.9596,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,125,1,1,1,sbmMs=36.72 groupsMs=40.32 restored=1
+box5,destroy_final,1,2.0250,493.8272,0.0000,0.0000,0.0000,0.0000,1.3132,1,150,0,0,0,-1,single direct batch passable for all barrier cells; toggles=150
+box8,boot,0,0.5556,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=16x16x16 barrier=384 interior=512 plugs=0 topSkin=64
+box8,build_step,384,39.5646,9705.6460,0.0840,0.1937,0.3019,0.6303,9.5124,384,384,512,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=384"
+box8,destroy_batch,1,2.8575,349.9563,0.0000,0.0000,0.0000,0.0000,2.0062,1,384,0,0,0,-1,single direct batch passable for all barrier cells; toggles=384
+box8,build_batch,1,2.4442,409.1318,0.0000,0.0000,0.0000,0.0000,1.8905,1,384,512,1,1,-1,single direct batch of 384 barrier blocks; toggles=384 A=512 groups=1
+box8,verify,1,1.1233,890.2341,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,512,1,1,1,engine.verify()+oraclePartition ok=1
+box8,query,1000,0.4460,2242152.4664,0.0003,0.0006,0.0013,0.0237,0.0000,0,0,512,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box8,toggle_baseline,20,31.3521,637.9158,1.2685,2.4934,2.5629,2.5629,7.8736,20,20,512,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box8,toggle_coalesced,21,5.3132,3952.4204,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,512,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=3 coalescedSubmitsDelta=1 drainTicks=4 batches=2 pending=0
+box8,archive_save,2,13.1307,152.3148,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,512,1,1,1,groupsMs=6.22 sbmMs=6.91 groupsBytes=10942 sbmBytes=884
+box8,archive_load,2,22.6592,88.2644,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,512,1,1,1,sbmMs=2.70 groupsMs=19.95 restored=1
+box8,destroy_final,1,2.5308,395.1320,0.0000,0.0000,0.0000,0.0000,1.9916,1,384,0,0,0,-1,single direct batch passable for all barrier cells; toggles=384
+box10,boot,0,0.5350,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=16x16x16 barrier=600 interior=1000 plugs=0 topSkin=100
+box10,build_step,600,54.7610,10956.7028,0.0775,0.1325,0.2567,1.5424,10.5318,600,600,1000,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=600"
+box10,destroy_batch,1,4.5717,218.7370,0.0000,0.0000,0.0000,0.0000,2.8722,1,600,0,0,0,-1,single direct batch passable for all barrier cells; toggles=600
+box10,build_batch,1,2.7810,359.5829,0.0000,0.0000,0.0000,0.0000,1.3332,1,600,1000,1,1,-1,single direct batch of 600 barrier blocks; toggles=600 A=1000 groups=1
+box10,verify,1,4.1458,241.2080,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1000,1,1,1,engine.verify()+oraclePartition ok=1
+box10,query,1000,0.5210,1919385.7965,0.0005,0.0006,0.0008,0.0384,0.0000,0,0,1000,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box10,toggle_baseline,20,33.6876,593.6903,1.4932,2.0401,4.5259,4.5259,10.1314,20,20,1000,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box10,toggle_coalesced,21,3.1608,6643.8876,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,1000,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+box10,archive_save,2,15.7656,126.8585,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1000,1,1,1,groupsMs=6.99 sbmMs=8.77 groupsBytes=19385 sbmBytes=884
+box10,archive_load,2,13.3790,149.4880,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1000,1,1,1,sbmMs=4.95 groupsMs=8.43 restored=1
+box10,destroy_final,1,4.7425,210.8593,0.0000,0.0000,0.0000,0.0000,3.4289,1,600,0,0,0,-1,single direct batch passable for all barrier cells; toggles=600
+box12,boot,0,0.8283,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=32x32x32 barrier=864 interior=1728 plugs=0 topSkin=144
+box12,build_step,864,66.9895,12897.5436,0.0649,0.1168,0.1871,0.4867,11.3808,864,864,1728,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=864"
+box12,destroy_batch,1,5.4282,184.2231,0.0000,0.0000,0.0000,0.0000,3.8733,1,864,0,0,0,-1,single direct batch passable for all barrier cells; toggles=864
+box12,build_batch,1,3.9443,253.5304,0.0000,0.0000,0.0000,0.0000,2.7989,1,864,1728,1,1,-1,single direct batch of 864 barrier blocks; toggles=864 A=1728 groups=1
+box12,verify,1,5.9266,168.7308,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1728,1,1,1,engine.verify()+oraclePartition ok=1
+box12,query,1000,0.3082,3244646.3335,0.0002,0.0003,0.0007,0.0237,0.0000,0,0,1728,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box12,toggle_baseline,20,30.2919,660.2425,1.5078,2.0225,2.4878,2.4878,4.6542,20,20,1728,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box12,toggle_coalesced,21,3.8405,5468.0380,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,1728,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+box12,archive_save,2,15.5587,128.5454,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1728,1,1,1,groupsMs=6.14 sbmMs=9.42 groupsBytes=31185 sbmBytes=912
+box12,archive_load,2,31.5899,63.3114,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1728,1,1,1,sbmMs=6.53 groupsMs=25.06 restored=1
+box12,destroy_final,1,5.3314,187.5680,0.0000,0.0000,0.0000,0.0000,4.2928,1,864,0,0,0,-1,single direct batch passable for all barrier cells; toggles=864
+box16,boot,0,0.6403,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=32x32x32 barrier=1536 interior=4096 plugs=0 topSkin=256
+box16,build_step,1536,114.6781,13394.0133,0.0654,0.1010,0.1388,0.4024,19.2326,1536,1536,4096,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=1536"
+box16,destroy_batch,1,9.4542,105.7731,0.0000,0.0000,0.0000,0.0000,8.6297,1,1536,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1536
+box16,build_batch,1,5.6239,177.8126,0.0000,0.0000,0.0000,0.0000,4.8093,1,1536,4096,1,1,-1,single direct batch of 1536 barrier blocks; toggles=1536 A=4096 groups=1
+box16,verify,1,10.7146,93.3306,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,4096,1,1,1,engine.verify()+oraclePartition ok=1
+box16,query,1000,0.2195,4555808.6560,0.0002,0.0003,0.0003,0.0046,0.0000,0,0,4096,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box16,toggle_baseline,20,29.1782,685.4432,1.0040,2.5569,3.0027,3.0027,9.9899,20,20,4096,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box16,toggle_coalesced,21,3.3500,6268.6567,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,4096,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+box16,archive_save,2,23.5991,84.7490,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,4096,1,1,1,groupsMs=14.81 sbmMs=8.79 groupsBytes=67260 sbmBytes=4608
+box16,archive_load,2,37.9540,52.6954,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,4096,1,1,1,sbmMs=7.10 groupsMs=30.86 restored=1
+box16,destroy_final,1,12.8013,78.1171,0.0000,0.0000,0.0000,0.0000,11.4918,1,1536,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1536
+box18,boot,0,0.8916,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=32x32x32 barrier=1944 interior=5832 plugs=0 topSkin=324
+box18,build_step,1944,152.0388,12786.2098,0.0690,0.1120,0.1536,0.3675,29.7596,1944,1944,5832,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=1944"
+box18,destroy_batch,1,12.8140,78.0396,0.0000,0.0000,0.0000,0.0000,10.8898,1,1944,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1944
+box18,build_batch,1,7.0601,141.6411,0.0000,0.0000,0.0000,0.0000,5.4341,1,1944,5832,1,1,-1,single direct batch of 1944 barrier blocks; toggles=1944 A=5832 groups=1
+box18,verify,1,7.9120,126.3903,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,5832,1,1,1,engine.verify()+oraclePartition ok=1
+box18,query,1000,0.4884,2047502.0475,0.0005,0.0008,0.0010,0.0068,0.0000,0,0,5832,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box18,toggle_baseline,20,29.2801,683.0578,1.0768,2.5078,2.5141,2.5141,4.4514,20,20,5832,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box18,toggle_coalesced,21,2.7062,7759.9586,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,5832,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+box18,archive_save,2,19.5625,102.2364,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,5832,1,1,1,groupsMs=8.81 sbmMs=10.76 groupsBytes=92309 sbmBytes=4608
+box18,archive_load,2,83.3583,23.9928,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,5832,1,1,1,sbmMs=10.21 groupsMs=73.15 restored=1
+box18,destroy_final,1,8.7753,113.9562,0.0000,0.0000,0.0000,0.0000,7.4065,1,1944,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1944
+box32,boot,0,0.7961,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=48x48x48 barrier=6144 interior=32768 plugs=0 topSkin=1024
+box32,build_step,6144,485.6779,12650.3594,0.0673,0.1226,0.1800,0.5823,114.7263,6144,6144,32768,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=6144"
+box32,destroy_batch,1,50.9867,19.6130,0.0000,0.0000,0.0000,0.0000,47.0174,1,6144,0,0,0,-1,single direct batch passable for all barrier cells; toggles=6144
+box32,build_batch,1,41.4887,24.1029,0.0000,0.0000,0.0000,0.0000,31.4929,1,6144,32768,1,1,-1,single direct batch of 6144 barrier blocks; toggles=6144 A=32768 groups=1
+box32,verify,1,35.5434,28.1346,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,32768,1,1,1,engine.verify()+oraclePartition ok=1
+box32,query,1000,0.8059,1240848.7405,0.0008,0.0010,0.0036,0.0273,0.0000,0,0,32768,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+box32,toggle_baseline,20,40.8397,489.7196,1.9893,3.0547,6.0109,6.0109,13.2429,20,20,32768,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+box32,toggle_coalesced,21,4.3723,4802.9641,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,32768,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=3 coalescedSubmitsDelta=1 drainTicks=4 batches=2 pending=0
+box32,archive_save,2,54.6152,36.6198,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,32768,1,1,1,groupsMs=43.39 sbmMs=11.23 groupsBytes=451412 sbmBytes=14188
+box32,archive_load,2,78.2514,25.5586,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,32768,1,1,1,sbmMs=14.17 groupsMs=64.09 restored=1
+box32,destroy_final,1,39.7330,25.1680,0.0000,0.0000,0.0000,0.0000,34.9277,1,6144,0,0,0,-1,single direct batch passable for all barrier cells; toggles=6144
+shell64,boot,0,2.0125,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=80x80x80 barrier=23064 interior=238328 plugs=0 topSkin=3844
+shell64,build_batch,1,317.2247,3.1523,0.0000,0.0000,0.0000,0.0000,296.2021,1,23064,238328,1,1,-1,single direct batch of 23064 barrier blocks; toggles=23064 A=238328 groups=1
+shell64,verify,1,165.0927,6.0572,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,238328,1,1,1,engine.verify()+oraclePartition ok=1
+shell64,query,1000,1.3187,758322.5904,0.0005,0.0005,0.0016,0.4917,0.0000,0,0,238328,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+shell64,toggle_baseline,20,53.0688,376.8693,2.0092,5.5246,6.2131,6.2131,34.3027,20,20,238328,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+shell64,toggle_coalesced,21,5.9049,3556.3684,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,238328,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=3 coalescedSubmitsDelta=1 drainTicks=4 batches=2 pending=0
+shell64,archive_save,2,137.5852,14.5364,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,238328,1,1,1,groupsMs=117.65 sbmMs=19.93 groupsBytes=2969575 sbmBytes=52596
+shell64,archive_load,2,556.7615,3.5922,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,238328,1,1,1,sbmMs=79.83 groupsMs=476.93 restored=1
+shell64,destroy_final,1,753.6536,1.3269,0.0000,0.0000,0.0000,0.0000,719.8887,1,23064,0,0,0,-1,single direct batch passable for all barrier cells; toggles=23064
+shell128,boot,0,3.2515,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=144x144x144 barrier=95256 interior=2000376 plugs=0 topSkin=15876
+shell128,build_batch,1,3725.5504,0.2684,0.0000,0.0000,0.0000,0.0000,3712.6303,1,95256,2000376,1,1,-1,single direct batch of 95256 barrier blocks; toggles=95256 A=2000376 groups=1
+shell128,query,1000,0.3353,2982403.8175,0.0003,0.0003,0.0022,0.0162,0.0000,0,0,2000376,1,1,-1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+shell128,toggle_baseline,20,56.6822,352.8445,1.9732,5.5075,5.5278,5.5278,34.7259,20,20,2000376,1,1,-1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+shell128,toggle_coalesced,21,5.1914,4045.1516,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,2000376,1,1,-1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=3 coalescedSubmitsDelta=1 drainTicks=4 batches=2 pending=0
+shell128,archive_save,2,698.1048,2.8649,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,2000376,1,1,-1,groupsMs=660.72 sbmMs=37.39 groupsBytes=24942793 sbmBytes=207076
+shell128,archive_load,2,4175.3291,0.4790,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,2000376,1,1,-1,sbmMs=376.56 groupsMs=3798.76 restored=1
+shell128,destroy_final,1,5363.9394,0.1864,0.0000,0.0000,0.0000,0.0000,5324.1079,1,95256,0,0,0,-1,single direct batch passable for all barrier cells; toggles=95256
+shell200,boot,0,1.4371,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=208x208x208 barrier=235224 interior=7762392 plugs=0 topSkin=39204
+shell200,build_batch,1,14430.6594,0.0693,0.0000,0.0000,0.0000,0.0000,14309.4479,1,235224,7762392,1,1,-1,single direct batch of 235224 barrier blocks; toggles=235224 A=7762392 groups=1
+shell200,query,1000,0.1211,8257638.3154,0.0001,0.0002,0.0004,0.0155,0.0000,0,0,7762392,1,1,-1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+shell200,toggle_baseline,20,44.2474,452.0040,1.9704,4.6284,4.9549,4.9549,21.2525,20,20,7762392,1,1,-1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+shell200,toggle_coalesced,21,5.6592,3710.7718,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,7762392,1,1,-1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=3 coalescedSubmitsDelta=1 drainTicks=4 batches=2 pending=0
+shell200,archive_save,2,1557.3047,1.2843,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,7762392,1,1,-1,groupsMs=1534.46 sbmMs=22.85 groupsBytes=101291430 sbmBytes=466388
+shell200,archive_load,2,14039.7437,0.1425,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,7762392,1,1,-1,sbmMs=1083.86 groupsMs=12955.89 restored=1
+shell200,destroy_final,1,15798.2762,0.0633,0.0000,0.0000,0.0000,0.0000,15764.3894,1,235224,0,0,0,-1,single direct batch passable for all barrier cells; toggles=235224
+hall_x,boot,0,0.5818,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=80x16x16 barrier=1862 interior=3087 plugs=0 topSkin=441
+hall_x,build_step,1862,131.0971,14203.2127,0.0555,0.0986,0.1994,2.4643,12.4213,1862,1862,3087,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=1862"
+hall_x,destroy_batch,1,5.5299,180.8351,0.0000,0.0000,0.0000,0.0000,4.9517,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+hall_x,build_batch,1,3.2736,305.4741,0.0000,0.0000,0.0000,0.0000,2.7566,1,1862,3087,1,1,-1,single direct batch of 1862 barrier blocks; toggles=1862 A=3087 groups=1
+hall_x,verify,1,1.7641,566.8613,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,engine.verify()+oraclePartition ok=1
+hall_x,query,1000,0.1011,9891196.8348,0.0001,0.0001,0.0001,0.0108,0.0000,0,0,3087,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+hall_x,toggle_baseline,20,24.7936,806.6598,1.0162,1.9900,2.0031,2.0031,1.3140,20,20,3087,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+hall_x,toggle_coalesced,21,3.7142,5653.9766,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,3087,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+hall_x,archive_save,2,14.6601,136.4247,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,groupsMs=5.57 sbmMs=9.09 groupsBytes=60081 sbmBytes=3012
+hall_x,archive_load,2,14.1753,141.0905,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,sbmMs=5.05 groupsMs=9.12 restored=1
+hall_x,destroy_final,1,5.2572,190.2153,0.0000,0.0000,0.0000,0.0000,4.7489,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+hall_y,boot,0,0.6395,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=16x80x16 barrier=1862 interior=3087 plugs=0 topSkin=49
+hall_y,build_step,1862,113.9060,16346.8123,0.0514,0.0954,0.1670,0.4467,12.6526,1862,1862,3087,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=1862"
+hall_y,destroy_batch,1,5.2692,189.7821,0.0000,0.0000,0.0000,0.0000,4.8628,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+hall_y,build_batch,1,4.4738,223.5236,0.0000,0.0000,0.0000,0.0000,4.0700,1,1862,3087,1,1,-1,single direct batch of 1862 barrier blocks; toggles=1862 A=3087 groups=1
+hall_y,verify,1,3.0735,325.3620,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,engine.verify()+oraclePartition ok=1
+hall_y,query,1000,0.1824,5482456.1404,0.0002,0.0002,0.0002,0.0011,0.0000,0,0,3087,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+hall_y,toggle_baseline,20,28.1399,710.7346,1.1543,2.5023,2.5253,2.5253,3.9403,20,20,3087,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+hall_y,toggle_coalesced,21,3.2493,6462.9305,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,3087,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+hall_y,archive_save,2,16.4226,121.7834,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,groupsMs=6.06 sbmMs=10.37 groupsBytes=60081 sbmBytes=3012
+hall_y,archive_load,2,16.3999,121.9520,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,sbmMs=3.60 groupsMs=12.80 restored=1
+hall_y,destroy_final,1,6.0920,164.1497,0.0000,0.0000,0.0000,0.0000,5.6741,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+hall_z,boot,0,0.5996,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=16x16x80 barrier=1862 interior=3087 plugs=0 topSkin=441
+hall_z,build_step,1862,124.0690,15007.7779,0.0464,0.1045,0.3033,5.1301,12.6594,1862,1862,3087,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=1862"
+hall_z,destroy_batch,1,5.6814,176.0130,0.0000,0.0000,0.0000,0.0000,5.2581,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+hall_z,build_batch,1,4.2809,233.5957,0.0000,0.0000,0.0000,0.0000,3.6613,1,1862,3087,1,1,-1,single direct batch of 1862 barrier blocks; toggles=1862 A=3087 groups=1
+hall_z,verify,1,1.7651,566.5401,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,engine.verify()+oraclePartition ok=1
+hall_z,query,1000,0.1425,7017543.8596,0.0001,0.0002,0.0002,0.0003,0.0000,0,0,3087,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+hall_z,toggle_baseline,20,27.3473,731.3336,1.0158,2.0590,2.5318,2.5318,1.3356,20,20,3087,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+hall_z,toggle_coalesced,21,3.1753,6613.5483,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,3087,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+hall_z,archive_save,2,20.7720,96.2835,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,groupsMs=5.36 sbmMs=15.42 groupsBytes=60081 sbmBytes=3012
+hall_z,archive_load,2,12.5002,159.9974,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3087,1,1,1,sbmMs=3.44 groupsMs=9.06 restored=1
+hall_z,destroy_final,1,6.9221,144.4648,0.0000,0.0000,0.0000,0.0000,6.3631,1,1862,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1862
+sphere9,boot,0,0.5935,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=32x32x32 barrier=918 interior=3071 plugs=0 topSkin=253
+sphere9,build_step,918,125.3176,7325.3877,0.0611,0.4044,1.2746,11.0200,17.8067,918,918,3071,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=918"
+sphere9,destroy_batch,1,9.7070,103.0184,0.0000,0.0000,0.0000,0.0000,9.3758,1,918,0,0,0,-1,single direct batch passable for all barrier cells; toggles=918
+sphere9,build_batch,1,6.2231,160.6916,0.0000,0.0000,0.0000,0.0000,5.9095,1,918,3071,1,1,-1,single direct batch of 918 barrier blocks; toggles=918 A=3071 groups=1
+sphere9,verify,1,2.1514,464.8136,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3071,1,1,1,engine.verify()+oraclePartition ok=1
+sphere9,query,1000,0.1861,5373455.1316,0.0002,0.0002,0.0002,0.0072,0.0000,0,0,3071,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+sphere9,toggle_baseline,20,42.7288,468.0684,1.4076,5.5375,7.5127,7.5127,7.1449,20,20,3071,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+sphere9,toggle_coalesced,21,3.2739,6414.3682,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,3071,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+sphere9,archive_save,2,21.4030,93.4448,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3071,1,1,1,groupsMs=8.67 sbmMs=12.73 groupsBytes=47987 sbmBytes=4608
+sphere9,archive_load,2,20.8188,96.0670,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,3071,1,1,1,sbmMs=8.07 groupsMs=12.75 restored=1
+sphere9,destroy_final,1,7.8853,126.8183,0.0000,0.0000,0.0000,0.0000,6.8682,1,918,0,0,0,-1,single direct batch passable for all barrier cells; toggles=918
+utube,boot,0,0.3930,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=48x48x16 barrier=912 interior=675 plugs=0 topSkin=153
+utube,build_step,912,86.7413,10514.0227,0.0665,0.1666,0.7929,1.9521,14.9903,912,912,675,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=912"
+utube,destroy_batch,1,3.3706,296.6831,0.0000,0.0000,0.0000,0.0000,3.0685,1,912,0,0,0,-1,single direct batch passable for all barrier cells; toggles=912
+utube,build_batch,1,2.9692,336.7911,0.0000,0.0000,0.0000,0.0000,2.7081,1,912,675,1,1,-1,single direct batch of 912 barrier blocks; toggles=912 A=675 groups=1
+utube,verify,1,0.5663,1765.8485,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,675,1,1,1,engine.verify()+oraclePartition ok=1
+utube,query,1000,0.2006,4985044.8654,0.0002,0.0002,0.0002,0.0171,0.0000,0,0,675,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+utube,toggle_baseline,20,28.4784,702.2866,1.0978,2.0179,2.5467,2.5467,2.8950,20,20,675,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+utube,toggle_coalesced,21,2.8558,7353.4561,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,675,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+utube,archive_save,2,16.6018,120.4689,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,675,1,1,1,groupsMs=3.92 sbmMs=12.68 groupsBytes=22096 sbmBytes=2500
+utube,archive_load,2,7.1593,279.3569,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,675,1,1,1,sbmMs=3.09 groupsMs=4.07 restored=1
+utube,destroy_final,1,5.3937,185.4015,0.0000,0.0000,0.0000,0.0000,5.0696,1,912,0,0,0,-1,single direct batch passable for all barrier cells; toggles=912
+net4,boot,0,0.3961,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=48x16x48 barrier=2208 interior=2808 plugs=0 topSkin=504
+net4,build_step,2208,168.3472,13115.7513,0.0617,0.1227,0.2450,3.1362,32.6373,2208,2208,2808,1,1,-1,"one direct batch per barrier block, order y,z,x; ops=2208"
+net4,destroy_batch,1,9.1993,108.7039,0.0000,0.0000,0.0000,0.0000,8.5085,1,2208,0,0,0,-1,single direct batch passable for all barrier cells; toggles=2208
+net4,build_batch,1,6.6024,151.4601,0.0000,0.0000,0.0000,0.0000,5.7703,1,2208,2808,1,1,-1,single direct batch of 2208 barrier blocks; toggles=2208 A=2808 groups=1
+net4,verify,1,1.3585,736.1060,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,2808,1,1,1,engine.verify()+oraclePartition ok=1
+net4,query,1000,0.1186,8431703.2040,0.0001,0.0002,0.0002,0.0006,0.0000,0,0,2808,1,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+net4,toggle_baseline,20,30.9246,646.7343,1.5424,2.3453,2.5094,2.5094,1.8432,20,20,2808,1,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+net4,toggle_coalesced,21,2.8780,7296.7338,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,2808,1,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+net4,archive_save,2,15.4487,129.4607,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,2808,1,1,1,groupsMs=5.15 sbmMs=10.30 groupsBytes=65215 sbmBytes=5140
+net4,archive_load,2,16.8707,118.5487,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,2808,1,1,1,sbmMs=5.92 groupsMs=10.95 restored=1
+net4,destroy_final,1,9.6253,103.8929,0.0000,0.0000,0.0000,0.0000,8.5622,1,2208,0,0,0,-1,single direct batch passable for all barrier cells; toggles=2208
+dumbbell,boot,0,0.4239,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,0,0,-1,-1,domain=48x16x32 barrier=1199 interior=1793 plugs=9 topSkin=275
+dumbbell,build_step,1199,86.3856,13879.6281,0.0569,0.0976,0.2663,2.1005,13.4508,1199,1199,1784,2,1,-1,"one direct batch per barrier block, order y,z,x; ops=1199"
+dumbbell,destroy_batch,1,4.3616,229.2737,0.0000,0.0000,0.0000,0.0000,4.0003,1,1199,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1199
+dumbbell,build_batch,1,2.0876,479.0190,0.0000,0.0000,0.0000,0.0000,1.8254,1,1199,1784,2,1,-1,single direct batch of 1199 barrier blocks; toggles=1199 A=1784 groups=2
+dumbbell,verify,1,0.9253,1080.7306,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1784,2,1,1,engine.verify()+oraclePartition ok=1
+dumbbell,query,1000,0.0909,11001100.1100,0.0001,0.0001,0.0001,0.0002,0.0000,0,0,1784,2,1,1,tryCurrent(local) at source -> Current SEALED; p50/p95/p99 per query
+dumbbell,toggle_baseline,20,28.2394,708.2303,1.0233,2.0960,2.5390,2.5390,1.4603,20,20,1784,2,1,1,"cycles=10 topSkin[c%n] event break/place, each tick-flushed+drained (no backlog); per-event timing; engineMs=sum(lastApplyNanos)"
+dumbbell,toggle_coalesced,21,3.3935,6188.3012,0.0000,0.0000,0.0000,0.0000,0.0000,2,20,1784,2,1,1,worker paused during burst; events=21 distinctPending=10 peakPending=10 deferredTicksDelta=2 coalescedSubmitsDelta=1 drainTicks=2 batches=2 pending=0
+dumbbell,archive_save,2,12.6367,158.2692,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1784,2,1,1,groupsMs=4.88 sbmMs=7.76 groupsBytes=40134 sbmBytes=1960
+dumbbell,archive_load,2,12.2404,163.3934,0.0000,0.0000,0.0000,0.0000,0.0000,0,0,1784,2,1,1,sbmMs=3.50 groupsMs=8.74 restored=1
+dumbbell,destroy_final,1,7.6158,131.3060,0.0000,0.0000,0.0000,0.0000,7.2181,1,1199,0,0,0,-1,single direct batch passable for all barrier cells; toggles=1199

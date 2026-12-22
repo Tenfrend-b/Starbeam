@@ -1,0 +1,26 @@
+{
+ "tag": "quick-smoke",
+ "cases": [
+  {
+   "name": "bench-quick",
+   "cmd": "sbstress bench box5,box8,box16,dumbbell 2 32",
+   "status": "DONE",
+   "elapsed_s": 3.02,
+   "marker": "bench [box5, box8, box16, dumbbell] cycles=2 batchK=32 elapsedMs=2776",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=5245 applied=5245 queue=0/1024 batches=5245 overloads=0 resyncs=0 lastApplyMs=8.769 | engine: rev=5246 groups=0 A=0 AIndex[size=0, densePages=5160, denseLookups=555199605, sparseLookups=88632331, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=729] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=5245 lastBatchMs=8.759 scanMs=1206 lastBatchAt=1970-01-01T00:00:00Z | sync: events=5245 locations=823883 sameClassIgnored=13559 toggles=810324 batches=5245 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=95256 enqueued=823883 duplicates=45309 flushes=5245 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "bench-quick.csv",
+    "tick-bench-quick.csv"
+   ]
+  }
+ ]
+}

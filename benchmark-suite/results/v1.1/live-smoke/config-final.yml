@@ -1,0 +1,36 @@
+language: en
+domain:
+  world: world
+regions:
+  mode: multi
+  preload: true
+  size-x: 224
+  size-y: 320
+  size-z: 224
+  list:
+    - id: bench
+      world: world
+      origin-x: -8
+      origin-y: -64
+      origin-z: -8
+      size-x: 224
+      size-y: 320
+      size-z: 224
+test:
+  center-x: 100
+  center-y: 100
+  center-z: 100
+policy:
+  mode: barrier-list
+  barrier-list: [GLASS]
+archive:
+  enabled: true
+  sbm-warm-load: false
+debug:
+  auto-audit: true
+  log-batches: false
+runtime:
+  queue-capacity: 1024
+  coalesce-window-ms: 250
+diagnostics:
+  track-player: ""

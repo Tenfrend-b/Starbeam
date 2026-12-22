@@ -1,0 +1,6 @@
+auditdeep response: ''
+auditdeep wall seconds: 0.00
+status polls during auditdeep: n=6
+status call_ms: min=0.5 p50=0.9 p95=2095.3 max=2095.3; polls >50ms: 1; >100ms: 1
+status fields during audit: e.g. {'ts': '2026-12-21 19:49:51.834', 'wall_ms': 37092.3, 'call_ms': 0.9, 'status': 'RUNNING', 'accepted': 2799, 'applied': 2799, 'queue': 0, 'pending': 0, 'quiescent': 'true', 'a_count': 7762392, 'groups': 1}
+watchdog 'has not responded' occurrences in whole log so far: 0

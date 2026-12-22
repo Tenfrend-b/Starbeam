@@ -1,3 +1,5 @@
+[简体中文](THIRD_PARTY_NOTICES.zh-CN.md) | **English**
+
 # Third-party notices & license choices
 
 Starbeam's own source code and documentation are licensed under **GNU GPL v3.0 or later** (`GPL-3.0-or-later`); see [LICENSE](LICENSE).  
@@ -26,7 +28,7 @@ If you fork and redistribute a modified Starbeam jar, you remain responsible for
 
 ## Algorithm comparison sources (no code copied)
 
-The space-mod comparison in [README.md](README.md) and [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) is a static source/architecture audit of separate open-source projects. Their source is not bundled or relicensed here. Pinned commits and file-level citations are in the audit appendix:
+The space-mod comparison in [README.md](README.en.md) and [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.en.md) is a static source/architecture audit of separate open-source projects. Their source is not bundled or relicensed here. Pinned commits and file-level citations are in the audit appendix:
 
 - Galacticraft (GTNH): <https://github.com/GTNewHorizons/Galacticraft>
 - Ad Astra: <https://github.com/terrarium-earth/Ad-Astra>

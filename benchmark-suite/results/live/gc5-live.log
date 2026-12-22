@@ -1,0 +1,243 @@
+[17:32:39] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.14
+[17:32:39] [main/INFO]: Loading 50 mods:
+	- fabric-api 0.116.19+1.21.1
+	   |-- fabric-api-base 0.4.42+6573ed8c19
+	   |-- fabric-api-lookup-api-v1 1.6.72+7b3d111d19
+	   |-- fabric-biome-api-v1 13.0.31+d527f9fd19
+	   |-- fabric-block-api-v1 1.1.0+0bc3503219
+	   |-- fabric-block-view-api-v2 1.0.11+ebb2264e19
+	   |-- fabric-blockrenderlayer-v1 1.1.52+0af3f5a719
+	   |-- fabric-client-tags-api-v1 1.2.1+1eb36c0719
+	   |-- fabric-command-api-v1 1.2.49+f71b366f19
+	   |-- fabric-command-api-v2 2.2.28+6ced4dd919
+	   |-- fabric-commands-v0 0.2.66+df3654b319
+	   |-- fabric-content-registries-v0 8.0.20+b559734419
+	   |-- fabric-convention-tags-v1 2.1.7+7f945d5b19
+	   |-- fabric-convention-tags-v2 2.12.0+c3656daa19
+	   |-- fabric-crash-report-info-v1 0.2.29+0af3f5a719
+	   |-- fabric-data-attachment-api-v1 1.4.8+5b36e0f719
+	   |-- fabric-data-generation-api-v1 20.3.2+7439032a19
+	   |-- fabric-dimensions-v1 4.0.1+65213ef819
+	   |-- fabric-entity-events-v1 1.8.0+2b27e0a419
+	   |-- fabric-events-interaction-v0 0.7.14+ba9dae0619
+	   |-- fabric-game-rule-api-v1 1.0.53+6ced4dd919
+	   |-- fabric-item-api-v1 11.3.1+467044f319
+	   |-- fabric-item-group-api-v1 4.1.8+def88e3a19
+	   |-- fabric-key-binding-api-v1 1.0.47+0af3f5a719
+	   |-- fabric-keybindings-v0 0.2.45+df3654b319
+	   |-- fabric-lifecycle-events-v1 2.6.0+0865547519
+	   |-- fabric-loot-api-v2 3.0.16+3f89f5a519
+	   |-- fabric-loot-api-v3 1.0.4+3f89f5a519
+	   |-- fabric-message-api-v1 6.0.14+8aaf3aca19
+	   |-- fabric-model-loading-api-v1 2.1.0+b4d813fc19
+	   |-- fabric-networking-api-v1 4.3.1+d30f6a7919
+	   |-- fabric-object-builder-api-v1 15.2.2+40875a9319
+	   |-- fabric-particles-v1 4.0.2+6573ed8c19
+	   |-- fabric-recipe-api-v1 5.0.16+2475392c19
+	   |-- fabric-registry-sync-v0 5.3.2+e3eddc2119
+	   |-- fabric-renderer-api-v1 3.4.1+b4d813fc19
+	   |-- fabric-renderer-indigo 1.7.1+c705a49c19
+	   |-- fabric-renderer-registries-v1 3.2.71+df3654b319
+	   |-- fabric-rendering-data-attachment-v1 0.3.49+73761d2e19
+	   |-- fabric-rendering-fluids-v1 3.1.6+1daea21519
+	   |-- fabric-rendering-v0 1.1.74+df3654b319
+	   |-- fabric-rendering-v1 5.2.1+f44c2eea19
+	   |-- fabric-resource-conditions-api-v1 4.4.0+7439032a19
+	   |-- fabric-resource-loader-v0 1.3.2+c57a902519
+	   |-- fabric-screen-api-v1 2.0.26+639b4c0719
+	   |-- fabric-screen-handler-api-v1 1.3.91+b559734419
+	   |-- fabric-sound-api-v1 1.0.23+6573ed8c19
+	   |-- fabric-tag-api-v1 1.3.1+1eb36c0719
+	   |-- fabric-transfer-api-v1 5.4.5+9eaf054019
+	   \-- fabric-transitive-access-wideners-v1 6.2.0+45b9699719
+	- fabricloader 0.16.14
+	   \-- mixinextras 0.4.1
+	- galacticraft 5.0.0-prealpha+733
+	   |-- badpackets 0.8.2
+	   |-- de_javagl_obj 0.4.0
+	   |-- dynamicdimensions 0.9.1+34
+	   \-- machinelib 0.7.1+159
+	        \-- team_reborn_energy 4.1.0
+	- java 21
+	- minecraft 1.21.1
+	- spark 1.10.109
+	   \-- fabric-permissions-api-v0 0.3.1
+[17:32:40] [main/INFO]: SpongePowered MIXIN Subsystem Version=0.8.7 Source=file:/C:/Users/tenfr/Documents/deepseek-harness/第四工作区/starbeam-project/benchmark-suite/servers/fabric-gc5/libraries/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar Service=Knot/Fabric Env=SERVER
+[17:32:40] [main/INFO]: Compatibility level set to JAVA_16
+[17:32:40] [main/INFO]: Compatibility level set to JAVA_21
+[17:32:41] [main/INFO]: Initializing MixinExtras via com.llamalad7.mixinextras.service.MixinExtrasServiceImpl(version=0.4.1).
+[17:32:54] [main/INFO]: API Initialization Complete. (Took 252ms).
+[17:32:54] [main/INFO]: Starting initialization.
+[17:32:56] [Worker-Main-1/INFO]: Loading cape roles...
+[17:32:56] [main/INFO]: Initialization complete. (Took 2483ms).
+[17:32:57] [main/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, name=PROD]
+[17:32:57] [Worker-Main-1/WARN]: Failed to load cape roles.
+javax.net.ssl.SSLHandshakeException: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130) ~[?:?]
+	at java.base/sun.security.ssl.TransportContext.fatal(TransportContext.java:378) ~[?:?]
+	at java.base/sun.security.ssl.TransportContext.fatal(TransportContext.java:321) ~[?:?]
+	at java.base/sun.security.ssl.TransportContext.fatal(TransportContext.java:316) ~[?:?]
+	at java.base/sun.security.ssl.CertificateMessage$T13CertificateConsumer.checkServerCerts(CertificateMessage.java:1318) ~[?:?]
+	at java.base/sun.security.ssl.CertificateMessage$T13CertificateConsumer.onConsumeCertificate(CertificateMessage.java:1195) ~[?:?]
+	at java.base/sun.security.ssl.CertificateMessage$T13CertificateConsumer.consume(CertificateMessage.java:1138) ~[?:?]
+	at java.base/sun.security.ssl.SSLHandshake.consume(SSLHandshake.java:393) ~[?:?]
+	at java.base/sun.security.ssl.HandshakeContext.dispatch(HandshakeContext.java:476) ~[?:?]
+	at java.base/sun.security.ssl.HandshakeContext.dispatch(HandshakeContext.java:447) ~[?:?]
+	at java.base/sun.security.ssl.TransportContext.dispatch(TransportContext.java:201) ~[?:?]
+	at java.base/sun.security.ssl.SSLTransport.decode(SSLTransport.java:172) ~[?:?]
+	at java.base/sun.security.ssl.SSLSocketImpl.decode(SSLSocketImpl.java:1506) ~[?:?]
+	at java.base/sun.security.ssl.SSLSocketImpl.readHandshakeRecord(SSLSocketImpl.java:1421) ~[?:?]
+	at java.base/sun.security.ssl.SSLSocketImpl.startHandshake(SSLSocketImpl.java:455) ~[?:?]
+	at java.base/sun.security.ssl.SSLSocketImpl.startHandshake(SSLSocketImpl.java:426) ~[?:?]
+	at java.base/sun.net.www.protocol.https.HttpsClient.afterConnect(HttpsClient.java:586) ~[?:?]
+	at java.base/sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.connect(AbstractDelegateHttpsURLConnection.java:187) ~[?:?]
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1678) ~[?:?]
+	at java.base/sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1602) ~[?:?]
+	at java.base/sun.net.www.protocol.https.HttpsURLConnectionImpl.getInputStream(HttpsURLConnectionImpl.java:223) ~[?:?]
+	at java.base/java.net.URL.openStream(URL.java:1325) ~[?:?]
+	at knot/org.apache.commons.io.IOUtils.toString(IOUtils.java:3239) ~[commons-io-2.15.1.jar:?]
+	at knot/org.apache.commons.io.IOUtils.toString(IOUtils.java:3214) ~[commons-io-2.15.1.jar:?]
+	at knot/org.apache.commons.io.IOUtils.toString(IOUtils.java:3330) ~[commons-io-2.15.1.jar:?]
+	at knot/dev.galacticraft.mod.misc.cape.CapesLoader.lambda$loadAsync$0(CapesLoader.java:58) ~[Galacticraft-5.0.0-prealpha+733.jar:?]
+	at java.base/java.util.concurrent.ForkJoinTask$RunnableExecuteAction.exec(ForkJoinTask.java:1423) [?:?]
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:387) [?:?]
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1312) [?:?]
+	at java.base/java.util.concurrent.ForkJoinPool.scan(ForkJoinPool.java:1843) [?:?]
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1808) [?:?]
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:188) [?:?]
+Caused by: sun.security.validator.ValidatorException: PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+	at java.base/sun.security.validator.PKIXValidator.doBuild(PKIXValidator.java:388) ~[?:?]
+	at java.base/sun.security.validator.PKIXValidator.engineValidate(PKIXValidator.java:271) ~[?:?]
+	at java.base/sun.security.validator.Validator.validate(Validator.java:256) ~[?:?]
+	at java.base/sun.security.ssl.X509TrustManagerImpl.checkTrusted(X509TrustManagerImpl.java:230) ~[?:?]
+	at java.base/sun.security.ssl.X509TrustManagerImpl.checkServerTrusted(X509TrustManagerImpl.java:132) ~[?:?]
+	at java.base/sun.security.ssl.CertificateMessage$T13CertificateConsumer.checkServerCerts(CertificateMessage.java:1302) ~[?:?]
+	... 27 more
+Caused by: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+	at java.base/sun.security.provider.certpath.SunCertPathBuilder.build(SunCertPathBuilder.java:148) ~[?:?]
+	at java.base/sun.security.provider.certpath.SunCertPathBuilder.engineBuild(SunCertPathBuilder.java:129) ~[?:?]
+	at java.base/java.security.cert.CertPathBuilder.build(CertPathBuilder.java:297) ~[?:?]
+	at java.base/sun.security.validator.PKIXValidator.doBuild(PKIXValidator.java:383) ~[?:?]
+	at java.base/sun.security.validator.PKIXValidator.engineValidate(PKIXValidator.java:271) ~[?:?]
+	at java.base/sun.security.validator.Validator.validate(Validator.java:256) ~[?:?]
+	at java.base/sun.security.ssl.X509TrustManagerImpl.checkTrusted(X509TrustManagerImpl.java:230) ~[?:?]
+	at java.base/sun.security.ssl.X509TrustManagerImpl.checkServerTrusted(X509TrustManagerImpl.java:132) ~[?:?]
+	at java.base/sun.security.ssl.CertificateMessage$T13CertificateConsumer.checkServerCerts(CertificateMessage.java:1302) ~[?:?]
+	... 27 more
+[17:33:01] [main/INFO]: Loaded 1839 recipes
+[17:33:01] [main/INFO]: Loaded 1979 advancements
+[17:33:01] [main/WARN]: Not all defined tags for registry ResourceKey[minecraft:root / minecraft:item] are present in data pack: c:ingots/bronze, c:ingots/steel
+[17:33:03] [main/INFO]: Applied 53 biome modifications to 52 of 74 new biomes in 20.43 ms
+[17:33:03] [Server thread/INFO]: Starting background profiler...
+[17:33:03] [Server thread/INFO]: The async-profiler engine is not supported for your os/arch (windows11/amd64), so the built-in Java engine will be used instead.
+[17:33:03] [Server thread/INFO]: Starting minecraft server version 1.21.1
+[17:33:03] [Server thread/INFO]: Loading properties
+[17:33:03] [Server thread/INFO]: Default game type: SURVIVAL
+[17:33:03] [Server thread/INFO]: Generating keypair
+[17:33:03] [Server thread/INFO]: Starting Minecraft server on *:25569
+[17:33:03] [Server thread/INFO]: Using default channel type
+[17:33:04] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[17:33:04] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
+[17:33:04] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[17:33:04] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[17:33:04] [Server thread/INFO]: Preparing level "world"
+[17:33:04] [Server thread/INFO]: Preparing start region for dimension minecraft:overworld
+[17:33:05] [Worker-Main-1/INFO]: Preparing spawn area: 0%
+[17:33:05] [Worker-Main-1/INFO]: Preparing spawn area: 0%
+[17:33:05] [Server thread/INFO]: Adding sealer at class_2338{x=5, y=81, z=5} in dimension minecraft:overworld
+[17:33:05] [Server thread/INFO]: Adding sealer at class_2338{x=21, y=81, z=5} in dimension minecraft:overworld
+[17:33:05] [Server thread/INFO]: Adding sealer at class_2338{x=37, y=81, z=5} in dimension minecraft:overworld
+[17:33:05] [Server thread/INFO]: Adding sealer at class_2338{x=53, y=81, z=5} in dimension minecraft:overworld
+[17:33:05] [Server thread/INFO]: Time elapsed: 771 ms
+[17:33:05] [Server thread/INFO]: Loading 0 satellites
+[17:33:05] [Server thread/INFO]: Loaded 0 dynamic dimensions
+[17:33:05] [Server thread/INFO]: Done (1.238s)! For help, type "help"
+[17:33:05] [Server thread/INFO]: Starting remote control listener
+[17:33:05] [Server thread/INFO]: Thread RCON Listener started
+[17:33:05] [Server thread/INFO]: RCON running on 0.0.0.0:25576
+[17:33:05] [Server thread/INFO]: World Save Directory: .\world\.
+[17:33:05] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:33:05] [spark-worker-pool-1-thread-1/INFO]: [⚡] spark v1.10.109
+[17:33:05] [spark-worker-pool-1-thread-1/INFO]: [⚡] Run /spark help to view usage information.
+[17:33:05] [RCON Client /127.0.0.1 #2/INFO]: Thread RCON Client /127.0.0.1 shutting down
+[17:33:14] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] TPS from last 5s, 10s, 1m, 5m, 15m:
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡]  *20.0, *20.0, *20.0, *20.0, *20.0
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] 
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] Tick durations (min/med/95%ile/max ms) from last 10s, 1m:
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡]  0.3/0.8/5.5/115.8;  0.3/0.8/5.5/115.8
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] 
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] CPU usage from last 10s, 1m, 15m:
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡]  65%, 65%, 65%  (system)
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡]  7%, 7%, 7%  (process)
+[17:33:14] [spark-worker-pool-1-thread-2/INFO]: [⚡] Generating server health report...
+[17:33:14] [spark-worker-pool-1-thread-2/INFO]: 
+> TPS from last 5s, 10s, 1m, 5m, 15m:
+    *20.0, *20.0, *20.0, *20.0, *20.0
+
+> Tick durations (min/med/95%ile/max ms) from last 10s, 1m:
+    0.3/0.8/5.5/115.8; 0.3/0.8/5.5/115.8
+
+> CPU usage from last 10s, 1m, 15m:
+    65%, 65%, 65%  (system)
+    7%, 7%, 7%  (process)
+
+> Memory usage:
+    351.4 MB / 2.0 GB   (17%)
+    [┃┃┃┃┃┃┃┃┃┃╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻]
+
+> Disk usage:
+    577.3 GB / 932.2 GB   (61%)
+    [┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃┃╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻╻]
+
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] Stopping the background profiler before starting... please wait
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] The accuracy of the output will significantly improve when the profiler is able to run for longer periods. Consider setting a timeout value over 30 seconds.
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] Starting a new profiler, please wait...
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: The async-profiler engine is not supported for your os/arch (windows11/amd64), so the built-in Java engine will be used instead.
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] Profiler is now running! (built-in java)
+[17:33:14] [spark-worker-pool-1-thread-3/INFO]: [⚡] The results will be automatically returned after the profiler has been running for 15s.
+[17:33:14] [RCON Client /127.0.0.1 #3/INFO]: Thread RCON Client /127.0.0.1 shutting down
+[17:33:29] [ForkJoinPool.commonPool-worker-1/INFO]: [⚡] The active profiler has completed! Uploading results...
+[17:33:32] [Attach Listener/INFO]: [STDERR]: WARNING: A Java agent has been loaded dynamically (C:\Users\tenfr\AppData\Local\Temp\byteBuddyAgent6198268296070454915.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[17:33:32] [ForkJoinPool.commonPool-worker-1/INFO]: If you see a warning above that says "WARNING: A Java agent has been loaded dynamically", it can be safely ignored.
+[17:33:32] [ForkJoinPool.commonPool-worker-1/INFO]: See here for more information: https://spark.lucko.me/docs/misc/Java-agent-warning
+[17:33:32] [ForkJoinPool.commonPool-worker-1/INFO]: [⚡] Profiler stopped & save complete!
+[17:33:32] [ForkJoinPool.commonPool-worker-1/INFO]: [⚡] Data has been written to: .\config\spark\profile-2026-12-20_17.33.32.sparkprofile
+[17:33:32] [ForkJoinPool.commonPool-worker-1/INFO]: [⚡] You can view the profile file using the web app @ https://spark.lucko.me/
+[17:34:02] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡] TPS from last 5s, 10s, 1m, 5m, 15m:
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡]  *20.0, *20.0, *20.0, *20.0, *20.0
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡] 
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡] Tick durations (min/med/95%ile/max ms) from last 10s, 1m:
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡]  0.2/0.2/0.6/4.0;  0.2/0.4/1.6/115.8
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡] 
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡] CPU usage from last 10s, 1m, 15m:
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡]  30%, 48%, 48%  (system)
+[17:34:02] [spark-worker-pool-1-thread-2/INFO]: [⚡]  0%, 2%, 2%  (process)
+[17:34:02] [RCON Client /127.0.0.1 #4/INFO]: Thread RCON Client /127.0.0.1 shutting down
+[17:34:06] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:34:06] [Server thread/INFO]: [Rcon: Changed the block at 5, 82, 5]
+[17:34:06] [Server thread/INFO]: [Rcon: Changed the block at 21, 82, 5]
+[17:34:06] [Server thread/INFO]: [Rcon: Changed the block at 37, 82, 5]
+[17:34:06] [Server thread/INFO]: [Rcon: Changed the block at 53, 82, 5]
+[17:34:06] [RCON Client /127.0.0.1 #5/INFO]: Thread RCON Client /127.0.0.1 shutting down
+[17:34:28] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡] TPS from last 5s, 10s, 1m, 5m, 15m:
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡]  *20.0, 20.0, *20.0, *20.0, *20.0
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡] 
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡] Tick durations (min/med/95%ile/max ms) from last 10s, 1m:
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡]  0.1/0.2/0.4/1.5;  0.1/0.3/0.6/4.6
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡] 
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡] CPU usage from last 10s, 1m, 15m:
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡]  26%, 30%, 38%  (system)
+[17:34:28] [spark-worker-pool-1-thread-3/INFO]: [⚡]  0%, 0%, 1%  (process)
+[17:34:28] [RCON Client /127.0.0.1 #6/INFO]: Thread RCON Client /127.0.0.1 shutting down
+[17:34:32] [RCON Listener #1/INFO]: Thread RCON Client /127.0.0.1 started
+[17:34:32] [Server thread/INFO]: [Rcon: Changed the block at 5, 82, 5]
+[17:34:32] [Server thread/INFO]: [Rcon: Changed the block at 21, 82, 5]
+[17:34:32] [Server thread/INFO]: [Rcon: Changed the block at 37, 82, 5]
+[17:34:32] [Server thread/INFO]: [Rcon: Changed the block at 53, 82, 5]
+[17:34:32] [RCON Client /127.0.0.1 #7/INFO]: Thread RCON Client /127.0.0.1 shutting down

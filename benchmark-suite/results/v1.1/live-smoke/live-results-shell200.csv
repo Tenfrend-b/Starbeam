@@ -1,0 +1,7 @@
+geometry,phase,cycle,k,build_ms,notify_ms,wait_ms,total_ms,revision,verdict,sealed,groups,group_size,a,barrier,interior_cells,barrier_cells,note
+shell200,baseline,0,0,544.6808,115.2946,22927.4314,23587.4068,33,SEALED,true,1,7762392,true,false,7762392,237608,source=100;120;100
+shell200,toggle,1,1,0.0000,0.1783,61.4791,61.7511,34,OPEN,false,1,0,false,false,7762392,237608,cell=100;219;100 new=AIR
+shell200,toggle,2,1,0.0000,0.0973,15.2942,15.4118,35,SEALED,true,1,7762392,true,false,7762392,237608,cell=100;219;100 new=GLASS
+shell200,batch_open,1,64,0.0000,0.1662,90.9875,92.5298,36,OPEN,false,1,0,false,false,7762392,237608,top-face K=64
+shell200,batch_restore,1,64,0.0000,0.1396,29.8532,30.0713,37,SEALED,true,1,7762392,true,false,7762392,237608,top-face K=64
+shell200,clear,0,0,0.0000,0.0000,0.0000,0.0000,38,OPEN,false,0,0,false,false,7762392,237608,barrier cleared; groups=0

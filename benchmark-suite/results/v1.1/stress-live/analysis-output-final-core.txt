@@ -1,0 +1,177 @@
+# Stress-live analysis (auto-generated)
+
+### Paper bench-all (cycles=6, batchK=256)
+
+| shape | base edit | base notify | base wait | base total | open p50/p95/max | close p50/p95/max | batchOpen wait | batchRestore wait | clear wait | base A |
+|---|---:|---:|---:|---:|---|---|---:|---:|---:|---:|
+| box5 | 3.14 | 2.02 | 10.04 | 15.21 | 2.69 / 4.31 / 4.31 | 3.20 / 5.21 / 5.21 | 4.82 | 2.95 | 4.64 | 125 |
+| box8 | 4.58 | 0.85 | 9.17 | 14.60 | 3.06 / 3.40 / 3.40 | 2.23 / 3.43 / 3.43 | 2.39 | 4.19 | 6.59 | 512 |
+| box10 | 5.20 | 0.95 | 7.29 | 13.45 | 3.08 / 3.24 / 3.24 | 2.40 / 3.78 / 3.78 | 5.68 | 5.09 | 9.32 | 1000 |
+| box12 | 6.15 | 1.25 | 5.51 | 12.91 | 2.86 / 4.13 / 4.13 | 2.60 / 3.75 / 3.75 | 3.45 | 4.47 | 10.72 | 1728 |
+| box16 | 2.34 | 0.36 | 11.54 | 14.23 | 2.33 / 4.92 / 4.92 | 2.66 / 3.80 / 3.80 | 5.24 | 4.54 | 16.90 | 4096 |
+| box18 | 6.52 | 3.23 | 15.68 | 25.43 | 3.25 / 5.38 / 5.38 | 3.13 / 4.56 / 4.56 | 7.65 | 5.42 | 15.39 | 5832 |
+| box32 | 10.40 | 5.43 | 50.62 | 66.45 | 2.97 / 6.01 / 6.01 | 2.60 / 4.94 / 4.94 | 17.36 | 7.36 | 39.80 | 32768 |
+| hall_x | 2.58 | 0.53 | 7.89 | 11.00 | 2.39 / 4.10 / 4.10 | 2.42 / 3.32 / 3.32 | 2.53 | 5.39 | 23.89 | 3087 |
+| hall_y | 2.95 | 0.37 | 5.36 | 8.68 | 2.29 / 3.75 / 3.75 | 3.58 / 3.81 / 3.81 | 2.47 | 2.79 | 13.80 | 3087 |
+| hall_z | 3.37 | 0.44 | 6.89 | 10.70 | 2.86 / 4.55 / 4.55 | 2.43 / 3.74 / 3.74 | 4.65 | 2.39 | 11.22 | 3087 |
+| sphere9 | 1.36 | 0.22 | 5.88 | 7.46 | 2.21 / 3.42 / 3.42 | 2.37 / 3.90 / 3.90 | 5.17 | 5.49 | 10.32 | 3071 |
+| utube | 1.30 | 0.21 | 3.92 | 5.43 | 2.91 / 5.54 / 5.54 | 2.75 / 3.76 / 3.76 | 2.92 | 2.37 | 7.82 | 675 |
+| net4 | 0.77 | 0.15 | 4.99 | 5.91 | 2.29 / 3.73 / 3.73 | 2.43 / 3.49 / 3.49 | 5.40 | 5.32 | 16.63 | 2808 |
+| dumbbell | 1.71 | 0.28 | 4.88 | 6.87 | 2.74 / 4.39 / 4.39 | 3.20 / 5.20 / 5.20 | 5.58 | 2.34 | 15.73 | 1784 |
+| shell64 | 33.96 | 4.55 | 434.72 | 473.24 | 2.28 / 4.77 / 4.77 | 2.32 / 5.79 / 5.79 | 10.21 | 7.76 | 614.99 | 238328 |
+| shell128 | 115.38 | 25.33 | 4957.64 | 5098.35 | 2.82 / 3.93 / 3.93 | 2.82 / 3.88 / 3.88 | 19.30 | 16.73 | 5858.24 | 2000376 |
+| shell200 | 352.85 | 21.95 | 19667.45 | 20042.25 | 3.89 / 11.79 / 11.79 | 2.41 / 2.98 / 2.98 | 24.35 | 29.80 | 22989.17 | 7762392 |
+
+bench rows=282, rows with ok=false: 0
+
+### kbatch shell128 (top-face K-cell open, then close; waiting each op)
+
+| K | phase | wait ms | lastApplyMs | A after | groups | oracle |
+|---:|---|---:|---:|---:|---:|---|
+| 256 | open | 42.11 | 39.732 | 1968120 | 2 | OK |
+| 256 | close | 13.70 | 12.159 | 2000376 | 1 | OK |
+| 512 | open | 26.56 | 25.01 | 1935864 | 2 | OK |
+| 512 | close | 28.33 | 27.165 | 2000376 | 1 | OK |
+| 1024 | open | 129.04 | 126.333 | 1871352 | 2 | OK |
+| 1024 | close | 164.46 | 163.208 | 2000376 | 1 | OK |
+| 2048 | open | 342.91 | 339.008 | 1742328 | 2 | OK |
+| 2048 | close | 446.26 | 443.176 | 2000376 | 1 | OK |
+
+### kbatch shell200 (top-face K-cell open, then close; waiting each op)
+
+| K | phase | wait ms | lastApplyMs | A after | groups | oracle |
+|---:|---|---:|---:|---:|---:|---|
+| 256 | open | 100.58 | 99.893 | 7711704 | 2 | OK |
+| 256 | close | 23.11 | 22.286 | 7762392 | 1 | OK |
+| 512 | open | 68.89 | 65.892 | 7661016 | 2 | OK |
+| 512 | close | 66.55 | 63.84 | 7762392 | 1 | OK |
+| 1024 | open | 140.48 | 138.304 | 7559640 | 2 | OK |
+| 1024 | close | 157.98 | 156.957 | 7762392 | 1 | OK |
+| 2048 | open | 348.39 | 345.308 | 7356888 | 2 | OK |
+| 2048 | close | 444.89 | 442.34 | 7762392 | 1 | OK |
+
+### heavy shell128 (repeated waiting K-cell open/close)
+
+```
+shape=shell128 seconds=90 k=512 cycles=240 ops=480
+openWaitMs[p50=76.8810 p95=182.3455 p99=206.0038 min=30.4317 max=209.6148]
+closeWaitMs[p50=62.0362 p95=168.1455 p99=182.8425 min=25.4380 max=203.9462]
+end: status=RUNNING accepted=2434 applied=2434 queue=0/1024 batches=2434 overloads=0 resyncs=0 lastApplyMs=142.92 A=2000376 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=2528282 duplicates=0 flushes=2427 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+```
+
+ops open=240 close=240; wait>60ms: open 182/240, close 129/240; total_ms p50=77.17 p95=186.22; oracle_ok rows=481/481
+
+### heavy shell200 (repeated waiting K-cell open/close)
+
+```
+shape=shell200 seconds=90 k=1024 cycles=63 ops=126
+openWaitMs[p50=568.5251 p95=767.6058 p99=787.2606 min=354.0533 max=787.2606]
+closeWaitMs[p50=541.9033 p95=708.9918 p99=742.7199 min=324.9291 max=742.7199]
+end: status=RUNNING accepted=2562 applied=2562 queue=0/1024 batches=2562 overloads=0 resyncs=0 lastApplyMs=541.126 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=2987786 duplicates=0 flushes=2555 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+```
+
+ops open=63 close=63; wait>60ms: open 63/63, close 63/63; total_ms p50=563.87 p95=759.30; oracle_ok rows=127/127
+
+### flood shell200
+
+```
+mode=flood shape=shell200 seconds=180 k=512 startTick=9662 endTick=10447
+baseline: editMs=184.4697 notifyMs=17.9752 waitMs=17205.0987 air=7762392
+pre: status=RUNNING accepted=2564 applied=2564 queue=0/1024 batches=2564 overloads=0 resyncs=0 lastApplyMs=16965.322 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3458234 duplicates=0 flushes=2557 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+atStart: status=RUNNING accepted=2564 applied=2564 queue=0/1024 batches=2564 overloads=0 resyncs=0 lastApplyMs=16965.322 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3458234 duplicates=0 flushes=2557 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+loop: ops=757 edits=387584 loopMs=180206
+drainMs=686 drained: status=RUNNING accepted=3320 applied=3320 queue=0/1024 batches=3320 overloads=0 resyncs=0 lastApplyMs=237.19 A=6882084 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3845818 duplicates=0 flushes=3313 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false
+final: status=RUNNING accepted=3320 applied=3320 queue=0/1024 batches=3320 overloads=0 resyncs=0 lastApplyMs=237.19 A=6882084 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3845818 duplicates=0 flushes=3313 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false
+oracle: OK expectedA=6882084 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=6882084
+observed: verdict=OPEN sealed=false a=true groupSize=6882084 groups=1
+```
+
+loop ops=757 edits=387584; per-tick edit_ms p50=6.23 p95=12.21 max=25.30; notify_ms p50=0.03 p95=0.06 max=0.17
+
+monitor: samples=847 max_pending=1024 max_queue=0 pending>0 samples=755 backlog=true samples=2; accepted 2562->3320 applied 2562->3320; deferredTicks 0->757 coalescedSubmits 0->755 duplicates 0->0; maxOverloads=0 maxResyncs=0 maxRejectedAttempts=0 maxDiscarded=0 slowEpisodes=0; min quiescent samples=0; maxDeferMs=389.5
+
+monitor lastApplyMs: distinct-sampled n=847 p50=244.57 p95=541.13 max=19703.16; >=60ms samples=847
+
+
+### pauseflood shell200
+
+```
+mode=pauseflood shape=shell200 seconds=45 k=256 startTick=11841 endTick=12799
+baseline: editMs=243.2408 notifyMs=15.1802 waitMs=19024.6171 air=7762392
+pre: status=RUNNING accepted=3323 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4320712 duplicates=0 flushes=3316 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false
+atStart: status=RUNNING accepted=3323 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4320712 duplicates=0 flushes=3316 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false
+loop: ops=903 edits=231168 loopMs=45006
+pausedMid(pauseMidMs=1545): status=RUNNING accepted=3324 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=false pending=39203 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3317 deferredTicks=2565 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=389.5 avgDeferMs=238.8 backlog=true
+drainMs=2532 drained: status=RUNNING accepted=3325 applied=3325 queue=0/1024 batches=3325 overloads=0 resyncs=0 lastApplyMs=2089.742 A=6960492 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3318 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false
+final: status=RUNNING accepted=3325 applied=3325 queue=0/1024 batches=3325 overloads=0 resyncs=0 lastApplyMs=2089.742 A=6960492 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3318 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false
+oracle: OK expectedA=6960492 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=6960492
+observed: verdict=OPEN sealed=false a=true groupSize=6960492 groups=1
+```
+
+loop ops=903 edits=231168; per-tick edit_ms p50=4.01 p95=7.76 max=20.56; notify_ms p50=0.02 p95=0.04 max=0.13
+
+monitor: samples=563 max_pending=39203 max_queue=0 pending>0 samples=464 backlog=true samples=463; accepted 3322->3325 applied 3322->3325; deferredTicks 757->2566 coalescedSubmits 755->756 duplicates 0->191709; maxOverloads=0 maxResyncs=0 maxRejectedAttempts=0 maxDiscarded=0 slowEpisodes=1; min quiescent samples=0; maxDeferMs=46863.3
+
+monitor lastApplyMs: distinct-sampled n=563 p50=18801.62 p95=21997.39 max=21997.39; >=60ms samples=563
+
+
+### flood shell128
+
+
+### pauseflood shell128
+
+
+### stepwise incremental build / destroy (one geometry layer per operation, wait for revision each layer)
+
+| shape | layers | build ms | build p50 wait | build p95 wait | build max wait | final build groups/A | destroy ms | destroy max wait | destroy empty |
+|---|---:|---:|---:|---:|---:|---|---:|---:|---|
+| box10 | 12 | 40 | 3.26 | 3.57 | 3.95 | 1/1000 | 34 | 3.21 | yes |
+| box12 | 14 | 42 | 2.71 | 3.79 | 4.25 | 1/1728 | 66 | 30.96 | yes |
+| box16 | 18 | 54 | 2.39 | 4.24 | 5.05 | 1/4096 | 54 | 3.57 | yes |
+| box18 | 20 | 57 | 2.42 | 3.79 | 3.96 | 1/5832 | 59 | 3.91 | yes |
+| box32 | 34 | 135 | 3.07 | 3.78 | 21.50 | 1/32768 | 128 | 12.85 | yes |
+| box5 | 7 | 23 | 3.35 | 4.29 | 4.29 | 1/125 | 21 | 3.93 | yes |
+| box8 | 10 | 29 | 2.60 | 3.81 | 3.81 | 1/512 | 29 | 3.74 | yes |
+| dumbbell | 35 | 110 | 3.10 | 3.80 | 4.37 | 2/1784 | 101 | 4.34 | yes |
+| hall_x | 65 | 184 | 2.63 | 3.84 | 4.27 | 1/3087 | 216 | 8.82 | yes |
+| hall_y | 65 | 190 | 2.75 | 3.75 | 4.27 | 1/3087 | 205 | 4.94 | yes |
+| hall_z | 65 | 188 | 2.69 | 3.98 | 4.44 | 1/3087 | 200 | 4.42 | yes |
+| net4 | 35 | 104 | 2.65 | 3.83 | 4.36 | 1/2808 | 104 | 4.38 | yes |
+| shell128 | 128 | 4163 | 4.44 | 7.24 | 3308.43 | 1/2000376 | 4137 | 2866.78 | yes |
+| shell200 | 200 | 18249 | 8.11 | 10.95 | 15755.58 | 1/7762392 | 17689 | 14180.70 | yes |
+| shell64 | 64 | 511 | 3.00 | 4.10 | 281.41 | 1/238328 | 534 | 197.07 | yes |
+| sphere9 | 21 | 61 | 2.78 | 3.28 | 3.72 | 1/3071 | 68 | 4.69 | yes |
+| utube | 29 | 85 | 2.71 | 3.94 | 5.43 | 1/675 | 92 | 4.23 | yes |
+
+ticks flood-shell200: samples=792 interval p50=243.45 p95=299.05 p99=352.97 max=17407.69 (>100ms: 759); avg_tick_ms p50=241.35 p95=489.25 max=580.50; tps1 min=5.0
+
+ticks pauseflood-shell200: samples=983 interval p50=46.94 p95=62.32 p99=63.70 max=19273.03 (>100ms: 4); avg_tick_ms p50=6.29 p95=197.62 max=201.47; tps1 min=14.8
+
+ticks heavy-shell128: samples=2042 interval p50=48.24 p95=84.12 p99=149.34 max=2026.68 (>100ms: 76); avg_tick_ms p50=2.44 p95=21.65 max=137.39; tps1 min=15.8
+
+ticks heavy-shell200: samples=1968 interval p50=15.57 p95=338.31 p99=598.49 max=18342.67 (>100ms: 147); avg_tick_ms p50=29.67 p95=226.38 max=281.88; tps1 min=14.2
+
+ticks bench-all: samples=1138 interval p50=12.03 p95=52.20 p99=185.23 max=22987.04 (>100ms: 18); avg_tick_ms p50=2.55 p95=212.43 max=242.10; tps1 min=13.9
+
+### Coupled Paper vs standalone engine/CLI (per geometry)
+
+| shape | Paper base total / wait ms | standalone build_batch total / engine ms | Paper open p50 / close p50 ms | standalone toggle p50 / p95 ms | Paper clear wait ms | standalone destroy_final ms |
+|---|---:|---:|---:|---:|---:|---:|
+| box5 | 15.21 / 10.04 | 2.68 / 1.98 | 2.69 / 3.20 | 1.48 / 2.54 | - | 2.02 |
+| box8 | 14.60 / 9.17 | 2.44 / 1.89 | 3.06 / 2.23 | 1.27 / 2.49 | - | 2.53 |
+| box10 | 13.45 / 7.29 | 2.78 / 1.33 | 3.08 / 2.40 | 1.49 / 2.04 | - | 4.74 |
+| box12 | 12.91 / 5.51 | 3.94 / 2.80 | 2.86 / 2.60 | 1.51 / 2.02 | - | 5.33 |
+| box16 | 14.23 / 11.54 | 5.62 / 4.81 | 2.33 / 2.66 | 1.00 / 2.56 | - | 12.80 |
+| box18 | 25.43 / 15.68 | 7.06 / 5.43 | 3.25 / 3.13 | 1.08 / 2.51 | - | 8.78 |
+| box32 | 66.45 / 50.62 | 41.49 / 31.49 | 2.97 / 2.60 | 1.99 / 3.05 | - | 39.73 |
+| hall_x | 11.00 / 7.89 | 3.27 / 2.76 | 2.39 / 2.42 | 1.02 / 1.99 | - | 5.26 |
+| hall_y | 8.68 / 5.36 | 4.47 / 4.07 | 2.29 / 3.58 | 1.15 / 2.50 | - | 6.09 |
+| hall_z | 10.70 / 6.89 | 4.28 / 3.66 | 2.86 / 2.43 | 1.02 / 2.06 | - | 6.92 |
+| sphere9 | 7.46 / 5.88 | 6.22 / 5.91 | 2.21 / 2.37 | 1.41 / 5.54 | - | 7.89 |
+| utube | 5.43 / 3.92 | 2.97 / 2.71 | 2.91 / 2.75 | 1.10 / 2.02 | - | 5.39 |
+| net4 | 5.91 / 4.99 | 6.60 / 5.77 | 2.29 / 2.43 | 1.54 / 2.35 | - | 9.63 |
+| dumbbell | 6.87 / 4.88 | 2.09 / 1.83 | 2.74 / 3.20 | 1.02 / 2.10 | - | 7.62 |
+| shell64 | 473.24 / 434.72 | 317.22 / 296.20 | 2.28 / 2.32 | 2.01 / 5.52 | - | 753.65 |
+| shell128 | 5098.35 / 4957.64 | 3725.55 / 3712.63 | 2.82 / 2.82 | 1.97 / 5.51 | - | 5363.94 |
+| shell200 | 20042.25 / 19667.45 | 14430.66 / 14309.45 | 3.89 / 2.41 | 1.97 / 4.63 | - | 15798.28 |
+

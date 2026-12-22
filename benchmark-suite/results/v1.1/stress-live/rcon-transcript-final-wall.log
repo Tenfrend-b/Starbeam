@@ -1,0 +1,30 @@
+>>> [2026-12-21 19:55:52.021] sbstress wall 62 shell64 teardown
+
+
+>>> [2026-12-21 20:02:47.118] sbstress auditdeep wall-shell64
+
+
+>>> [2026-12-21 20:02:48.637] starbeam groups 5
+[Starbeam] region=bench
+[Starbeam] groups=1 A=238328
+[Starbeam] g0 SEALED size=238328 sampleWorld=(16,-34,35)
+
+>>> [2026-12-21 20:02:48.638] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=7693 applied=7693 queue=0/1024 batches=7693 overloads=0 resyncs=0 lastApplyMs=0.050
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=7693,applied=7693,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=501712 duplicates=0 flushes=7693 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+
+>>> [2026-12-21 20:02:48.645] sbstress clear
+
+
+>>> [2026-12-21 20:02:50.208] sbstress auditdeep clear-after-wall-shell64
+
+
+>>> [2026-12-21 20:02:50.720] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=7694 applied=7694 queue=0/1024 batches=7694 overloads=0 resyncs=0 lastApplyMs=770.447 | engine: rev=7695 groups=0 A=0 AIndex[size=0, densePages=2309, denseLookups=416292849, sparseLookups=5022184, sparseSize=0] owners[blocks=0,blockHigh=2211,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=7694 lastBatchMs=770.434 scanMs=3670 lastBatchAt=1970-01-01T00:00:00Z | sync: events=7694 locations=524776 sameClassIgnored=0 toggles=524776 batches=7694 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=524776 duplicates=0 flushes=7694 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBuild=-
+
+>>> [2026-12-21 20:02:51.225] sbstress wall 126 shell128
+
+

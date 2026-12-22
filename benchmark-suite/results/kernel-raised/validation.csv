@@ -1,0 +1,74 @@
+engine,geometry,scenario,param,run,tick,stage,verify_ok,verify_ms,engine_oracle_ok,independent_ok,oracle_a,oracle_groups,oracle_sealed,engine_a,engine_groups,engine_sealed,note
+starbeam,box5,baseline,,1,-1,baseline,1,23.075700,1,1,125,1,1,125,1,1,
+starbeam,box5,toggle_1,,1,0,open,1,0.679300,1,1,120,1,0,120,1,0,
+starbeam,box5,toggle_1,,1,99,main_end,1,0.690600,1,1,125,1,1,125,1,1,
+starbeam,box5,batch_wall,K=256,1,0,open_batch,1,0.093300,1,1,0,0,0,0,0,0,
+starbeam,box5,batch_wall,K=256,1,5,main_end,1,0.343700,1,1,125,1,1,125,1,1,
+starbeam,box5,batch_same_class,K=64,1,0,same_class_edit,1,0.766300,1,1,125,1,1,125,1,1,
+starbeam,box5,batch_same_class,K=64,1,0,main_end,1,0.590000,1,1,125,1,1,125,1,1,
+starbeam,box10,baseline,,1,-1,baseline,1,3.792800,1,1,1000,1,1,1000,1,1,
+starbeam,box10,toggle_1,,1,0,open,1,3.257200,1,1,990,1,0,990,1,0,
+starbeam,box10,toggle_1,,1,99,main_end,1,3.931000,1,1,1000,1,1,1000,1,1,
+starbeam,box10,batch_wall,K=256,1,0,open_batch,1,0.135500,1,1,0,0,0,0,0,0,
+starbeam,box10,batch_wall,K=256,1,5,main_end,1,2.779300,1,1,1000,1,1,1000,1,1,
+starbeam,box10,batch_same_class,K=64,1,0,same_class_edit,1,3.003900,1,1,1000,1,1,1000,1,1,
+starbeam,box10,batch_same_class,K=64,1,0,main_end,1,4.252000,1,1,1000,1,1,1000,1,1,
+starbeam,box16,baseline,,1,-1,baseline,1,6.617200,1,1,4096,1,1,4096,1,1,
+starbeam,box16,toggle_1,,1,0,open,1,12.756900,1,1,4080,1,0,4080,1,0,
+starbeam,box16,toggle_1,,1,99,main_end,1,3.975700,1,1,4096,1,1,4096,1,1,
+starbeam,box16,batch_wall,K=256,1,0,open_batch,1,0.046400,1,1,0,0,0,0,0,0,
+starbeam,box16,batch_wall,K=256,1,5,main_end,1,1.600500,1,1,4096,1,1,4096,1,1,
+starbeam,box16,batch_same_class,K=64,1,0,same_class_edit,1,3.107400,1,1,4096,1,1,4096,1,1,
+starbeam,box16,batch_same_class,K=64,1,0,main_end,1,2.810600,1,1,4096,1,1,4096,1,1,
+starbeam,box18,baseline,,1,-1,baseline,1,6.887800,1,1,5832,1,1,5832,1,1,
+starbeam,box18,toggle_1,,1,0,open,1,5.127400,1,1,5814,1,0,5814,1,0,
+starbeam,box18,toggle_1,,1,99,main_end,1,4.412100,1,1,5832,1,1,5832,1,1,
+starbeam,box18,batch_wall,K=256,1,0,open_batch,1,0.767900,1,1,1224,4,0,1224,4,0,
+starbeam,box18,batch_wall,K=256,1,5,main_end,1,4.017000,1,1,5832,1,1,5832,1,1,
+starbeam,box18,batch_same_class,K=64,1,0,same_class_edit,1,5.321600,1,1,5832,1,1,5832,1,1,
+starbeam,box18,batch_same_class,K=64,1,0,main_end,1,7.742100,1,1,5832,1,1,5832,1,1,
+starbeam,box32,baseline,,1,-1,baseline,1,28.825200,1,1,32768,1,1,32768,1,1,
+starbeam,box32,toggle_1,,1,0,open,1,22.523800,1,1,32736,1,0,32736,1,0,
+starbeam,box32,toggle_1,,1,19,main_end,1,25.732200,1,1,32768,1,1,32768,1,1,
+starbeam,box32,batch_wall,K=256,1,0,open_batch,1,29.417600,1,1,24576,1,0,24576,1,0,
+starbeam,box32,batch_wall,K=256,1,5,main_end,1,26.102200,1,1,32768,1,1,32768,1,1,
+starbeam,box32,batch_same_class,K=64,1,0,same_class_edit,1,21.088400,1,1,32768,1,1,32768,1,1,
+starbeam,box32,batch_same_class,K=64,1,0,main_end,1,12.792700,1,1,32768,1,1,32768,1,1,
+starbeam,shell64,baseline,,1,-1,baseline,1,96.486500,1,1,238328,1,1,238328,1,1,
+starbeam,shell64,toggle_1,,1,0,open,1,111.260700,1,1,238266,1,0,238266,1,0,
+starbeam,shell64,toggle_1,,1,19,main_end,1,111.565500,1,1,238328,1,1,238328,1,1,
+starbeam,shell64,batch_wall,K=256,1,0,open_batch,1,102.325700,1,1,222456,1,0,222456,1,0,
+starbeam,shell64,batch_wall,K=256,1,5,main_end,1,117.993000,1,1,238328,1,1,238328,1,1,
+starbeam,shell64,batch_same_class,K=64,1,0,same_class_edit,1,79.188000,1,1,238328,1,1,238328,1,1,
+starbeam,shell64,batch_same_class,K=64,1,0,main_end,1,97.283300,1,1,238328,1,1,238328,1,1,
+starbeam,shell128,baseline,,1,-1,baseline,0,0.000000,0,1,2000376,1,1,2000376,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,toggle_1,,1,0,open,0,0.000000,0,1,2000250,1,0,2000250,1,0,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,toggle_1,,1,19,main_end,0,0.000000,0,1,2000376,1,1,2000376,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,batch_wall,K=256,1,0,open_batch,0,0.000000,0,1,1968120,1,0,1968120,1,0,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,batch_wall,K=256,1,5,main_end,0,0.000000,0,1,2000376,1,1,2000376,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,batch_same_class,K=64,1,0,same_class_edit,0,0.000000,0,1,2000376,1,1,2000376,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell128,batch_same_class,K=64,1,0,main_end,0,0.000000,0,1,2000376,1,1,2000376,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,baseline,,1,-1,baseline,0,0.000000,0,1,7762392,1,1,7762392,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,toggle_1,,1,0,open,0,0.000000,0,1,7762194,1,0,7762194,1,0,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,toggle_1,,1,19,main_end,0,0.000000,0,1,7762392,1,1,7762392,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,batch_wall,K=256,1,0,open_batch,0,0.000000,0,1,7711704,1,0,7711704,1,0,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,batch_wall,K=256,1,5,main_end,0,0.000000,0,1,7762392,1,1,7762392,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,batch_same_class,K=64,1,0,same_class_edit,0,0.000000,0,1,7762392,1,1,7762392,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,shell200,batch_same_class,K=64,1,0,main_end,0,0.000000,0,1,7762392,1,1,7762392,1,1,light validation (huge geometry): independent A/groups/sealed counts only; verify()+partition skipped
+starbeam,net4,baseline,,1,-1,baseline,1,1.063700,1,1,2808,1,1,2808,1,1,
+starbeam,net4,toggle_1,,1,0,open,1,1.294500,1,1,2801,1,0,2801,1,0,
+starbeam,net4,toggle_1,,1,99,main_end,1,0.992300,1,1,2808,1,1,2808,1,1,
+starbeam,net4,batch_wall,K=256,1,0,open_batch,1,0.642900,1,1,1456,5,0,1456,5,0,
+starbeam,net4,batch_wall,K=256,1,5,main_end,1,1.257200,1,1,2808,1,1,2808,1,1,
+starbeam,net4,batch_same_class,K=64,1,0,same_class_edit,1,1.030700,1,1,2808,1,1,2808,1,1,
+starbeam,net4,batch_same_class,K=64,1,0,main_end,1,1.118700,1,1,2808,1,1,2808,1,1,
+starbeam,dumbbell,baseline,,1,-1,baseline,1,0.607000,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,toggle_1,,1,0,open,1,0.622700,1,1,1777,2,0,1777,2,0,
+starbeam,dumbbell,toggle_1,,1,99,main_end,1,0.627400,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,batch_wall,K=256,1,0,open_batch,1,0.100200,1,1,157,3,0,157,3,0,
+starbeam,dumbbell,batch_wall,K=256,1,5,main_end,1,0.684000,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,batch_same_class,K=64,1,0,same_class_edit,1,0.742400,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,batch_same_class,K=64,1,0,main_end,1,0.591300,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,dumbbell_plug,20cycles,1,0,plugs_removed,1,0.660100,1,1,1793,1,1,1793,1,1,
+starbeam,dumbbell,dumbbell_plug,20cycles,1,1,plugs_restored,1,1.206200,1,1,1784,2,1,1784,2,1,
+starbeam,dumbbell,dumbbell_plug,20cycles,1,39,main_end,1,0.506400,1,1,1784,2,1,1784,2,1,

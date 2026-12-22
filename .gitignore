@@ -26,3 +26,8 @@ platforms/**/build/
 platforms/**/run/
 platforms/**/target/
 platforms/**/v*/run/
+
+# benchmark-suite raw logs are published audit data (see benchmark-suite/results/RAW_DATA.md);
+# third-party/server/tool binary trees remain excluded as documented there.
+!benchmark-suite/**/*.log
+!benchmark-suite/**/*.out

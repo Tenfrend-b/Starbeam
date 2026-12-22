@@ -1,7 +1,9 @@
+**简体中文** | [English](SHELL200_LIFECYCLE.en.md)
+
 # Starbeam 1.1 — shell200 生命周期定向探针（`SHELL200_LIFECYCLE.md`）
 
 > 2026-12-21 21:00–21:11 · 纯 Java 引擎探针 [`Shell200Lifecycle.java`](Shell200Lifecycle.java)，不启服务端/模组/存档。
-> 数据：[`shell200_lifecycle.csv`](shell200_lifecycle.csv)（6 行汇总）、[`shell200_lifecycle_steps_create.csv`](shell200_lifecycle_steps_create.csv)（235,224 步原始行）、[`shell200_lifecycle_steps_destroy.csv`](shell200_lifecycle_steps_destroy.csv)（235,224 步原始行）；日志 `shell200-lifecycle-create.log` / `shell200-lifecycle-destroy.log`；生成脚本 `make-lifecycle.py`。
+> 数据：[`shell200_lifecycle.csv`](shell200_lifecycle.csv)（6 行汇总）、[`shell200_lifecycle_steps_create.csv`](shell200_lifecycle_steps_create.csv.gz)（235,224 步原始行）、[`shell200_lifecycle_steps_destroy.csv`](shell200_lifecycle_steps_destroy.csv.gz)（235,224 步原始行）；日志 `shell200-lifecycle-create.log` / `shell200-lifecycle-destroy.log`；生成脚本 `make-lifecycle.py`。
 > 引擎：**最终 A+ 修复版 31E58568**（`bench-round2/lib/starbeam-engine-1.1-opt.jar`，SHA256 `2281190a…`；SealEngine.java `31E58568…CC91D206`；class `ef8cd0cd…`）。运行：Java 21，`-Xmx3G -XX:+UseSerialGC`，单 JVM，**机器空闲**（运行时无其它 java 进程，CPU load≈10%）。
 > 这是对 README 性能栏 **“初始基线重建 → 初始创建”** 的定向补充；不改动既有 `round2_*` / `perf.csv` / `PERF.md`。
 

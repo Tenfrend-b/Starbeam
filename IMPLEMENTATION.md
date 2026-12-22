@@ -1,7 +1,9 @@
+**简体中文** | [English](IMPLEMENTATION.en.md)
+
 # Starbeam 实现与性能工程记录（内部/维护者版）· v1.1
 
 > 玩家与插件接入方请看 [GUIDE.md](GUIDE.md)；1.1 架构目标/不变量见 [docs/10-v1.1-architecture.md](docs/10-v1.1-architecture.md)，决策见 [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.md)，迁移/待实测登记见 [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md)。  
-> 本文件记录 **1.1 当前实现**、验证状态、性能证据与已知边界；**1.0 的树实现记录已压缩为附录（历史）**。1.1 最终实测见同级工作区 [`PERF.md`](benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次运行/共享机器、与 1.0 非同条件 A/B）与实机 [`live-smoke/REPORT.md`](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；几何统计见 `PAGE_TOPOLOGY.md`。文中未标注【实测】者仍为估计/待实测。
+> 本文件记录 **1.1 当前实现**、验证状态、性能证据与已知边界；**1.0 的树实现记录已压缩为附录（历史）**。1.1 最终实测见仓库内 [`PERF.md`](benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次运行/共享机器、与 1.0 非同条件 A/B）与实机 [`live-smoke/REPORT.md`](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)；几何统计见 `PAGE_TOPOLOGY.md`。文中未标注【实测】者仍为估计/待实测。
 >
 > **第二轮（2026-12-21 晚，最终，仍是 1.1）**：**§0 是最终实现**（路径 B 两级归属 + 快否定 + `starbeam-bridge`/`starbeam-standalone`，`SealEngine.java` SHA256 `31E58568…D206`）。**§2–§6 是第一轮（1.1-final，`8234971C…`）的实现与实测记录**，保留作历史；其中“AIndex 值为 `(group<<32)|memberIndex`”“真分裂逐格重标整群”“COMPLEX 页逐格 leaf”“135 tests”“最终 SHA 8234971C”等表述以 §0 为准。第二轮实测：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[pathb/PATHB_REPORT.md](benchmark-suite/results/v1.1/bench-round2/pathb/PATHB_REPORT.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)、[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)、[docs/12](docs/12-round2-algorithms.md)。
 
@@ -54,7 +56,7 @@
 ### 0.5 无服务端 standalone 与 bridge
 
 - `starbeam-bridge`：`SyncCoalescer`（pending 台账/重试/合并计数）、`FlushPolicy`（立即/延迟刷新，1→2→5→10 tick 退避）、`WorldKey`（26/26/12 位坐标打包）；行为与 Paper 原实现一致，可见性放宽为 public；测试从 paper 移至 bridge（20 tests）。
-- `starbeam-standalone`：`VirtualWorld`、`StandaloneRegion`、`StandaloneService`、`HeadlessBridge`、`StandaloneShell`、`Smoke`、`Bench`、`GeometryCatalog`/`GeometryBench`、`StandaloneMain`；同一套 quiescence/延迟重试/暂停/存档语义（不是另一份算法）；17 标准形状 + 葡萄形/方环/圆环/球 + R512 圆环（standalone 独立；外半径 512、中心线 495、截面半径 16、1024³）。用法与结果：[starbeam-standalone/README.md](starbeam-standalone/README.md)、`starbeam-standalone/results/`。
+- `starbeam-standalone`：`VirtualWorld`、`StandaloneRegion`、`StandaloneService`、`HeadlessBridge`、`StandaloneShell`、`Smoke`、`Bench`、`GeometryCatalog`/`GeometryBench`、`StandaloneMain`；同一套 quiescence/延迟重试/暂停/存档语义（不是另一份算法）；17 标准形状 + 葡萄形/方环/圆环/球 + R512 圆环（standalone 独立；外半径 512、中心线 495、截面半径 16、1024³）。用法与结果：[starbeam-standalone/README.md](starbeam-standalone/README.zh-CN.md)、`starbeam-standalone/results/`。
 - 共享：core/engine/bridge；各自宿主胶水：`starbeam-paper`（Bukkit 事件/调度/材料策略/钩子/命令/i18n）与 `starbeam-standalone`（虚拟世界/时钟/CLI）。合并台账或退避策略改动时，两边的 `flushBody` 必须一起改。
 
 ## 1. 当前交付（2026-12-21，1.1）
@@ -67,9 +69,9 @@
 | Paper 插件 | [starbeam-paper](starbeam-paper/)：`StarbeamService`/`RegionService`、`StarbeamListener` + **`SyncCoalescer`（新增）** + **`FlushPolicy`**、`StarbeamApiImpl`、`StarbeamCommand`、`SelfTest`、i18n |
 | 公共 API | `dev.starbeam.paper.api.StarbeamAPI` / `SealQueryResult` / `Verdict` / `GroupInfo`；**1.1 移除 root/anchor 字段**（见 §3） |
 | 测试 | 最终 clean build 全绿：**135** = core **9** + reference **12** + engine **93** + paper **21**（`SyncCoalescerTest` 10、`FlushPolicyTest` 7、`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2）；`mvn -o -q clean package`（约 13:46）exit 0；surefire 报告 13:46，0 failures/errors |
-| 基准 | 1.1 最终实测：[PERF.md](benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s；`V11Bench` + `EngineBench`/`ShapeBench` 1.1 指标）；实机 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；摘要见 §5；几何探针 `PAGE_TOPOLOGY.md` |
+| 基准 | 1.1 最终实测：[PERF.md](benchmark-suite/results/v1.1/PERF.md)（`perf.csv` 925 行、0 failures、57.2 s；`V11Bench` + `EngineBench`/`ShapeBench` 1.1 指标）；实机 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)；摘要见 §5；几何探针 `PAGE_TOPOLOGY.md` |
 | 群存档 | **v2** `#STARBEAM-GROUP-ARCHIVE v2`（不兼容 1.0 v1；v1 明确拒绝）；`.sbm` v2 星图归档不变；live：v2 save/check/load + SBM save/verify PASS（进程内/较早 13:06 jar） |
-| 用户指南 / 维护手册 / 变更记录 | [GUIDE.md](GUIDE.md) / [MAINTAINING.md](MAINTAINING.md) / [CHANGELOG.md](CHANGELOG.md) |
+| 用户指南 / 维护手册 / 变更记录 | [GUIDE.md](GUIDE.md) / [MAINTAINING.md](MAINTAINING.md) / [CHANGELOG.md](CHANGELOG.zh-CN.md) |
 
 > 说明：1.1 的源码修改尚未提交（工作树）；本轮只更新文档。1.0 的完整实现/性能记录见 git tag `v1.0` 与本文附录；`docs/00–07`、ADR-009 为 1.0 时代历史。
 
@@ -173,7 +175,7 @@
   - legacy 21：core 9 + reference 12（旧三值/参考实现，未迁移，保留为历史）。
   - 说明：旧 `SealEngineR0Test` 已删除；`target/surefire-reports` 中更早的 `SealEngineR0Test`/`Engine11Probe` 报告属于陈旧产物，不计入 135。`SealEngineFloodTest` 覆盖 partial 单腔页跨脏页整块填充、多分量页局部节点跨页连通/区分不同群、真墙分裂后门洞合并、复杂页逐格退化且隔离其他群、tiny 群逐格兜底、混合批、惰性判定/SEALED 缓存、延迟拓扑重建、随机编辑/混合批 oracle、全页状态压力形状、200³ 壳 198 格影子列。`VariableDomainTest` 4 项含 224×320×224 回归（修复 13:24 构建的 AIOOBE）。
 - **最终引擎探针**：[PERF.md](benchmark-suite/results/v1.1/PERF.md)（2026-12-21；`perf.csv` **925 行、0 failures**、57.2 s；同快照 `bench/engine-tests.log` 13:42:37：**93 tests, 0 failures, 0 errors**）。探针内 94 个 `*_check` 行全部 `verifyOk=true`（82 个 oracle 对拍 + 12 个中间态 `oracle=skipped`，仍 verify+size）；94/94 组大小与期望一致；0 `CHECK_FAIL`；退出码 0（`wrote ..\perf.csv rows=925 failures=0`）。
-- **实机 smoke**：[live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1 / Jupiter，最终 jar 13:40:34 / `dist/Starbeam-1.1.jar`）。
+- **实机 smoke**：[live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)（Paper 1.20.1 / Jupiter，最终 jar 13:40:34 / `dist/Starbeam-1.1.jar`）。
   - **最终 jar run7**：`selftest` **PASS 8/8**（含 S1 open/cleanup；224×320×224 回归修复后）；`auditdeep` OK/MATCH；`runtime pause` + `notify`：`pending=1`, `deferredTicks` 5→14→22→36（backoff）、无 watchdog/无递归、只有一次 window 告警；resume 后 pending=0、`coalescedSubmits=1`、A=24 OPEN → 补回 27 SEALED、auditdeep MATCH；`build clear` A=0（8.4 ms）；`box10` DONE（baseline total 30.09 ms ≈ 1.0 的 31.34 ms；小形状 tick/预热主导）。
   - **较早 13:06 jar（同一 1.1 路线）**：SBBench（1.0 API 编译，二进制兼容）box5/box10/box16/net4/shell64/shell128/shell200 全部按预期判定；**shell200 在 2 GB 服务器 heap 下成功**（1.0 超时 UNAVAILABLE；baseline wait 22.9 s、整几何 66 s wall、clear 批 ≈38.8 s、工作集约 1.88 GB）；shell128 baseline total 5002 vs 9089 ms（−45%）、shell64 689 vs 848 ms（−19%）；大壳 toggle/batch wait 明显缩短；小形状与 1.0 持平（tick/预热噪声）。archive v2 save/check/load + auditdeep、SBM v2 save/verify/info PASS（`#STARBEAM-GROUP-ARCHIVE v2`、`#engine 1.1`）。
   - **两个实机发现并修复的 bug**：① 13:06 jar：pause+notify retry 在 `flush()` 内 0-delay `runTask` → 同 tick 无限递归（`deferredTicks=52820` <1 s）→ Paper watchdog；13:24:37 修复（`FlushPolicy` + `runTaskLater ≥1 tick`，退避 1→2→5→10）并实机 PASS。② 13:24:37 jar：`TINY_GROUP_CELLS=512` 下 variable-domain `BinaryStarMap.offset` 越界（`Index 4010 out of bounds for length 3920`，selftest `s1-open`/clear）；最终 13:40:34 修复（19 处换 `neighbor()` + `map.contains`；新增 224×320×224 回归），run7 S1/cleanup PASS、`build clear` 无 AIOOBE。
@@ -184,7 +186,7 @@
 ## 5. 性能（1.1 最终实测）
 
 > **最终引擎实测**：[PERF.md](benchmark-suite/results/v1.1/PERF.md)（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C37DD6EC333AA3520C4401F1383AB641ABFA120F38A805A1A6E17E1F7`，mtime 13:32:20；`V11Bench`；`perf.csv` **925 行、0 failures**、57.2 s；13:40:29 写完；Windows 11 / 16 逻辑 CPU / Java 21.0.4 / `-Xmx3G -XX:+UseSerialGC`；200³ 壳在 1024³ 域 base 0，**不是** 1.0 EngineBench 的居中摆放）。  
-> **实机 smoke**：[live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)（Paper 1.20.1 / Jupiter；最终 jar 13:40:34）。  
+> **实机 smoke**：[live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)（Paper 1.20.1 / Jupiter；最终 jar 13:40:34）。  
 > **口径**：PERF.md 是单次全量运行、共享机器、每 op n=1–7；1.0 参考来自不同时间/探针/域摆放，**不是同条件 A/B**；`verify`/`oracle`/`boundaryOf` 是诊断，不在编辑时间窗口内。完整表、逐次值、计数器、方法与局限见 PERF.md §1–§9。上一版 8A7B（13:03）的旧数字（4096 阈值、7.41 ms、整墙恢复 6.4–6.8 s 等）已被本快照取代。
 
 ### 5.1 最终快照相对上一版（8A7B）的引擎变化
@@ -248,7 +250,7 @@
 5. **`boundaryOf`/B**：0.24–0.27 s（2.3–2.5× 快），仍是 O(A)+`LongSet`；只建议按需/缓存/复用 scratch；`isOpen` 0.894 ms 可接受。
 6. **已确认不需要担心**：A+ 页拓扑不重建；影子拆壳不再 O(|G|)（2.68 ms）；false split 为 0（200³/shell64/128/box32/box10/box16 `splits=0, groups=1`）；复杂/MULTI/COMPLEX 路径正确（pipegrid/manifold/archive_stress/dumbbell）；B 延迟只标 1 个 dirty 群。
 
-### 5.7 实机 smoke（[REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)，Paper 1.20.1）
+### 5.7 实机 smoke（[REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)，Paper 1.20.1）
 
 - **最终 jar（13:40:34 构建，379,063 B，SHA256 `846359A1…B929`）**：`selftest` **PASS 8/8**（含 S1 open/cleanup；224×320×224 回归修复后）；`auditdeep` OK/MATCH；`runtime pause` + `notify`：`pending=1`、`deferredTicks` 5→14→22→36（backoff）、只有一次 coalescing window 告警、无 watchdog/无递归，resume 后 pending=0、`coalescedSubmits=1`、A=24 OPEN → 补回 27 SEALED、auditdeep MATCH；`build clear` A=0（8.4 ms）；`box10` DONE（baseline total 30.09 ms，与 1.0 的 31.34 ms 同量级；小形状 tick/预热主导，不作提速声明）。**shell200 未在最终 jar 重跑**。
 - **较早 13:06 jar（同一 1.1 路线）**：SBBench（1.0 API 编译，二进制兼容）：box5/box10/box16/net4/shell64/shell128/shell200 全部按预期判定；**shell200 在 2 GB 服务器 heap 下成功**（1.0 超时 UNAVAILABLE）：baseline wait 22.9 s、整几何 66 s wall、clear 批约 38.8 s、工作集约 1.88 GB；shell128 baseline total 5002 vs 9089 ms（−45%）、shell64 689 vs 848 ms（−19%）；大壳 toggle wait 明显缩短（shell128 15 ms vs 66 ms）；小形状与 1.0 持平（tick 调度/预热主导）。archive v2 save/check/load + auditdeep，SBM v2 save/verify/info PASS（`#STARBEAM-GROUP-ARCHIVE v2`；`#engine 1.1`）。
@@ -282,6 +284,6 @@
 
 ## 版本记录（入口）
 
-- **1.1**（2026-12-21）：无树页拓扑/多源高级洪水、A+ 并查集合并 + 纯 opening 快路径、两阶段 apply、B 惰性精确、页拓扑 v2 群存档、`SyncCoalescer` + `FlushPolicy`、API root/anchor 移除；`TINY_GROUP_CELLS` 默认 512；测试 **135**（engine 93 + paper 21 + legacy 21；clean build `mvn -o -q clean package` 通过）；最终实测 [PERF.md](benchmark-suite/results/v1.1/PERF.md)（200³ 影子列失封 2.68 ms vs 1.0 136–167；真墙分裂 0.60–0.83 s；整墙恢复 86 ms；925 行/0 failures；94 checks verifyOk）与实机 [REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)（最终 jar selftest 8/8、pause+notify 无 watchdog、shell200 2GB 成功）；发布产物 `dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 已更新到第二轮最终提交。变更摘要 [CHANGELOG.md](CHANGELOG.md)。
-- **1.0**（2026-12-20）：首个生产版本（树实现、多区域、接管、审计、i18n）；详情见 [CHANGELOG.md](CHANGELOG.md) 与 git tag `v1.0`。
+- **1.1**（2026-12-21）：无树页拓扑/多源高级洪水、A+ 并查集合并 + 纯 opening 快路径、两阶段 apply、B 惰性精确、页拓扑 v2 群存档、`SyncCoalescer` + `FlushPolicy`、API root/anchor 移除；`TINY_GROUP_CELLS` 默认 512；测试 **135**（engine 93 + paper 21 + legacy 21；clean build `mvn -o -q clean package` 通过）；最终实测 [PERF.md](benchmark-suite/results/v1.1/PERF.md)（200³ 影子列失封 2.68 ms vs 1.0 136–167；真墙分裂 0.60–0.83 s；整墙恢复 86 ms；925 行/0 failures；94 checks verifyOk）与实机 [REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)（最终 jar selftest 8/8、pause+notify 无 watchdog、shell200 2GB 成功）；发布产物 `dist/Starbeam-1.1.jar` 379,063 B（SHA256 `846359A1…B929`）；`v1.1` tag/commit 已更新到第二轮最终提交。变更摘要 [CHANGELOG.md](CHANGELOG.zh-CN.md)。
+- **1.0**（2026-12-20）：首个生产版本（树实现、多区域、接管、审计、i18n）；详情见 [CHANGELOG.md](CHANGELOG.zh-CN.md) 与 git tag `v1.0`。
 - 早期三值参考实现保留在 `starbeam-core`/`starbeam-seal`/`starbeam-reference`（legacy 21 测试）。

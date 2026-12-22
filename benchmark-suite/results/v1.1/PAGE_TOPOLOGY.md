@@ -1,3 +1,5 @@
+**简体中文** | [English](PAGE_TOPOLOGY.en.md)
+
 # Starbeam 1.1 预备探测：16³ 页拓扑（A 的页内局部分量、页分量图）— 2026-12-21
 
 > 纯几何统计，不实现 1.1 引擎、不跑模组/服务端；使用现有 harness 的 `Geometry`/`Oracle`（baseline A = star-closed PASSABLE 格 = passable interior，17 个几何逐一断言相等）。产物：`page_topology.csv`（每几何一行，17 official + 4 synthetic）、`pages.csv`（每 16³ 页一行，共 3,352 页）、本报告。复跑：`powershell -NoProfile -ExecutionPolicy Bypass -File harness\run-page-topology.ps1`（或 `java -Xmx3g -cp "harness\out;..\starbeam\...jar;..." bench.PageTopologyProbe results/v1.1`；约 11 s）。

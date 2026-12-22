@@ -1,0 +1,127 @@
+Starting org.bukkit.craftbukkit.Main
+System Info: Java 17 (Java HotSpot(TM) 64-Bit Server VM 17.0.9+11-LTS-201) Host: Windows 11 10.0 (amd64)
+Loading libraries, please wait...
+2026-12-21 20:04:07,393 ServerMain WARN Advanced terminal features are not available in this environment
+[20:04:18 INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[20:04:19 INFO]: Found new data pack file/bukkit, loading it automatically
+[20:04:21 ERROR]: No key layers in MapLike[{}]
+[20:04:23 INFO]: Loaded 7 recipes
+[20:04:24 INFO]: Starting minecraft server version 1.20.1
+[20:04:24 INFO]: Loading properties
+[20:04:24 INFO]: This server is running Paper version git-Paper-196 (MC: 1.20.1) (Implementing API version 1.20.1-R0.1-SNAPSHOT) (Git: 773dd72)
+[20:04:25 INFO]: Server Ping Player Sample Count: 12
+[20:04:25 INFO]: Using 4 threads for Netty based IO
+[20:04:25 WARN]: [!] The timings profiler has been enabled but has been scheduled for removal from Paper in the future.
+    We recommend installing the spark profiler as a replacement: https://spark.lucko.me/
+    For more information please visit: https://github.com/PaperMC/Paper/issues/8948
+[20:04:25 INFO]: [ChunkTaskScheduler] Chunk system is using 1 I/O threads, 4 worker threads, and gen parallelism of 4 threads
+[20:04:26 INFO]: Default game type: SURVIVAL
+[20:04:26 INFO]: Generating keypair
+[20:04:26 INFO]: Starting Minecraft server on *:25580
+[20:04:26 INFO]: Using default channel type
+[20:04:26 INFO]: Paper: Using Java compression from Velocity.
+[20:04:26 INFO]: Paper: Using Java cipher from Velocity.
+[20:04:27 INFO]: [Starbeam] Loading server plugin Starbeam v1.1
+[20:04:27 INFO]: [SBStress] Loading server plugin SBStress v1.1.0
+[20:04:27 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[20:04:27 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[20:04:27 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[20:04:27 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[20:04:27 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[20:04:27 INFO]: Preparing level "world"
+[20:04:27 ERROR]: No key layers in MapLike[{}]
+[20:04:28 ERROR]: No key layers in MapLike[{}]
+[20:04:29 INFO]: Preparing start region for dimension minecraft:overworld
+[20:04:29 INFO]: Time elapsed: 80 ms
+[20:04:29 INFO]: Preparing start region for dimension minecraft:the_end
+[20:04:29 INFO]: Time elapsed: 31 ms
+[20:04:29 INFO]: [Starbeam] Enabling Starbeam v1.1
+[20:04:30 INFO]: [Starbeam] Language=en (keys=88; env STARBEAM_LANG overrides config 'language'; files: plugins/Starbeam/lang/)
+[20:04:30 INFO]: [Starbeam] Public API registered: dev.starbeam.paper.api.StarbeamAPI (Bukkit ServicesManager)
+[20:04:30 INFO]: [Starbeam] Starbeam config: language=en world=world origin=(-512,-64,288) scan=(0,80,800) r=96 y=[32,192] test=(100,100,100) policy.mode=barrier-list extraPassable=[] barrierList=[STONE, GLASS] runtime.queueCapacity=1024 runtime.coalesceWindowMs=250
+[20:04:30 INFO]: [Starbeam] CoreProtect not present; using Bukkit event bridge + commands
+[20:04:30 INFO]: [SBStress] Enabling SBStress v1.1.0
+[20:04:30 INFO]: [SBStress] SBStress enabled; api=true world=true dataDir=plugins\SBStress
+[20:04:30 INFO]: Starting remote control listener
+[20:04:30 INFO]: Thread RCON Listener started
+[20:04:30 INFO]: RCON running on 0.0.0.0:25579
+[20:04:30 INFO]: Running delayed init tasks
+[20:04:30 INFO]: Done (6.439s)! For help, type "help"
+[20:04:30 INFO]: Timings Reset
+[20:04:31 INFO]: [Starbeam] Multi-region mode=multi: bindings=1 preload=true preloadOwners=[] bench[unloaded]
+[20:04:34 INFO]: [Starbeam] Baseline ready: scannedBlocks=16056320 barrierCells=0 scanMs=3330 indexMs=92 rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000
+[20:04:34 INFO]: [Starbeam] Runtime started: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[20:04:34 INFO]: [Starbeam] Region bench loaded: [-8..215, -64..255, -8..215] 224x320x224 rev=1 A=0 groups=0 initMs=3392
+[20:04:34 INFO]: [Starbeam] Starbeam ready (attempt 1): mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=3330 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[20:05:04 INFO]: Thread RCON Client /127.0.0.1 started
+[20:05:04 INFO]: Thread RCON Client /127.0.0.1 started
+[20:05:04 INFO]: [SBStress] SBStress START: kbatch shell200 ks=[256]
+[20:05:26 INFO]: [SBStress] SBStress kbatch shell200 K=256 openWait=705.7839 closeWait=168.7338
+[20:05:26 INFO]: [SBStress] SBStress kbatch done shell200 status=RUNNING accepted=3 applied=3 queue=0/1024 batches=3 overloads=0 resyncs=0 lastApplyMs=160.473 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=235736 duplicates=0 flushes=3 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[20:05:26 INFO]: [SBStress] SBStress DONE: kbatch shell200 ks=[256] elapsedMs=21869
+[20:05:40 INFO]: [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+[20:05:41 INFO]: [SBStress] SBStress START: clear
+[20:06:05 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=962.4562 notifyMs=52.4345 waitMs=22434.6255 status=RUNNING accepted=4 applied=4 queue=0/1024 batches=4 overloads=0 resyncs=0 lastApplyMs=22079.9 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=470960 duplicates=0 flushes=4 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[20:06:05 INFO]: [SBStress] SBStress DONE: clear elapsedMs=23848
+[20:06:05 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:05 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:21 INFO]: Thread RCON Client /127.0.0.1 started
+[20:06:21 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:21 INFO]: [SBStress] SBStress START: bench [box5, box10, box16, dumbbell, shell64] cycles=2 batchK=256
+[20:06:21 INFO]: [SBStress] SBStress bench start: box5 interior=125 barrier=150 topSkin=25
+[20:06:22 INFO]: [SBStress] SBStress bench shape done: box5
+[20:06:22 INFO]: [SBStress] SBStress bench start: box10 interior=1000 barrier=600 topSkin=100
+[20:06:22 INFO]: [SBStress] SBStress bench shape done: box10
+[20:06:22 INFO]: [SBStress] SBStress bench start: box16 interior=4096 barrier=1536 topSkin=256
+[20:06:23 INFO]: [SBStress] SBStress bench shape done: box16
+[20:06:23 INFO]: [SBStress] SBStress bench start: dumbbell interior=1793 barrier=1199 topSkin=275
+[20:06:24 INFO]: [SBStress] SBStress bench shape done: dumbbell
+[20:06:24 INFO]: [SBStress] SBStress bench start: shell64 interior=238328 barrier=23064 topSkin=3844
+[20:06:27 INFO]: [SBStress] SBStress bench shape done: shell64
+[20:06:27 INFO]: [SBStress] SBStress bench done: shapes=5/5 failed=[] elapsedMs=6151 status=RUNNING accepted=48 applied=48 queue=0/1024 batches=48 overloads=0 resyncs=0 lastApplyMs=1494.812 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=525900 duplicates=0 flushes=48 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[20:06:27 INFO]: [SBStress] SBStress DONE: bench [box5, box10, box16, dumbbell, shell64] cycles=2 batchK=256 elapsedMs=6179
+[20:06:28 INFO]: Thread RCON Client /127.0.0.1 started
+[20:06:28 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:28 INFO]: [SBStress] SBStress START: step shell64 axis=auto mode=wait
+[20:06:32 INFO]: [SBStress] SBStress step shell64 build complete ok=true elapsedMs=3827
+[20:06:35 INFO]: [SBStress] SBStress step shell64 done ok elapsedMs=7517
+[20:06:35 INFO]: [SBStress] SBStress DONE: step shell64 axis=auto mode=wait elapsedMs=7693
+[20:06:35 INFO]: Thread RCON Client /127.0.0.1 started
+[20:06:35 INFO]: [SBStress] SBStress START: step dumbbell axis=auto mode=wait
+[20:06:35 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:37 INFO]: [SBStress] SBStress step dumbbell build complete ok=true elapsedMs=2008
+[20:06:39 INFO]: [SBStress] SBStress step dumbbell done ok elapsedMs=3955
+[20:06:39 INFO]: [SBStress] SBStress DONE: step dumbbell axis=auto mode=wait elapsedMs=3994
+[20:06:40 INFO]: Thread RCON Client /127.0.0.1 started
+[20:06:40 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:40 INFO]: Thread RCON Client /127.0.0.1 started
+[20:06:40 INFO]: [SBStress] SBStress START: auditdeep empty-B
+[20:06:40 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:06:40 INFO]: [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+[20:06:40 INFO]: [SBStress] SBStress auditdeep: label=empty-B completed=true wallMs=202 polls=1 statusCallMs[p50=45 p95=45 max=45] [Starbeam] audit started; the result will be sent and logged when it finishes [Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH 
+[20:06:40 INFO]: [SBStress] SBStress DONE: auditdeep empty-B elapsedMs=378
+[20:07:17 INFO]: Thread RCON Client /127.0.0.1 started
+[20:07:17 INFO]: [Rcon: Stopping the server]
+[20:07:17 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[20:07:17 INFO]: Stopping server
+[20:07:17 INFO]: [SBStress] Disabling SBStress v1.1.0
+[20:07:17 INFO]: [Starbeam] Disabling Starbeam v1.1
+[20:07:17 INFO]: Saving players
+[20:07:17 INFO]: Saving worlds
+[20:07:17 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[20:07:17 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world'
+[20:07:17 INFO]: [ChunkHolderManager] Halted chunk system for world 'world'
+[20:07:17 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world'
+[20:07:18 INFO]: [ChunkHolderManager] Saved 1148 block chunks, 297 entity chunks, 0 poi chunks in world 'world' in 1.17s
+[20:07:18 INFO]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[20:07:18 INFO]: Saving chunks for level 'ServerLevel[world_the_end]'/minecraft:the_end
+[20:07:18 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'world_the_end'
+[20:07:18 INFO]: [ChunkHolderManager] Halted chunk system for world 'world_the_end'
+[20:07:18 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'world_the_end'
+[20:07:19 INFO]: [ChunkHolderManager] Saved 1089 block chunks, 121 entity chunks, 0 poi chunks in world 'world_the_end' in 0.92s
+[20:07:19 INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[20:07:19 INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[20:07:19 INFO]: Flushing Chunk IO
+2026-12-21 20:07:19,516 Log4j2-AsyncAppenderEventDispatcher-1-Async WARN Advanced terminal features are not available in this environment
+[20:07:19 INFO]: Closing Thread Pool
+[20:07:19 INFO]: Closing Server

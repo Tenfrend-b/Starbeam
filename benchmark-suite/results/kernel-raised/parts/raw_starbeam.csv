@@ -1,0 +1,1011 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+starbeam,box5,baseline,,main,1,0,0,0,1.817800,1,1,0,125,1,125,1,rebuildIndexFromMap,A=125 groups=1
+starbeam,box5,baseline,,main,2,0,0,0,1.866800,1,1,0,125,1,125,1,rebuildIndexFromMap,A=125 groups=1
+starbeam,box5,idle_1s,,main,1,0,0,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,1,1,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,2,2,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,3,3,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,4,4,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,5,5,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,6,6,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,7,7,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,8,8,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,9,9,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,10,10,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,11,11,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,12,12,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,13,13,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,14,14,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,15,15,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,16,16,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,17,17,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,18,18,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,idle_1s,,main,1,19,19,0,0.000000,1,1,0,125,1,125,0,idle,
+starbeam,box5,toggle_1,,main,1,0,0,1,0.884500,0,1,1,120,1,5,1,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,1,1,1,0.535900,1,1,0,125,1,5,2,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,2,2,1,0.100900,0,1,1,120,1,5,3,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,3,3,1,0.347900,1,1,0,125,1,5,4,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,4,4,1,0.079300,0,1,1,120,1,5,5,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,5,5,1,0.193100,1,1,0,125,1,5,6,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,6,6,1,0.077600,0,1,1,120,1,5,7,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,7,7,1,0.414900,1,1,0,125,1,5,8,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,8,8,1,0.084400,0,1,1,120,1,5,9,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,9,9,1,0.143400,1,1,0,125,1,5,10,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,10,10,1,0.078200,0,1,1,120,1,5,11,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,11,11,1,0.270500,1,1,0,125,1,5,12,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,12,12,1,0.049800,0,1,1,120,1,5,13,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,13,13,1,0.271500,1,1,0,125,1,5,14,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,14,14,1,0.063000,0,1,1,120,1,5,15,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,15,15,1,0.117700,1,1,0,125,1,5,16,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,16,16,1,0.074800,0,1,1,120,1,5,17,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,17,17,1,0.167800,1,1,0,125,1,5,18,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,18,18,1,0.046100,0,1,1,120,1,5,19,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,19,19,1,0.142400,1,1,0,125,1,5,20,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,20,20,1,0.071500,0,1,1,120,1,5,21,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,21,21,1,0.165500,1,1,0,125,1,5,22,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,22,22,1,0.070600,0,1,1,120,1,5,23,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,23,23,1,0.279800,1,1,0,125,1,5,24,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,24,24,1,0.078000,0,1,1,120,1,5,25,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,25,25,1,0.193000,1,1,0,125,1,5,26,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,26,26,1,0.095800,0,1,1,120,1,5,27,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,27,27,1,0.392100,1,1,0,125,1,5,28,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,28,28,1,0.085900,0,1,1,120,1,5,29,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,29,29,1,0.304500,1,1,0,125,1,5,30,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,30,30,1,0.074100,0,1,1,120,1,5,31,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,31,31,1,0.152600,1,1,0,125,1,5,32,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,32,32,1,0.061900,0,1,1,120,1,5,33,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,33,33,1,0.150900,1,1,0,125,1,5,34,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,34,34,1,0.065300,0,1,1,120,1,5,35,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,35,35,1,0.225200,1,1,0,125,1,5,36,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,36,36,1,0.131100,0,1,1,120,1,5,37,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,37,37,1,0.140500,1,1,0,125,1,5,38,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,38,38,1,0.057200,0,1,1,120,1,5,39,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,39,39,1,0.396000,1,1,0,125,1,5,40,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,40,40,1,0.082300,0,1,1,120,1,5,41,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,41,41,1,0.160500,1,1,0,125,1,5,42,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,42,42,1,0.091800,0,1,1,120,1,5,43,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,43,43,1,0.294200,1,1,0,125,1,5,44,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,44,44,1,0.082500,0,1,1,120,1,5,45,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,45,45,1,0.174900,1,1,0,125,1,5,46,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,46,46,1,0.063700,0,1,1,120,1,5,47,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,47,47,1,0.152000,1,1,0,125,1,5,48,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,48,48,1,0.080100,0,1,1,120,1,5,49,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,49,49,1,0.160600,1,1,0,125,1,5,50,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,50,50,1,0.062800,0,1,1,120,1,5,51,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,51,51,1,0.421900,1,1,0,125,1,5,52,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,52,52,1,0.079400,0,1,1,120,1,5,53,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,53,53,1,0.169700,1,1,0,125,1,5,54,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,54,54,1,0.433400,0,1,1,120,1,5,55,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,55,55,1,0.161600,1,1,0,125,1,5,56,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,56,56,1,0.067700,0,1,1,120,1,5,57,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,57,57,1,0.139100,1,1,0,125,1,5,58,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,58,58,1,0.096600,0,1,1,120,1,5,59,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,59,59,1,0.166800,1,1,0,125,1,5,60,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,60,60,1,0.159400,0,1,1,120,1,5,61,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,61,61,1,0.097000,1,1,0,125,1,5,62,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,62,62,1,0.075300,0,1,1,120,1,5,63,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,63,63,1,0.091600,1,1,0,125,1,5,64,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,64,64,1,0.040800,0,1,1,120,1,5,65,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,65,65,1,0.096100,1,1,0,125,1,5,66,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,66,66,1,0.193900,0,1,1,120,1,5,67,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,67,67,1,0.263000,1,1,0,125,1,5,68,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,68,68,1,0.070900,0,1,1,120,1,5,69,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,69,69,1,0.356600,1,1,0,125,1,5,70,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,70,70,1,0.123200,0,1,1,120,1,5,71,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,71,71,1,0.247700,1,1,0,125,1,5,72,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,72,72,1,0.065700,0,1,1,120,1,5,73,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,73,73,1,0.141500,1,1,0,125,1,5,74,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,74,74,1,0.117600,0,1,1,120,1,5,75,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,75,75,1,0.272400,1,1,0,125,1,5,76,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,76,76,1,0.075800,0,1,1,120,1,5,77,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,77,77,1,0.227500,1,1,0,125,1,5,78,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,78,78,1,0.078900,0,1,1,120,1,5,79,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,79,79,1,0.174600,1,1,0,125,1,5,80,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,80,80,1,0.389500,0,1,1,120,1,5,81,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,81,81,1,0.455700,1,1,0,125,1,5,82,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,82,82,1,0.096700,0,1,1,120,1,5,83,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,83,83,1,0.174600,1,1,0,125,1,5,84,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,84,84,1,0.064600,0,1,1,120,1,5,85,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,85,85,1,0.145600,1,1,0,125,1,5,86,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,86,86,1,0.063400,0,1,1,120,1,5,87,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,87,87,1,0.142300,1,1,0,125,1,5,88,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,88,88,1,0.060600,0,1,1,120,1,5,89,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,89,89,1,0.139900,1,1,0,125,1,5,90,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,90,90,1,0.060100,0,1,1,120,1,5,91,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,91,91,1,0.207400,1,1,0,125,1,5,92,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,92,92,1,0.079300,0,1,1,120,1,5,93,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,93,93,1,0.149100,1,1,0,125,1,5,94,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,94,94,1,0.067400,0,1,1,120,1,5,95,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,95,95,1,0.143200,1,1,0,125,1,5,96,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,96,96,1,0.059300,0,1,1,120,1,5,97,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,97,97,1,0.139600,1,1,0,125,1,5,98,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,98,98,1,0.057900,0,1,1,120,1,5,99,applyChanges,toggles=1 +A=0 -A=5 groups=1 fallback=false
+starbeam,box5,toggle_1,,main,1,99,99,1,0.309100,1,1,0,125,1,5,100,applyChanges,toggles=1 +A=5 -A=0 groups=1 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,0,0,25,2.015900,0,1,1,0,0,125,1,applyChanges,toggles=25 +A=0 -A=125 groups=0 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,1,1,25,0.809200,1,1,0,125,1,125,2,applyChanges,toggles=25 +A=125 -A=0 groups=1 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,2,2,25,0.402600,0,1,1,0,0,125,3,applyChanges,toggles=25 +A=0 -A=125 groups=0 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,3,3,25,0.782000,1,1,0,125,1,125,4,applyChanges,toggles=25 +A=125 -A=0 groups=1 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,4,4,25,0.660900,0,1,1,0,0,125,5,applyChanges,toggles=25 +A=0 -A=125 groups=0 fallback=false
+starbeam,box5,batch_wall,K=256,main,1,5,5,25,0.872000,1,1,0,125,1,125,6,applyChanges,toggles=25 +A=125 -A=0 groups=1 fallback=false
+starbeam,box5,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,125,1,125,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,box10,baseline,,main,1,0,0,0,9.113600,1,1,0,1000,1,1000,1,rebuildIndexFromMap,A=1000 groups=1
+starbeam,box10,baseline,,main,2,0,0,0,4.314600,1,1,0,1000,1,1000,1,rebuildIndexFromMap,A=1000 groups=1
+starbeam,box10,idle_1s,,main,1,0,0,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,1,1,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,2,2,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,3,3,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,4,4,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,5,5,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,6,6,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,7,7,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,8,8,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,9,9,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,10,10,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,11,11,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,12,12,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,13,13,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,14,14,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,15,15,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,16,16,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,17,17,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,18,18,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,idle_1s,,main,1,19,19,0,0.000000,1,1,0,1000,1,1000,0,idle,
+starbeam,box10,toggle_1,,main,1,0,0,1,2.378100,0,1,1,990,1,10,1,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,1,1,1,0.220100,1,1,0,1000,1,10,2,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,2,2,1,0.072100,0,1,1,990,1,10,3,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,3,3,1,0.194500,1,1,0,1000,1,10,4,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,4,4,1,0.061800,0,1,1,990,1,10,5,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,5,5,1,0.095200,1,1,0,1000,1,10,6,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,6,6,1,0.030000,0,1,1,990,1,10,7,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,7,7,1,0.078800,1,1,0,1000,1,10,8,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,8,8,1,0.026200,0,1,1,990,1,10,9,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,9,9,1,0.285600,1,1,0,1000,1,10,10,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,10,10,1,0.049400,0,1,1,990,1,10,11,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,11,11,1,0.088000,1,1,0,1000,1,10,12,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,12,12,1,0.041600,0,1,1,990,1,10,13,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,13,13,1,0.072400,1,1,0,1000,1,10,14,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,14,14,1,0.024900,0,1,1,990,1,10,15,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,15,15,1,0.064000,1,1,0,1000,1,10,16,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,16,16,1,0.023300,0,1,1,990,1,10,17,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,17,17,1,0.061100,1,1,0,1000,1,10,18,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,18,18,1,0.022500,0,1,1,990,1,10,19,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,19,19,1,0.108700,1,1,0,1000,1,10,20,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,20,20,1,0.033700,0,1,1,990,1,10,21,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,21,21,1,0.053300,1,1,0,1000,1,10,22,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,22,22,1,0.021300,0,1,1,990,1,10,23,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,23,23,1,0.043700,1,1,0,1000,1,10,24,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,24,24,1,0.015100,0,1,1,990,1,10,25,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,25,25,1,0.094500,1,1,0,1000,1,10,26,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,26,26,1,0.077200,0,1,1,990,1,10,27,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,27,27,1,0.099300,1,1,0,1000,1,10,28,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,28,28,1,0.049000,0,1,1,990,1,10,29,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,29,29,1,0.096400,1,1,0,1000,1,10,30,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,30,30,1,0.033400,0,1,1,990,1,10,31,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,31,31,1,0.080100,1,1,0,1000,1,10,32,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,32,32,1,0.026400,0,1,1,990,1,10,33,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,33,33,1,0.067200,1,1,0,1000,1,10,34,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,34,34,1,0.045800,0,1,1,990,1,10,35,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,35,35,1,0.385200,1,1,0,1000,1,10,36,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,36,36,1,0.042800,0,1,1,990,1,10,37,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,37,37,1,0.083100,1,1,0,1000,1,10,38,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,38,38,1,0.030800,0,1,1,990,1,10,39,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,39,39,1,0.132600,1,1,0,1000,1,10,40,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,40,40,1,0.051300,0,1,1,990,1,10,41,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,41,41,1,0.305000,1,1,0,1000,1,10,42,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,42,42,1,3.251700,0,1,1,990,1,10,43,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,43,43,1,0.102700,1,1,0,1000,1,10,44,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,44,44,1,0.037500,0,1,1,990,1,10,45,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,45,45,1,0.514000,1,1,0,1000,1,10,46,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,46,46,1,0.042500,0,1,1,990,1,10,47,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,47,47,1,0.084900,1,1,0,1000,1,10,48,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,48,48,1,0.029000,0,1,1,990,1,10,49,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,49,49,1,0.071100,1,1,0,1000,1,10,50,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,50,50,1,0.026000,0,1,1,990,1,10,51,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,51,51,1,0.065500,1,1,0,1000,1,10,52,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,52,52,1,0.025400,0,1,1,990,1,10,53,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,53,53,1,0.065800,1,1,0,1000,1,10,54,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,54,54,1,0.027000,0,1,1,990,1,10,55,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,55,55,1,0.062400,1,1,0,1000,1,10,56,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,56,56,1,0.029600,0,1,1,990,1,10,57,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,57,57,1,0.063300,1,1,0,1000,1,10,58,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,58,58,1,0.052000,0,1,1,990,1,10,59,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,59,59,1,0.094000,1,1,0,1000,1,10,60,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,60,60,1,0.038700,0,1,1,990,1,10,61,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,61,61,1,0.080900,1,1,0,1000,1,10,62,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,62,62,1,0.031700,0,1,1,990,1,10,63,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,63,63,1,0.094500,1,1,0,1000,1,10,64,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,64,64,1,0.054200,0,1,1,990,1,10,65,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,65,65,1,0.417200,1,1,0,1000,1,10,66,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,66,66,1,0.049200,0,1,1,990,1,10,67,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,67,67,1,0.097300,1,1,0,1000,1,10,68,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,68,68,1,0.041500,0,1,1,990,1,10,69,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,69,69,1,0.065000,1,1,0,1000,1,10,70,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,70,70,1,0.022700,0,1,1,990,1,10,71,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,71,71,1,0.049800,1,1,0,1000,1,10,72,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,72,72,1,0.016500,0,1,1,990,1,10,73,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,73,73,1,0.037700,1,1,0,1000,1,10,74,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,74,74,1,0.014500,0,1,1,990,1,10,75,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,75,75,1,0.054300,1,1,0,1000,1,10,76,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,76,76,1,0.015700,0,1,1,990,1,10,77,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,77,77,1,0.034800,1,1,0,1000,1,10,78,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,78,78,1,0.013100,0,1,1,990,1,10,79,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,79,79,1,0.036300,1,1,0,1000,1,10,80,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,80,80,1,0.012100,0,1,1,990,1,10,81,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,81,81,1,0.047800,1,1,0,1000,1,10,82,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,82,82,1,0.026300,0,1,1,990,1,10,83,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,83,83,1,0.227900,1,1,0,1000,1,10,84,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,84,84,1,0.044300,0,1,1,990,1,10,85,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,85,85,1,0.130600,1,1,0,1000,1,10,86,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,86,86,1,0.040800,0,1,1,990,1,10,87,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,87,87,1,0.090600,1,1,0,1000,1,10,88,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,88,88,1,0.051300,0,1,1,990,1,10,89,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,89,89,1,0.192900,1,1,0,1000,1,10,90,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,90,90,1,0.040200,0,1,1,990,1,10,91,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,91,91,1,0.337500,1,1,0,1000,1,10,92,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,92,92,1,0.049800,0,1,1,990,1,10,93,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,93,93,1,0.103700,1,1,0,1000,1,10,94,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,94,94,1,0.099800,0,1,1,990,1,10,95,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,95,95,1,0.096500,1,1,0,1000,1,10,96,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,96,96,1,0.074000,0,1,1,990,1,10,97,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,97,97,1,0.125000,1,1,0,1000,1,10,98,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,98,98,1,0.199000,0,1,1,990,1,10,99,applyChanges,toggles=1 +A=0 -A=10 groups=1 fallback=false
+starbeam,box10,toggle_1,,main,1,99,99,1,0.228400,1,1,0,1000,1,10,100,applyChanges,toggles=1 +A=10 -A=0 groups=1 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,0,0,100,2.398300,0,1,1,0,0,1000,1,applyChanges,toggles=100 +A=0 -A=1000 groups=0 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,1,1,100,2.453600,1,1,0,1000,1,1000,2,applyChanges,toggles=100 +A=1000 -A=0 groups=1 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,2,2,100,1.410400,0,1,1,0,0,1000,3,applyChanges,toggles=100 +A=0 -A=1000 groups=0 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,3,3,100,4.380400,1,1,0,1000,1,1000,4,applyChanges,toggles=100 +A=1000 -A=0 groups=1 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,4,4,100,1.252800,0,1,1,0,0,1000,5,applyChanges,toggles=100 +A=0 -A=1000 groups=0 fallback=false
+starbeam,box10,batch_wall,K=256,main,1,5,5,100,1.246700,1,1,0,1000,1,1000,6,applyChanges,toggles=100 +A=1000 -A=0 groups=1 fallback=false
+starbeam,box10,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,1000,1,1000,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,box16,baseline,,main,1,0,0,0,2.415300,1,1,0,4096,1,4096,1,rebuildIndexFromMap,A=4096 groups=1
+starbeam,box16,baseline,,main,2,0,0,0,6.419500,1,1,0,4096,1,4096,1,rebuildIndexFromMap,A=4096 groups=1
+starbeam,box16,idle_1s,,main,1,0,0,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,1,1,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,2,2,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,3,3,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,4,4,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,5,5,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,6,6,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,7,7,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,8,8,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,9,9,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,10,10,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,11,11,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,12,12,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,13,13,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,14,14,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,15,15,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,16,16,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,17,17,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,18,18,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,idle_1s,,main,1,19,19,0,0.000000,1,1,0,4096,1,4096,0,idle,
+starbeam,box16,toggle_1,,main,1,0,0,1,9.629200,0,1,1,4080,1,16,1,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,1,1,1,0.319200,1,1,0,4096,1,16,2,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,2,2,1,0.069500,0,1,1,4080,1,16,3,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,3,3,1,0.126600,1,1,0,4096,1,16,4,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,4,4,1,0.076500,0,1,1,4080,1,16,5,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,5,5,1,0.127100,1,1,0,4096,1,16,6,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,6,6,1,0.049000,0,1,1,4080,1,16,7,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,7,7,1,0.127200,1,1,0,4096,1,16,8,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,8,8,1,0.046400,0,1,1,4080,1,16,9,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,9,9,1,0.099300,1,1,0,4096,1,16,10,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,10,10,1,0.036300,0,1,1,4080,1,16,11,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,11,11,1,0.112100,1,1,0,4096,1,16,12,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,12,12,1,0.073500,0,1,1,4080,1,16,13,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,13,13,1,0.180800,1,1,0,4096,1,16,14,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,14,14,1,0.043300,0,1,1,4080,1,16,15,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,15,15,1,0.104200,1,1,0,4096,1,16,16,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,16,16,1,0.034200,0,1,1,4080,1,16,17,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,17,17,1,0.084500,1,1,0,4096,1,16,18,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,18,18,1,0.032400,0,1,1,4080,1,16,19,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,19,19,1,0.080900,1,1,0,4096,1,16,20,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,20,20,1,0.075600,0,1,1,4080,1,16,21,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,21,21,1,0.116300,1,1,0,4096,1,16,22,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,22,22,1,0.026000,0,1,1,4080,1,16,23,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,23,23,1,0.048400,1,1,0,4096,1,16,24,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,24,24,1,0.019200,0,1,1,4080,1,16,25,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,25,25,1,0.044700,1,1,0,4096,1,16,26,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,26,26,1,0.063300,0,1,1,4080,1,16,27,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,27,27,1,0.050400,1,1,0,4096,1,16,28,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,28,28,1,0.018800,0,1,1,4080,1,16,29,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,29,29,1,0.044400,1,1,0,4096,1,16,30,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,30,30,1,0.018100,0,1,1,4080,1,16,31,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,31,31,1,0.042000,1,1,0,4096,1,16,32,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,32,32,1,0.029300,0,1,1,4080,1,16,33,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,33,33,1,0.208900,1,1,0,4096,1,16,34,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,34,34,1,0.027700,0,1,1,4080,1,16,35,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,35,35,1,0.064900,1,1,0,4096,1,16,36,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,36,36,1,0.019500,0,1,1,4080,1,16,37,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,37,37,1,0.044700,1,1,0,4096,1,16,38,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,38,38,1,0.033900,0,1,1,4080,1,16,39,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,39,39,1,0.169900,1,1,0,4096,1,16,40,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,40,40,1,0.054700,0,1,1,4080,1,16,41,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,41,41,1,0.091700,1,1,0,4096,1,16,42,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,42,42,1,0.035800,0,1,1,4080,1,16,43,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,43,43,1,0.087400,1,1,0,4096,1,16,44,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,44,44,1,0.034700,0,1,1,4080,1,16,45,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,45,45,1,0.091900,1,1,0,4096,1,16,46,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,46,46,1,0.036600,0,1,1,4080,1,16,47,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,47,47,1,0.085200,1,1,0,4096,1,16,48,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,48,48,1,0.034700,0,1,1,4080,1,16,49,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,49,49,1,0.102900,1,1,0,4096,1,16,50,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,50,50,1,0.034200,0,1,1,4080,1,16,51,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,51,51,1,0.087600,1,1,0,4096,1,16,52,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,52,52,1,0.037000,0,1,1,4080,1,16,53,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,53,53,1,0.095000,1,1,0,4096,1,16,54,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,54,54,1,0.038700,0,1,1,4080,1,16,55,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,55,55,1,0.083200,1,1,0,4096,1,16,56,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,56,56,1,0.034400,0,1,1,4080,1,16,57,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,57,57,1,0.082900,1,1,0,4096,1,16,58,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,58,58,1,0.034400,0,1,1,4080,1,16,59,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,59,59,1,0.266800,1,1,0,4096,1,16,60,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,60,60,1,0.062100,0,1,1,4080,1,16,61,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,61,61,1,0.104000,1,1,0,4096,1,16,62,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,62,62,1,0.044000,0,1,1,4080,1,16,63,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,63,63,1,0.090400,1,1,0,4096,1,16,64,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,64,64,1,0.033100,0,1,1,4080,1,16,65,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,65,65,1,0.085100,1,1,0,4096,1,16,66,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,66,66,1,0.034100,0,1,1,4080,1,16,67,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,67,67,1,0.062500,1,1,0,4096,1,16,68,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,68,68,1,0.029900,0,1,1,4080,1,16,69,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,69,69,1,0.076400,1,1,0,4096,1,16,70,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,70,70,1,0.091700,0,1,1,4080,1,16,71,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,71,71,1,0.083400,1,1,0,4096,1,16,72,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,72,72,1,0.041700,0,1,1,4080,1,16,73,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,73,73,1,0.062700,1,1,0,4096,1,16,74,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,74,74,1,0.036100,0,1,1,4080,1,16,75,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,75,75,1,0.177200,1,1,0,4096,1,16,76,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,76,76,1,0.055000,0,1,1,4080,1,16,77,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,77,77,1,0.253600,1,1,0,4096,1,16,78,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,78,78,1,0.054700,0,1,1,4080,1,16,79,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,79,79,1,0.106900,1,1,0,4096,1,16,80,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,80,80,1,0.034900,0,1,1,4080,1,16,81,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,81,81,1,0.088500,1,1,0,4096,1,16,82,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,82,82,1,0.122200,0,1,1,4080,1,16,83,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,83,83,1,0.428300,1,1,0,4096,1,16,84,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,84,84,1,0.040500,0,1,1,4080,1,16,85,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,85,85,1,0.091500,1,1,0,4096,1,16,86,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,86,86,1,0.031600,0,1,1,4080,1,16,87,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,87,87,1,0.083100,1,1,0,4096,1,16,88,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,88,88,1,0.030600,0,1,1,4080,1,16,89,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,89,89,1,0.081500,1,1,0,4096,1,16,90,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,90,90,1,0.032400,0,1,1,4080,1,16,91,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,91,91,1,0.080500,1,1,0,4096,1,16,92,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,92,92,1,0.029300,0,1,1,4080,1,16,93,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,93,93,1,0.083900,1,1,0,4096,1,16,94,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,94,94,1,0.032500,0,1,1,4080,1,16,95,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,95,95,1,0.081700,1,1,0,4096,1,16,96,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,96,96,1,0.029300,0,1,1,4080,1,16,97,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,97,97,1,0.082500,1,1,0,4096,1,16,98,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,98,98,1,0.053100,0,1,1,4080,1,16,99,applyChanges,toggles=1 +A=0 -A=16 groups=1 fallback=false
+starbeam,box16,toggle_1,,main,1,99,99,1,0.179400,1,1,0,4096,1,16,100,applyChanges,toggles=1 +A=16 -A=0 groups=1 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,0,0,256,16.723600,0,1,1,0,0,4096,1,applyChanges,toggles=256 +A=0 -A=4096 groups=0 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,1,1,256,12.967300,1,1,0,4096,1,4096,2,applyChanges,toggles=256 +A=4096 -A=0 groups=1 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,2,2,256,14.187700,0,1,1,0,0,4096,3,applyChanges,toggles=256 +A=0 -A=4096 groups=0 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,3,3,256,8.242200,1,1,0,4096,1,4096,4,applyChanges,toggles=256 +A=4096 -A=0 groups=1 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,4,4,256,14.211500,0,1,1,0,0,4096,5,applyChanges,toggles=256 +A=0 -A=4096 groups=0 fallback=false
+starbeam,box16,batch_wall,K=256,main,1,5,5,256,5.496300,1,1,0,4096,1,4096,6,applyChanges,toggles=256 +A=4096 -A=0 groups=1 fallback=false
+starbeam,box16,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,4096,1,4096,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,box18,baseline,,main,1,0,0,0,4.658600,1,1,0,5832,1,5832,1,rebuildIndexFromMap,A=5832 groups=1
+starbeam,box18,baseline,,main,2,0,0,0,4.687500,1,1,0,5832,1,5832,1,rebuildIndexFromMap,A=5832 groups=1
+starbeam,box18,idle_1s,,main,1,0,0,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,1,1,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,2,2,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,3,3,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,4,4,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,5,5,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,6,6,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,7,7,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,8,8,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,9,9,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,10,10,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,11,11,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,12,12,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,13,13,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,14,14,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,15,15,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,16,16,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,17,17,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,18,18,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,idle_1s,,main,1,19,19,0,0.000000,1,1,0,5832,1,5832,0,idle,
+starbeam,box18,toggle_1,,main,1,0,0,1,8.821600,0,1,1,5814,1,18,1,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,1,1,1,0.177100,1,1,0,5832,1,18,2,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,2,2,1,0.051100,0,1,1,5814,1,18,3,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,3,3,1,0.103900,1,1,0,5832,1,18,4,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,4,4,1,0.087800,0,1,1,5814,1,18,5,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,5,5,1,0.394800,1,1,0,5832,1,18,6,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,6,6,1,0.054900,0,1,1,5814,1,18,7,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,7,7,1,0.135600,1,1,0,5832,1,18,8,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,8,8,1,0.690100,0,1,1,5814,1,18,9,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,9,9,1,0.265100,1,1,0,5832,1,18,10,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,10,10,1,0.068000,0,1,1,5814,1,18,11,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,11,11,1,0.135700,1,1,0,5832,1,18,12,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,12,12,1,0.023900,0,1,1,5814,1,18,13,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,13,13,1,0.053400,1,1,0,5832,1,18,14,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,14,14,1,0.019900,0,1,1,5814,1,18,15,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,15,15,1,0.054600,1,1,0,5832,1,18,16,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,16,16,1,0.029000,0,1,1,5814,1,18,17,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,17,17,1,0.067100,1,1,0,5832,1,18,18,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,18,18,1,0.020800,0,1,1,5814,1,18,19,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,19,19,1,0.047900,1,1,0,5832,1,18,20,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,20,20,1,0.016900,0,1,1,5814,1,18,21,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,21,21,1,0.045100,1,1,0,5832,1,18,22,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,22,22,1,0.016200,0,1,1,5814,1,18,23,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,23,23,1,0.047400,1,1,0,5832,1,18,24,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,24,24,1,0.028900,0,1,1,5814,1,18,25,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,25,25,1,0.058900,1,1,0,5832,1,18,26,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,26,26,1,0.020900,0,1,1,5814,1,18,27,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,27,27,1,0.048600,1,1,0,5832,1,18,28,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,28,28,1,0.016500,0,1,1,5814,1,18,29,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,29,29,1,0.046300,1,1,0,5832,1,18,30,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,30,30,1,0.015700,0,1,1,5814,1,18,31,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,31,31,1,0.045900,1,1,0,5832,1,18,32,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,32,32,1,0.019300,0,1,1,5814,1,18,33,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,33,33,1,0.168400,1,1,0,5832,1,18,34,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,34,34,1,0.055700,0,1,1,5814,1,18,35,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,35,35,1,0.089900,1,1,0,5832,1,18,36,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,36,36,1,0.019600,0,1,1,5814,1,18,37,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,37,37,1,0.052000,1,1,0,5832,1,18,38,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,38,38,1,0.017300,0,1,1,5814,1,18,39,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,39,39,1,0.053300,1,1,0,5832,1,18,40,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,40,40,1,0.016100,0,1,1,5814,1,18,41,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,41,41,1,0.045500,1,1,0,5832,1,18,42,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,42,42,1,0.015700,0,1,1,5814,1,18,43,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,43,43,1,0.047400,1,1,0,5832,1,18,44,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,44,44,1,0.052000,0,1,1,5814,1,18,45,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,45,45,1,0.066300,1,1,0,5832,1,18,46,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,46,46,1,0.372900,0,1,1,5814,1,18,47,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,47,47,1,0.085400,1,1,0,5832,1,18,48,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,48,48,1,0.036300,0,1,1,5814,1,18,49,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,49,49,1,0.092800,1,1,0,5832,1,18,50,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,50,50,1,0.021000,0,1,1,5814,1,18,51,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,51,51,1,0.047300,1,1,0,5832,1,18,52,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,52,52,1,0.044800,0,1,1,5814,1,18,53,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,53,53,1,0.060000,1,1,0,5832,1,18,54,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,54,54,1,0.059100,0,1,1,5814,1,18,55,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,55,55,1,0.113800,1,1,0,5832,1,18,56,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,56,56,1,0.037500,0,1,1,5814,1,18,57,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,57,57,1,0.108900,1,1,0,5832,1,18,58,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,58,58,1,0.038600,0,1,1,5814,1,18,59,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,59,59,1,0.109500,1,1,0,5832,1,18,60,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,60,60,1,0.098500,0,1,1,5814,1,18,61,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,61,61,1,0.116300,1,1,0,5832,1,18,62,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,62,62,1,0.039800,0,1,1,5814,1,18,63,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,63,63,1,0.097900,1,1,0,5832,1,18,64,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,64,64,1,0.035900,0,1,1,5814,1,18,65,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,65,65,1,0.130600,1,1,0,5832,1,18,66,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,66,66,1,0.058900,0,1,1,5814,1,18,67,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,67,67,1,0.186400,1,1,0,5832,1,18,68,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,68,68,1,0.039900,0,1,1,5814,1,18,69,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,69,69,1,0.553600,1,1,0,5832,1,18,70,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,70,70,1,0.047300,0,1,1,5814,1,18,71,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,71,71,1,0.096400,1,1,0,5832,1,18,72,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,72,72,1,0.069500,0,1,1,5814,1,18,73,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,73,73,1,0.126600,1,1,0,5832,1,18,74,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,74,74,1,0.043000,0,1,1,5814,1,18,75,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,75,75,1,0.226500,1,1,0,5832,1,18,76,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,76,76,1,0.046200,0,1,1,5814,1,18,77,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,77,77,1,0.100800,1,1,0,5832,1,18,78,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,78,78,1,0.035100,0,1,1,5814,1,18,79,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,79,79,1,0.150900,1,1,0,5832,1,18,80,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,80,80,1,0.059400,0,1,1,5814,1,18,81,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,81,81,1,0.116400,1,1,0,5832,1,18,82,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,82,82,1,0.039100,0,1,1,5814,1,18,83,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,83,83,1,0.125900,1,1,0,5832,1,18,84,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,84,84,1,0.070100,0,1,1,5814,1,18,85,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,85,85,1,0.282400,1,1,0,5832,1,18,86,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,86,86,1,0.096600,0,1,1,5814,1,18,87,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,87,87,1,0.335500,1,1,0,5832,1,18,88,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,88,88,1,0.180000,0,1,1,5814,1,18,89,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,89,89,1,0.171500,1,1,0,5832,1,18,90,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,90,90,1,0.056300,0,1,1,5814,1,18,91,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,91,91,1,0.105100,1,1,0,5832,1,18,92,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,92,92,1,0.038600,0,1,1,5814,1,18,93,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,93,93,1,0.100400,1,1,0,5832,1,18,94,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,94,94,1,0.045000,0,1,1,5814,1,18,95,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,95,95,1,0.156500,1,1,0,5832,1,18,96,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,96,96,1,0.029500,0,1,1,5814,1,18,97,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,97,97,1,0.089200,1,1,0,5832,1,18,98,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,98,98,1,0.019900,0,1,1,5814,1,18,99,applyChanges,toggles=1 +A=0 -A=18 groups=1 fallback=false
+starbeam,box18,toggle_1,,main,1,99,99,1,0.125400,1,1,0,5832,1,18,100,applyChanges,toggles=1 +A=18 -A=0 groups=1 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,0,0,256,17.493700,0,1,1,1224,4,4608,1,applyChanges,toggles=256 +A=0 -A=4608 groups=4 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,1,1,256,25.622700,1,1,0,5832,1,4608,2,applyChanges,toggles=256 +A=4608 -A=0 groups=1 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,2,2,256,11.412800,0,1,1,1224,4,4608,3,applyChanges,toggles=256 +A=0 -A=4608 groups=4 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,3,3,256,15.379000,1,1,0,5832,1,4608,4,applyChanges,toggles=256 +A=4608 -A=0 groups=1 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,4,4,256,11.170500,0,1,1,1224,4,4608,5,applyChanges,toggles=256 +A=0 -A=4608 groups=4 fallback=false
+starbeam,box18,batch_wall,K=256,main,1,5,5,256,12.835200,1,1,0,5832,1,4608,6,applyChanges,toggles=256 +A=4608 -A=0 groups=1 fallback=false
+starbeam,box18,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,5832,1,5832,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,box32,baseline,,main,1,0,0,0,28.251300,1,1,0,32768,1,32768,1,rebuildIndexFromMap,A=32768 groups=1
+starbeam,box32,baseline,,main,2,0,0,0,24.882900,1,1,0,32768,1,32768,1,rebuildIndexFromMap,A=32768 groups=1
+starbeam,box32,idle_1s,,main,1,0,0,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,1,1,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,2,2,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,3,3,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,4,4,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,5,5,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,6,6,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,7,7,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,8,8,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,9,9,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,10,10,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,11,11,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,12,12,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,13,13,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,14,14,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,15,15,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,16,16,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,17,17,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,18,18,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,idle_1s,,main,1,19,19,0,0.000000,1,1,0,32768,1,32768,0,idle,
+starbeam,box32,toggle_1,,main,1,0,0,1,23.338000,0,1,1,32736,1,32,1,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,1,1,1,0.237500,1,1,0,32768,1,32,2,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,2,2,1,0.110900,0,1,1,32736,1,32,3,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,3,3,1,0.215800,1,1,0,32768,1,32,4,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,4,4,1,0.108000,0,1,1,32736,1,32,5,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,5,5,1,0.203000,1,1,0,32768,1,32,6,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,6,6,1,0.069800,0,1,1,32736,1,32,7,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,7,7,1,0.235600,1,1,0,32768,1,32,8,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,8,8,1,0.746100,0,1,1,32736,1,32,9,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,9,9,1,0.237100,1,1,0,32768,1,32,10,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,10,10,1,0.067700,0,1,1,32736,1,32,11,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,11,11,1,0.210000,1,1,0,32768,1,32,12,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,12,12,1,0.069200,0,1,1,32736,1,32,13,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,13,13,1,0.522500,1,1,0,32768,1,32,14,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,14,14,1,0.070800,0,1,1,32736,1,32,15,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,15,15,1,0.177800,1,1,0,32768,1,32,16,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,16,16,1,0.057600,0,1,1,32736,1,32,17,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,17,17,1,1.351100,1,1,0,32768,1,32,18,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,18,18,1,0.166400,0,1,1,32736,1,32,19,applyChanges,toggles=1 +A=0 -A=32 groups=1 fallback=false
+starbeam,box32,toggle_1,,main,1,19,19,1,0.191000,1,1,0,32768,1,32,20,applyChanges,toggles=1 +A=32 -A=0 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,0,0,256,84.434000,0,1,1,24576,1,8192,1,applyChanges,toggles=256 +A=0 -A=8192 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,1,1,256,33.173800,1,1,0,32768,1,8192,2,applyChanges,toggles=256 +A=8192 -A=0 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,2,2,256,16.272000,0,1,1,24576,1,8192,3,applyChanges,toggles=256 +A=0 -A=8192 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,3,3,256,34.019400,1,1,0,32768,1,8192,4,applyChanges,toggles=256 +A=8192 -A=0 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,4,4,256,11.241400,0,1,1,24576,1,8192,5,applyChanges,toggles=256 +A=0 -A=8192 groups=1 fallback=false
+starbeam,box32,batch_wall,K=256,main,1,5,5,256,34.569500,1,1,0,32768,1,8192,6,applyChanges,toggles=256 +A=8192 -A=0 groups=1 fallback=false
+starbeam,box32,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,32768,1,32768,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,shell64,baseline,,main,1,0,0,0,113.198300,1,1,0,238328,1,238328,1,rebuildIndexFromMap,A=238328 groups=1
+starbeam,shell64,baseline,,main,2,0,0,0,83.213300,1,1,0,238328,1,238328,1,rebuildIndexFromMap,A=238328 groups=1
+starbeam,shell64,idle_1s,,main,1,0,0,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,1,1,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,2,2,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,3,3,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,4,4,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,5,5,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,6,6,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,7,7,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,8,8,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,9,9,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,10,10,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,11,11,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,12,12,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,13,13,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,14,14,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,15,15,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,16,16,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,17,17,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,18,18,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,idle_1s,,main,1,19,19,0,0.000000,1,1,0,238328,1,238328,0,idle,
+starbeam,shell64,toggle_1,,main,1,0,0,1,19.864000,0,1,1,238266,1,62,1,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,1,1,1,0.496500,1,1,0,238328,1,62,2,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,2,2,1,18.569400,0,1,1,238266,1,62,3,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,3,3,1,0.193900,1,1,0,238328,1,62,4,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,4,4,1,29.045500,0,1,1,238266,1,62,5,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,5,5,1,0.514800,1,1,0,238328,1,62,6,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,6,6,1,22.875200,0,1,1,238266,1,62,7,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,7,7,1,0.523600,1,1,0,238328,1,62,8,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,8,8,1,17.303900,0,1,1,238266,1,62,9,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,9,9,1,0.372300,1,1,0,238328,1,62,10,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,10,10,1,13.552400,0,1,1,238266,1,62,11,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,11,11,1,0.155900,1,1,0,238328,1,62,12,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,12,12,1,15.424100,0,1,1,238266,1,62,13,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,13,13,1,0.209700,1,1,0,238328,1,62,14,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,14,14,1,13.558000,0,1,1,238266,1,62,15,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,15,15,1,0.158300,1,1,0,238328,1,62,16,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,16,16,1,15.745000,0,1,1,238266,1,62,17,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,17,17,1,0.337700,1,1,0,238328,1,62,18,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,18,18,1,10.645000,0,1,1,238266,1,62,19,applyChanges,toggles=1 +A=0 -A=62 groups=1 fallback=false
+starbeam,shell64,toggle_1,,main,1,19,19,1,0.176800,1,1,0,238328,1,62,20,applyChanges,toggles=1 +A=62 -A=0 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,0,0,256,66.649300,0,1,1,222456,1,15872,1,applyChanges,toggles=256 +A=0 -A=15872 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,1,1,256,24.639900,1,1,0,238328,1,15872,2,applyChanges,toggles=256 +A=15872 -A=0 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,2,2,256,38.080700,0,1,1,222456,1,15872,3,applyChanges,toggles=256 +A=0 -A=15872 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,3,3,256,27.709100,1,1,0,238328,1,15872,4,applyChanges,toggles=256 +A=15872 -A=0 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,4,4,256,42.220100,0,1,1,222456,1,15872,5,applyChanges,toggles=256 +A=0 -A=15872 groups=1 fallback=false
+starbeam,shell64,batch_wall,K=256,main,1,5,5,256,25.368800,1,1,0,238328,1,15872,6,applyChanges,toggles=256 +A=15872 -A=0 groups=1 fallback=false
+starbeam,shell64,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,238328,1,238328,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,shell128,baseline,,main,1,0,0,0,692.267700,1,1,0,2000376,1,2000376,1,rebuildIndexFromMap,A=2000376 groups=1
+starbeam,shell128,baseline,,main,2,0,0,0,648.385900,1,1,0,2000376,1,2000376,1,rebuildIndexFromMap,A=2000376 groups=1
+starbeam,shell128,idle_1s,,main,1,0,0,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,1,1,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,2,2,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,3,3,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,4,4,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,5,5,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,6,6,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,7,7,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,8,8,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,9,9,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,10,10,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,11,11,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,12,12,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,13,13,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,14,14,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,15,15,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,16,16,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,17,17,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,18,18,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,idle_1s,,main,1,19,19,0,0.000000,1,1,0,2000376,1,2000376,0,idle,
+starbeam,shell128,toggle_1,,main,1,0,0,1,109.989300,0,1,1,2000250,1,126,1,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,1,1,1,0.588400,1,1,0,2000376,1,126,2,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,2,2,1,121.029100,0,1,1,2000250,1,126,3,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,3,3,1,0.491400,1,1,0,2000376,1,126,4,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,4,4,1,129.280000,0,1,1,2000250,1,126,5,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,5,5,1,0.490300,1,1,0,2000376,1,126,6,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,6,6,1,120.902800,0,1,1,2000250,1,126,7,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,7,7,1,0.469300,1,1,0,2000376,1,126,8,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,8,8,1,112.887300,0,1,1,2000250,1,126,9,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,9,9,1,0.525800,1,1,0,2000376,1,126,10,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,10,10,1,129.888000,0,1,1,2000250,1,126,11,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,11,11,1,0.501100,1,1,0,2000376,1,126,12,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,12,12,1,123.669700,0,1,1,2000250,1,126,13,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,13,13,1,0.489800,1,1,0,2000376,1,126,14,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,14,14,1,113.934600,0,1,1,2000250,1,126,15,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,15,15,1,0.310500,1,1,0,2000376,1,126,16,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,16,16,1,114.206700,0,1,1,2000250,1,126,17,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,17,17,1,0.464900,1,1,0,2000376,1,126,18,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,18,18,1,114.491700,0,1,1,2000250,1,126,19,applyChanges,toggles=1 +A=0 -A=126 groups=1 fallback=false
+starbeam,shell128,toggle_1,,main,1,19,19,1,0.311900,1,1,0,2000376,1,126,20,applyChanges,toggles=1 +A=126 -A=0 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,0,0,256,132.801300,0,1,1,1968120,1,32256,1,applyChanges,toggles=256 +A=0 -A=32256 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,1,1,256,44.441000,1,1,0,2000376,1,32256,2,applyChanges,toggles=256 +A=32256 -A=0 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,2,2,256,141.062200,0,1,1,1968120,1,32256,3,applyChanges,toggles=256 +A=0 -A=32256 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,3,3,256,42.891800,1,1,0,2000376,1,32256,4,applyChanges,toggles=256 +A=32256 -A=0 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,4,4,256,142.254200,0,1,1,1968120,1,32256,5,applyChanges,toggles=256 +A=0 -A=32256 groups=1 fallback=false
+starbeam,shell128,batch_wall,K=256,main,1,5,5,256,46.031000,1,1,0,2000376,1,32256,6,applyChanges,toggles=256 +A=32256 -A=0 groups=1 fallback=false
+starbeam,shell128,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,2000376,1,2000376,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,shell200,baseline,,main,1,0,0,0,3176.677800,1,1,0,7762392,1,7762392,1,rebuildIndexFromMap,A=7762392 groups=1
+starbeam,shell200,baseline,,main,2,0,0,0,3094.472900,1,1,0,7762392,1,7762392,1,rebuildIndexFromMap,A=7762392 groups=1
+starbeam,shell200,idle_1s,,main,1,0,0,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,1,1,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,2,2,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,3,3,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,4,4,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,5,5,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,6,6,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,7,7,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,8,8,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,9,9,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,10,10,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,11,11,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,12,12,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,13,13,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,14,14,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,15,15,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,16,16,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,17,17,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,18,18,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,idle_1s,,main,1,19,19,0,0.000000,1,1,0,7762392,1,7762392,0,idle,
+starbeam,shell200,toggle_1,,main,1,0,0,1,439.700100,0,1,1,7762194,1,198,1,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,1,1,1,0.650900,1,1,0,7762392,1,198,2,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,2,2,1,425.691700,0,1,1,7762194,1,198,3,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,3,3,1,0.762000,1,1,0,7762392,1,198,4,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,4,4,1,419.744800,0,1,1,7762194,1,198,5,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,5,5,1,0.692600,1,1,0,7762392,1,198,6,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,6,6,1,420.350100,0,1,1,7762194,1,198,7,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,7,7,1,0.765300,1,1,0,7762392,1,198,8,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,8,8,1,405.047400,0,1,1,7762194,1,198,9,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,9,9,1,0.718800,1,1,0,7762392,1,198,10,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,10,10,1,419.445800,0,1,1,7762194,1,198,11,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,11,11,1,0.379700,1,1,0,7762392,1,198,12,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,12,12,1,412.730700,0,1,1,7762194,1,198,13,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,13,13,1,0.728800,1,1,0,7762392,1,198,14,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,14,14,1,413.875500,0,1,1,7762194,1,198,15,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,15,15,1,0.787900,1,1,0,7762392,1,198,16,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,16,16,1,429.598600,0,1,1,7762194,1,198,17,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,17,17,1,0.722300,1,1,0,7762392,1,198,18,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,18,18,1,426.890700,0,1,1,7762194,1,198,19,applyChanges,toggles=1 +A=0 -A=198 groups=1 fallback=false
+starbeam,shell200,toggle_1,,main,1,19,19,1,0.750300,1,1,0,7762392,1,198,20,applyChanges,toggles=1 +A=198 -A=0 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,0,0,256,464.678400,0,1,1,7711704,1,50688,1,applyChanges,toggles=256 +A=0 -A=50688 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,1,1,256,66.255600,1,1,0,7762392,1,50688,2,applyChanges,toggles=256 +A=50688 -A=0 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,2,2,256,457.557100,0,1,1,7711704,1,50688,3,applyChanges,toggles=256 +A=0 -A=50688 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,3,3,256,84.718500,1,1,0,7762392,1,50688,4,applyChanges,toggles=256 +A=50688 -A=0 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,4,4,256,461.073600,0,1,1,7711704,1,50688,5,applyChanges,toggles=256 +A=0 -A=50688 groups=1 fallback=false
+starbeam,shell200,batch_wall,K=256,main,1,5,5,256,82.881700,1,1,0,7762392,1,50688,6,applyChanges,toggles=256 +A=50688 -A=0 groups=1 fallback=false
+starbeam,shell200,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,7762392,1,7762392,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,net4,baseline,,main,1,0,0,0,2.447200,1,1,0,2808,1,2808,1,rebuildIndexFromMap,A=2808 groups=1
+starbeam,net4,baseline,,main,2,0,0,0,1.480100,1,1,0,2808,1,2808,1,rebuildIndexFromMap,A=2808 groups=1
+starbeam,net4,idle_1s,,main,1,0,0,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,1,1,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,2,2,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,3,3,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,4,4,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,5,5,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,6,6,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,7,7,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,8,8,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,9,9,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,10,10,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,11,11,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,12,12,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,13,13,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,14,14,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,15,15,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,16,16,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,17,17,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,18,18,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,idle_1s,,main,1,19,19,0,0.000000,1,1,0,2808,1,2808,0,idle,
+starbeam,net4,toggle_1,,main,1,0,0,1,2.711800,0,1,1,2801,1,7,1,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,1,1,1,0.102300,1,1,0,2808,1,7,2,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,2,2,1,0.037100,0,1,1,2801,1,7,3,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,3,3,1,0.056200,1,1,0,2808,1,7,4,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,4,4,1,0.020400,0,1,1,2801,1,7,5,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,5,5,1,0.041000,1,1,0,2808,1,7,6,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,6,6,1,0.017700,0,1,1,2801,1,7,7,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,7,7,1,0.036700,1,1,0,2808,1,7,8,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,8,8,1,0.016600,0,1,1,2801,1,7,9,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,9,9,1,0.035800,1,1,0,2808,1,7,10,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,10,10,1,0.021200,0,1,1,2801,1,7,11,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,11,11,1,0.044400,1,1,0,2808,1,7,12,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,12,12,1,0.017100,0,1,1,2801,1,7,13,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,13,13,1,0.034800,1,1,0,2808,1,7,14,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,14,14,1,0.015500,0,1,1,2801,1,7,15,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,15,15,1,0.033400,1,1,0,2808,1,7,16,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,16,16,1,0.015000,0,1,1,2801,1,7,17,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,17,17,1,0.032700,1,1,0,2808,1,7,18,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,18,18,1,0.014900,0,1,1,2801,1,7,19,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,19,19,1,0.031800,1,1,0,2808,1,7,20,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,20,20,1,0.014400,0,1,1,2801,1,7,21,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,21,21,1,0.032200,1,1,0,2808,1,7,22,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,22,22,1,0.014300,0,1,1,2801,1,7,23,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,23,23,1,0.032000,1,1,0,2808,1,7,24,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,24,24,1,0.014700,0,1,1,2801,1,7,25,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,25,25,1,0.031600,1,1,0,2808,1,7,26,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,26,26,1,0.014600,0,1,1,2801,1,7,27,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,27,27,1,0.031800,1,1,0,2808,1,7,28,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,28,28,1,0.014200,0,1,1,2801,1,7,29,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,29,29,1,0.031400,1,1,0,2808,1,7,30,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,30,30,1,0.014400,0,1,1,2801,1,7,31,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,31,31,1,0.031900,1,1,0,2808,1,7,32,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,32,32,1,0.014700,0,1,1,2801,1,7,33,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,33,33,1,0.045500,1,1,0,2808,1,7,34,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,34,34,1,0.014900,0,1,1,2801,1,7,35,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,35,35,1,0.032600,1,1,0,2808,1,7,36,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,36,36,1,0.014600,0,1,1,2801,1,7,37,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,37,37,1,0.031600,1,1,0,2808,1,7,38,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,38,38,1,0.014700,0,1,1,2801,1,7,39,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,39,39,1,0.031500,1,1,0,2808,1,7,40,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,40,40,1,0.014500,0,1,1,2801,1,7,41,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,41,41,1,0.053900,1,1,0,2808,1,7,42,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,42,42,1,0.015100,0,1,1,2801,1,7,43,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,43,43,1,0.032400,1,1,0,2808,1,7,44,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,44,44,1,0.014800,0,1,1,2801,1,7,45,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,45,45,1,0.040600,1,1,0,2808,1,7,46,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,46,46,1,0.016600,0,1,1,2801,1,7,47,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,47,47,1,0.032400,1,1,0,2808,1,7,48,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,48,48,1,0.014500,0,1,1,2801,1,7,49,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,49,49,1,0.031900,1,1,0,2808,1,7,50,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,50,50,1,0.014600,0,1,1,2801,1,7,51,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,51,51,1,0.032100,1,1,0,2808,1,7,52,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,52,52,1,0.014100,0,1,1,2801,1,7,53,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,53,53,1,0.031400,1,1,0,2808,1,7,54,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,54,54,1,0.014300,0,1,1,2801,1,7,55,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,55,55,1,0.031600,1,1,0,2808,1,7,56,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,56,56,1,0.014000,0,1,1,2801,1,7,57,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,57,57,1,0.031100,1,1,0,2808,1,7,58,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,58,58,1,0.014200,0,1,1,2801,1,7,59,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,59,59,1,0.031500,1,1,0,2808,1,7,60,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,60,60,1,0.015000,0,1,1,2801,1,7,61,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,61,61,1,0.031700,1,1,0,2808,1,7,62,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,62,62,1,0.014500,0,1,1,2801,1,7,63,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,63,63,1,0.031100,1,1,0,2808,1,7,64,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,64,64,1,0.014400,0,1,1,2801,1,7,65,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,65,65,1,0.060600,1,1,0,2808,1,7,66,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,66,66,1,0.014700,0,1,1,2801,1,7,67,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,67,67,1,0.031800,1,1,0,2808,1,7,68,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,68,68,1,0.015100,0,1,1,2801,1,7,69,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,69,69,1,0.032900,1,1,0,2808,1,7,70,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,70,70,1,0.013600,0,1,1,2801,1,7,71,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,71,71,1,0.032400,1,1,0,2808,1,7,72,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,72,72,1,0.013400,0,1,1,2801,1,7,73,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,73,73,1,0.028900,1,1,0,2808,1,7,74,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,74,74,1,0.013200,0,1,1,2801,1,7,75,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,75,75,1,0.029500,1,1,0,2808,1,7,76,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,76,76,1,0.013200,0,1,1,2801,1,7,77,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,77,77,1,0.029300,1,1,0,2808,1,7,78,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,78,78,1,0.012900,0,1,1,2801,1,7,79,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,79,79,1,0.030400,1,1,0,2808,1,7,80,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,80,80,1,0.005900,0,1,1,2801,1,7,81,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,81,81,1,0.012300,1,1,0,2808,1,7,82,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,82,82,1,0.009900,0,1,1,2801,1,7,83,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,83,83,1,0.029400,1,1,0,2808,1,7,84,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,84,84,1,0.013200,0,1,1,2801,1,7,85,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,85,85,1,0.029100,1,1,0,2808,1,7,86,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,86,86,1,0.013000,0,1,1,2801,1,7,87,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,87,87,1,0.028800,1,1,0,2808,1,7,88,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,88,88,1,0.015200,0,1,1,2801,1,7,89,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,89,89,1,0.031900,1,1,0,2808,1,7,90,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,90,90,1,0.005600,0,1,1,2801,1,7,91,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,91,91,1,0.012100,1,1,0,2808,1,7,92,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,92,92,1,0.013000,0,1,1,2801,1,7,93,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,93,93,1,0.028900,1,1,0,2808,1,7,94,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,94,94,1,0.013100,0,1,1,2801,1,7,95,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,95,95,1,0.028900,1,1,0,2808,1,7,96,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,96,96,1,0.013300,0,1,1,2801,1,7,97,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,97,97,1,0.052900,1,1,0,2808,1,7,98,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,98,98,1,0.013800,0,1,1,2801,1,7,99,applyChanges,toggles=1 +A=0 -A=7 groups=1 fallback=false
+starbeam,net4,toggle_1,,main,1,99,99,1,0.030100,1,1,0,2808,1,7,100,applyChanges,toggles=1 +A=7 -A=0 groups=1 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,0,0,256,6.240100,0,1,1,1456,5,1380,1,applyChanges,toggles=256 +A=14 -A=1366 groups=5 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,1,1,256,4.073300,1,1,0,2808,1,1380,2,applyChanges,toggles=256 +A=1366 -A=14 groups=1 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,2,2,256,2.807400,0,1,1,1456,5,1380,3,applyChanges,toggles=256 +A=14 -A=1366 groups=5 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,3,3,256,5.262000,1,1,0,2808,1,1380,4,applyChanges,toggles=256 +A=1366 -A=14 groups=1 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,4,4,256,3.195700,0,1,1,1456,5,1380,5,applyChanges,toggles=256 +A=14 -A=1366 groups=5 fallback=false
+starbeam,net4,batch_wall,K=256,main,1,5,5,256,4.093200,1,1,0,2808,1,1380,6,applyChanges,toggles=256 +A=1366 -A=14 groups=1 fallback=false
+starbeam,net4,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,2808,1,2808,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,dumbbell,baseline,,main,1,0,0,0,0.815500,1,1,0,1784,2,1784,1,rebuildIndexFromMap,A=1784 groups=2
+starbeam,dumbbell,baseline,,main,2,0,0,0,1.229800,1,1,0,1784,2,1784,1,rebuildIndexFromMap,A=1784 groups=2
+starbeam,dumbbell,idle_1s,,main,1,0,0,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,1,1,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,2,2,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,3,3,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,4,4,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,5,5,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,6,6,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,7,7,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,8,8,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,9,9,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,10,10,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,11,11,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,12,12,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,13,13,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,14,14,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,15,15,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,16,16,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,17,17,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,18,18,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,idle_1s,,main,1,19,19,0,0.000000,1,1,0,1784,2,1784,0,idle,
+starbeam,dumbbell,toggle_1,,main,1,0,0,1,0.913500,0,1,1,1777,2,7,1,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,1,1,1,0.107100,1,1,0,1784,2,7,2,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,2,2,1,0.023300,0,1,1,1777,2,7,3,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,3,3,1,0.051700,1,1,0,1784,2,7,4,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,4,4,1,0.017300,0,1,1,1777,2,7,5,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,5,5,1,0.045300,1,1,0,1784,2,7,6,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,6,6,1,0.195000,0,1,1,1777,2,7,7,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,7,7,1,0.057000,1,1,0,1784,2,7,8,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,8,8,1,0.018600,0,1,1,1777,2,7,9,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,9,9,1,0.045300,1,1,0,1784,2,7,10,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,10,10,1,0.015300,0,1,1,1777,2,7,11,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,11,11,1,0.041500,1,1,0,1784,2,7,12,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,12,12,1,0.015100,0,1,1,1777,2,7,13,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,13,13,1,0.042300,1,1,0,1784,2,7,14,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,14,14,1,0.014700,0,1,1,1777,2,7,15,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,15,15,1,0.041600,1,1,0,1784,2,7,16,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,16,16,1,0.014300,0,1,1,1777,2,7,17,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,17,17,1,0.040600,1,1,0,1784,2,7,18,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,18,18,1,0.014200,0,1,1,1777,2,7,19,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,19,19,1,0.105500,1,1,0,1784,2,7,20,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,20,20,1,0.017100,0,1,1,1777,2,7,21,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,21,21,1,0.045700,1,1,0,1784,2,7,22,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,22,22,1,0.014100,0,1,1,1777,2,7,23,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,23,23,1,0.041700,1,1,0,1784,2,7,24,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,24,24,1,0.013900,0,1,1,1777,2,7,25,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,25,25,1,0.040000,1,1,0,1784,2,7,26,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,26,26,1,0.013600,0,1,1,1777,2,7,27,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,27,27,1,0.040100,1,1,0,1784,2,7,28,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,28,28,1,0.013700,0,1,1,1777,2,7,29,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,29,29,1,0.040300,1,1,0,1784,2,7,30,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,30,30,1,0.014600,0,1,1,1777,2,7,31,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,31,31,1,0.087000,1,1,0,1784,2,7,32,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,32,32,1,0.023000,0,1,1,1777,2,7,33,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,33,33,1,0.049000,1,1,0,1784,2,7,34,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,34,34,1,0.015200,0,1,1,1777,2,7,35,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,35,35,1,0.042300,1,1,0,1784,2,7,36,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,36,36,1,0.014100,0,1,1,1777,2,7,37,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,37,37,1,0.047100,1,1,0,1784,2,7,38,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,38,38,1,0.014200,0,1,1,1777,2,7,39,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,39,39,1,0.040600,1,1,0,1784,2,7,40,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,40,40,1,0.014000,0,1,1,1777,2,7,41,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,41,41,1,0.027200,1,1,0,1784,2,7,42,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,42,42,1,0.006800,0,1,1,1777,2,7,43,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,43,43,1,0.019700,1,1,0,1784,2,7,44,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,44,44,1,0.007100,0,1,1,1777,2,7,45,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,45,45,1,0.021300,1,1,0,1784,2,7,46,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,46,46,1,0.007100,0,1,1,1777,2,7,47,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,47,47,1,0.020500,1,1,0,1784,2,7,48,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,48,48,1,0.006700,0,1,1,1777,2,7,49,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,49,49,1,0.020500,1,1,0,1784,2,7,50,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,50,50,1,0.006400,0,1,1,1777,2,7,51,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,51,51,1,0.019300,1,1,0,1784,2,7,52,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,52,52,1,0.006400,0,1,1,1777,2,7,53,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,53,53,1,0.020300,1,1,0,1784,2,7,54,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,54,54,1,0.011900,0,1,1,1777,2,7,55,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,55,55,1,0.029800,1,1,0,1784,2,7,56,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,56,56,1,0.007700,0,1,1,1777,2,7,57,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,57,57,1,0.021000,1,1,0,1784,2,7,58,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,58,58,1,0.006700,0,1,1,1777,2,7,59,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,59,59,1,0.027300,1,1,0,1784,2,7,60,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,60,60,1,0.007000,0,1,1,1777,2,7,61,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,61,61,1,0.020500,1,1,0,1784,2,7,62,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,62,62,1,0.007100,0,1,1,1777,2,7,63,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,63,63,1,0.033800,1,1,0,1784,2,7,64,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,64,64,1,0.019400,0,1,1,1777,2,7,65,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,65,65,1,0.036500,1,1,0,1784,2,7,66,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,66,66,1,0.008600,0,1,1,1777,2,7,67,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,67,67,1,0.021500,1,1,0,1784,2,7,68,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,68,68,1,0.007300,0,1,1,1777,2,7,69,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,69,69,1,0.020600,1,1,0,1784,2,7,70,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,70,70,1,0.006500,0,1,1,1777,2,7,71,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,71,71,1,0.019400,1,1,0,1784,2,7,72,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,72,72,1,0.006700,0,1,1,1777,2,7,73,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,73,73,1,0.019300,1,1,0,1784,2,7,74,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,74,74,1,0.006400,0,1,1,1777,2,7,75,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,75,75,1,0.084200,1,1,0,1784,2,7,76,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,76,76,1,0.023200,0,1,1,1777,2,7,77,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,77,77,1,0.046800,1,1,0,1784,2,7,78,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,78,78,1,0.015200,0,1,1,1777,2,7,79,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,79,79,1,0.050200,1,1,0,1784,2,7,80,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,80,80,1,0.013900,0,1,1,1777,2,7,81,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,81,81,1,0.039100,1,1,0,1784,2,7,82,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,82,82,1,0.012400,0,1,1,1777,2,7,83,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,83,83,1,0.037700,1,1,0,1784,2,7,84,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,84,84,1,0.012400,0,1,1,1777,2,7,85,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,85,85,1,0.037600,1,1,0,1784,2,7,86,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,86,86,1,0.012700,0,1,1,1777,2,7,87,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,87,87,1,0.037300,1,1,0,1784,2,7,88,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,88,88,1,0.012700,0,1,1,1777,2,7,89,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,89,89,1,0.037400,1,1,0,1784,2,7,90,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,90,90,1,0.011900,0,1,1,1777,2,7,91,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,91,91,1,0.036900,1,1,0,1784,2,7,92,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,92,92,1,0.011900,0,1,1,1777,2,7,93,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,93,93,1,0.037700,1,1,0,1784,2,7,94,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,94,94,1,0.013000,0,1,1,1777,2,7,95,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,95,95,1,0.038100,1,1,0,1784,2,7,96,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,96,96,1,0.011900,0,1,1,1777,2,7,97,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,97,97,1,0.037900,1,1,0,1784,2,7,98,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,98,98,1,0.012700,0,1,1,1777,2,7,99,applyChanges,toggles=1 +A=0 -A=7 groups=2 fallback=false
+starbeam,dumbbell,toggle_1,,main,1,99,99,1,0.050900,1,1,0,1784,2,7,100,applyChanges,toggles=1 +A=7 -A=0 groups=2 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,0,0,256,4.056500,0,1,1,157,3,1639,1,applyChanges,toggles=256 +A=6 -A=1633 groups=3 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,1,1,256,5.294000,1,1,0,1784,2,1639,2,applyChanges,toggles=256 +A=1633 -A=6 groups=2 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,2,2,256,3.181800,0,1,1,157,3,1639,3,applyChanges,toggles=256 +A=6 -A=1633 groups=3 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,3,3,256,4.515300,1,1,0,1784,2,1639,4,applyChanges,toggles=256 +A=1633 -A=6 groups=2 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,4,4,256,3.963200,0,1,1,157,3,1639,5,applyChanges,toggles=256 +A=6 -A=1633 groups=3 fallback=false
+starbeam,dumbbell,batch_wall,K=256,main,1,5,5,256,9.127400,1,1,0,1784,2,1639,6,applyChanges,toggles=256 +A=1633 -A=6 groups=2 fallback=false
+starbeam,dumbbell,batch_same_class,K=64,main,1,0,0,64,0.000000,1,1,0,1784,2,1784,0,skip_same_class,diff: barrier class unchanged; engine not called
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,0,0,9,0.470100,1,1,0,1793,1,9,1,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,1,1,9,1.089500,1,1,0,1784,2,9,2,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,2,2,9,0.246900,1,1,0,1793,1,9,3,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,3,3,9,0.957200,1,1,0,1784,2,9,4,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,4,4,9,0.187200,1,1,0,1793,1,9,5,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,5,5,9,1.069800,1,1,0,1784,2,9,6,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,6,6,9,0.193800,1,1,0,1793,1,9,7,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,7,7,9,1.734000,1,1,0,1784,2,9,8,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,8,8,9,0.214200,1,1,0,1793,1,9,9,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,9,9,9,1.133100,1,1,0,1784,2,9,10,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,10,10,9,0.180900,1,1,0,1793,1,9,11,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,11,11,9,1.069000,1,1,0,1784,2,9,12,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,12,12,9,0.196900,1,1,0,1793,1,9,13,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,13,13,9,1.770700,1,1,0,1784,2,9,14,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,14,14,9,0.152100,1,1,0,1793,1,9,15,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,15,15,9,0.581800,1,1,0,1784,2,9,16,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,16,16,9,0.135000,1,1,0,1793,1,9,17,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,17,17,9,0.528100,1,1,0,1784,2,9,18,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,18,18,9,0.179700,1,1,0,1793,1,9,19,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,19,19,9,1.600200,1,1,0,1784,2,9,20,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,20,20,9,0.208100,1,1,0,1793,1,9,21,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,21,21,9,0.975800,1,1,0,1784,2,9,22,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,22,22,9,0.212400,1,1,0,1793,1,9,23,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,23,23,9,1.038000,1,1,0,1784,2,9,24,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,24,24,9,0.180400,1,1,0,1793,1,9,25,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,25,25,9,1.472700,1,1,0,1784,2,9,26,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,26,26,9,0.199000,1,1,0,1793,1,9,27,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,27,27,9,0.969900,1,1,0,1784,2,9,28,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,28,28,9,0.208900,1,1,0,1793,1,9,29,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,29,29,9,0.972400,1,1,0,1784,2,9,30,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,30,30,9,0.194000,1,1,0,1793,1,9,31,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,31,31,9,1.380200,1,1,0,1784,2,9,32,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,32,32,9,0.179400,1,1,0,1793,1,9,33,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,33,33,9,1.222800,1,1,0,1784,2,9,34,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,34,34,9,0.365400,1,1,0,1793,1,9,35,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,35,35,9,1.060100,1,1,0,1784,2,9,36,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,36,36,9,0.193600,1,1,0,1793,1,9,37,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,37,37,9,1.642900,1,1,0,1784,2,9,38,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,38,38,9,0.223700,1,1,0,1793,1,9,39,applyChanges,toggles=9 +A=9 -A=0 groups=1 fallback=false
+starbeam,dumbbell,dumbbell_plug,20cycles,main,1,39,39,9,1.604200,1,1,0,1784,2,9,40,applyChanges,toggles=9 +A=0 -A=9 groups=2 fallback=false

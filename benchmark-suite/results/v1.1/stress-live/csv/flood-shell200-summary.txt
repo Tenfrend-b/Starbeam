@@ -1,0 +1,9 @@
+mode=flood shape=shell200 seconds=180 k=512 startTick=10817 endTick=14806
+baseline: editMs=282.3620 notifyMs=46.0676 waitMs=25492.1015 air=7762392
+pre: status=RUNNING accepted=2764 applied=2764 queue=0/1024 batches=2764 overloads=0 resyncs=0 lastApplyMs=25227.995 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3600570 duplicates=0 flushes=2757 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+atStart: status=RUNNING accepted=2764 applied=2764 queue=0/1024 batches=2764 overloads=0 resyncs=0 lastApplyMs=25227.995 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3600570 duplicates=0 flushes=2757 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+loop: ops=3617 edits=1851904 loopMs=180032
+drainMs=18353 drained: status=RUNNING accepted=2789 applied=2789 queue=0/1024 batches=2789 overloads=0 resyncs=0 lastApplyMs=8153.781 A=1854072 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4382733 duplicates=1069741 flushes=2782 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false
+final: status=RUNNING accepted=2789 applied=2789 queue=0/1024 batches=2789 overloads=0 resyncs=0 lastApplyMs=8153.781 A=1854072 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4382733 duplicates=1069741 flushes=2782 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false
+oracle: OK expectedA=1854072 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=1854072
+observed: verdict=OPEN sealed=false a=true groupSize=1854072 groups=1

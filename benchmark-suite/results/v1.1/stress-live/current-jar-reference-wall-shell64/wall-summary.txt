@@ -1,0 +1,6 @@
+host=shell64 wallW=62 height=62 wallX=26 wallCells=3844 teardown=false
+hostBaseline: editMs=16.7077 notifyMs=1.4442 waitMs=258.2097
+wallBuild: totalMs=192218 p50=2.8513 p90=3.9459 p95=4.4017 p99=5.4178 p999=6.4034 max=55.4561 avg=50.0047
+wallBuild.slow(>50ms)=1 >100ms=0 >250ms=0
+final: status=RUNNING accepted=5210 applied=5210 queue=0/1024 batches=5210 overloads=0 resyncs=0 lastApplyMs=53.392 A=234484 groups=2 quiescent=true pending=0 peakPending=95256 enqueued=790161 duplicates=45309 flushes=5210 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false
+final: verdict=SEALED srcSize=119164 a=true obsGroupSizes=[115320, 119164] expGroupSizes=[115320, 119164] wallOk=true sizesOk=true

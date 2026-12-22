@@ -1,3 +1,5 @@
+**简体中文** | [English](PERF_DATA_AUDIT.en.md)
+
 # Starbeam 1.1 性能数据可靠性审计
 
 > 审计日期：2026-12-22。范围：`README.md`、`README.en.md` 及 `benchmark-suite/results/v1.1/` 的最终引擎（`SealEngine.java` SHA256 `31E58568…D206`）性能数字、标签与来源。
@@ -47,7 +49,9 @@
 
 ## 4. 数据可用性与证据等级
 
-**仓库内可直接复核：**
+> **2026-12-22 补充导入**：本次审计原先只在本地 `benchmark-suite` 工作副本中的 raw 证据，现已提交到本仓库。入口与校验方式见 [`../RAW_DATA.zh-CN.md`](../RAW_DATA.zh-CN.md) 和 [`../RAW_DATA_MANIFEST.csv`](../RAW_DATA_MANIFEST.csv)；大型 CSV 以 `.csv.gz` 无损压缩，共 1,060 个导入文件（约 1.03 GB 原始数据，压缩后约 160 MB）。本节保留审计当时的证据分级，并标明导入后的位置。
+
+**仓库内可直接复核（聚合表）：**
 
 - `round2_new_percentiles.csv`（最终引擎每系列 n、total、mean、min、p70/p80/p95/p99、max 与计数器合计）
 - `round2_percentiles.csv`（旧 1.1-final 基线，对应 A/B）
@@ -55,21 +59,22 @@
 - `perf.csv`（旧 1024³ 摆放，第一轮；`2,366` 分裂态计数与旧 1.76 ms 等历史值可在其中核对）
 - `starbeam-standalone/results/*.csv`、`stress-live/comparison-paper-vs-standalone.csv`、`kernel-mincap-all/*.csv`
 
-**本次审计用到、但只在本地 `benchmark-suite` 工作副本 / 外部测量记录中的 raw 证据：**
+**raw 证据（2026-12-22 起均在本仓库，路径相对于 `benchmark-suite/`）：**
 
-- `round2_new_perf.csv`（7.69 MB；21,066 行完整计数与所有 check/verify/oracle 标志）、`round2_new_steps.csv`（85.7 MB；517,100 条逐块记录）、`round2_new_fn_off_*`、`round2_new_6b9f58f5_*`
-- `page_topology.csv`、`pages.csv`；`bench-round2/Round2Bench.java`、`run-round2.ps1`、`analyze-round2.py`、`round2-*.log`；`round2_shapes_new_*`
-- `stress-live/{csv,logs,scripts}` 与 Paper 压测环境记录
+- `results/v1.1/round2_new_perf.csv.gz`（原 7.69 MB；21,066 行完整计数与所有 check/verify/oracle 标志）、`round2_new_steps.csv.gz`（原 85.7 MB；517,100 条逐块记录）、`round2_new_fn_off_*`、`round2_new_6b9f58f5_*`
+- `results/v1.1/page_topology.csv`、`pages.csv`；`bench-round2/Round2Bench.java`、`run-round2.ps1`、`analyze-round2.py`、`round2-*.log`；`round2_shapes_new_*`
+- `results/v1.1/stress-live/{csv,logs,scripts,standalone}` 与 Paper 压测环境记录；`results/v1.1/live-smoke/` 的 smoke 原始记录
+- `results/kernel-mincap-all/raw/` 的 17 形状 × 4 模组 port 原始 run、`logs/`、`summary/`、`validation/`、`tables/`；`kernel-raised/` 与 `kernel/` 的 raw；`harness/src/` 与复跑脚本
 
-**因此，仅凭 clone 仓库不能重算全部原始样本；** 仓库内的聚合 CSV + 报告足以复核本文所列表格的 p50/p95/p99 与计数，但以下属于“报告/外部 raw 支持，仓库内无原始行”：
+**因此，clone 仓库后即可核对本文所列表格并重算原始样本。** 原先下列“报告/外部 raw 支持”的项目现在均有仓库内原始行；引用时仍按各自报告口径理解，审计当时没有对每一项再写独立重算脚本：
 
-- 3,137/3,136/99.968%/99.994%/30.73% 与 6,084 页图边（外部 `page_topology.csv`/`pages.csv`）
-- 逐格创建/拆除的 A@25/50/75% 的值、834M 访问量、1.85–2.30 s 房间准备时间
-- `TwoLevelBench` 的 438.9 ms 分解（旧摆放 `pathb` 报告）、161 MB 堆参考
-- Paper 实机 `24.4 s / 19.4 s / 39,203 pending / 0-of-1024 queue / +25 batches / 0 watchdog`
-- 新形状 `sphere200/torus_200_r32/sqring_200_r32/grape_medium` 的 raw 行（仓库只含汇总报告与部分 standalone CSV）
+- 3,137/3,136/99.968%/99.994%/30.73% 与 6,084 页图边：`results/v1.1/page_topology.csv`、`pages.csv`、`bench-round2/` 探针源码
+- 逐格创建/拆除的 A@25/50/75% 的值、834M 访问量、1.85–2.30 s 房间准备时间：`results/v1.1/round2_new_steps.csv.gz` 与生命周期 CSV
+- `TwoLevelBench` 的 438.9 ms 分解（旧摆放 `pathb` 报告）、161 MB 堆参考：`results/v1.1/bench-round2/pathb/`
+- Paper 实机 `24.4 s / 19.4 s / 39,203 pending / 0-of-1024 queue / +25 batches / 0 watchdog`：`results/v1.1/stress-live/` 的 CSV 与日志
+- 新形状 `sphere200/torus_200_r32/sqring_200_r32/grape_medium`：`results/v1.1/round2_shapes_new_*` 与 `bench-round2/` 原始行
 
-建议后续发布时把 `round2_new_perf.csv`、`page_topology.csv`、`pages.csv`、`Round2Bench.java`/脚本与关键日志补入 `bench-round2/`（或给出发布附件哈希）；`round2_new_steps.csv` 85.7 MB 可考虑压缩或单独归档。当前审计已把所有“只来自报告”的数字明确标为报告口径，不冒充实测原件。
+数据导入规则、未导入的第三方二进制/服务端目录、凭据脱敏以及逐文件 SHA-256 见 [`../RAW_DATA.zh-CN.md`](../RAW_DATA.zh-CN.md) 与 [`../RAW_DATA_MANIFEST.csv`](../RAW_DATA_MANIFEST.csv)。本次审计的结论不变：核心计时数值未发现编造；标签与口径修正、以及各项测量限制仍按 §3 与 §5 执行。
 
 ## 5. 仍需保留的测量限制
 

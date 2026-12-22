@@ -1,0 +1,21 @@
+shape,phase,step,axis,cells_slice,cum_barrier,edit_ms,notify_ms,wait_ms,total_ms,rev_before,rev_after,verdict,sealed,groups_n,group_size,a,air_count,note
+box8,build,1,y,64,64,0.0962,0.0664,14.3525,14.5151,303,304,OPEN,false,0,0,false,0,layer=-62 waitOk=true
+box8,build,2,y,32,96,0.0460,0.0389,14.9600,15.0449,304,305,OPEN,false,0,0,false,0,layer=-61 waitOk=true
+box8,build,3,y,32,128,0.0606,0.0506,15.2582,15.3694,305,306,OPEN,false,0,0,false,0,layer=-60 waitOk=true
+box8,build,4,y,32,160,0.0663,0.0552,15.4127,15.5342,306,307,OPEN,false,0,0,false,0,layer=-59 waitOk=true
+box8,build,5,y,32,192,0.0701,0.0874,15.2533,15.4108,307,308,OPEN,false,0,0,false,0,layer=-58 waitOk=true
+box8,build,6,y,32,224,0.0478,0.0433,14.8507,14.9418,308,309,OPEN,false,0,0,false,0,layer=-57 waitOk=true
+box8,build,7,y,32,256,0.0705,0.0611,15.0467,15.1783,309,310,OPEN,false,0,0,false,0,layer=-56 waitOk=true
+box8,build,8,y,32,288,0.0649,0.0537,14.1997,14.3183,310,311,OPEN,false,0,0,false,0,layer=-55 waitOk=true
+box8,build,9,y,32,320,0.0448,0.0393,15.0351,15.1192,311,312,OPEN,false,0,0,false,0,layer=-54 waitOk=true
+box8,build,10,y,64,384,0.0722,0.0446,15.2860,15.4028,312,313,SEALED,true,1,512,true,512,layer=-53 waitOk=true
+box8,destroy,1,y,64,320,0.1986,0.0775,14.6215,14.8976,313,314,OPEN,false,0,0,false,0,layer=-53 waitOk=true
+box8,destroy,2,y,32,288,0.0802,0.0634,14.7266,14.8702,314,315,OPEN,false,0,0,false,0,layer=-54 waitOk=true
+box8,destroy,3,y,32,256,0.0669,0.0544,15.1596,15.2809,315,316,OPEN,false,0,0,false,0,layer=-55 waitOk=true
+box8,destroy,4,y,32,224,0.0718,0.0560,15.3000,15.4278,316,317,OPEN,false,0,0,false,0,layer=-56 waitOk=true
+box8,destroy,5,y,32,192,0.0682,0.0534,14.8693,14.9909,317,318,OPEN,false,0,0,false,0,layer=-57 waitOk=true
+box8,destroy,6,y,32,160,0.0724,0.0611,15.3265,15.4600,318,319,OPEN,false,0,0,false,0,layer=-58 waitOk=true
+box8,destroy,7,y,32,128,0.0819,0.0690,15.2631,15.4140,319,320,OPEN,false,0,0,false,0,layer=-59 waitOk=true
+box8,destroy,8,y,32,96,0.0753,0.0642,16.3068,16.4463,320,321,OPEN,false,0,0,false,0,layer=-60 waitOk=true
+box8,destroy,9,y,32,64,0.0782,0.0625,15.2601,15.4008,321,322,OPEN,false,0,0,false,0,layer=-61 waitOk=true
+box8,destroy,10,y,64,0,0.1069,0.2827,15.0411,15.4307,322,323,OPEN,false,0,0,false,0,layer=-62 waitOk=true

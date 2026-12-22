@@ -1,0 +1,511 @@
+{
+ "tag": "final-core",
+ "cases": [
+  {
+   "name": "bench-all",
+   "cmd": "sbstress bench all 6 256",
+   "status": "DONE",
+   "elapsed_s": 86.95,
+   "marker": "bench [box5, box8, box10, box12, box16, box18, box32, hall_x, hall_y, hall_z, sphere9, utube, net4, dumbbell, shell64, shell128, shell200] cycles=6 batchK=256 elapsedMs=86781",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    }
+   ],
+   "artifacts": [
+    "bench-all.csv",
+    "tick-bench-all.csv"
+   ]
+  },
+  {
+   "name": "step-box5",
+   "cmd": "sbstress step box5 auto wait",
+   "status": "DONE",
+   "elapsed_s": 1.26,
+   "marker": "step box5 axis=auto mode=wait elapsedMs=1214",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=303 applied=303 queue=0/1024 batches=303 overloads=0 resyncs=0 lastApplyMs=0.168 | engine: rev=304 groups=0 A=0 AIndex[size=0, densePages=3121, denseLookups=292283086, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=303 lastBatchMs=0.166 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=296 locations=759268 sameClassIgnored=0 toggles=759268 batches=296 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=759268 duplicates=0 flushes=296 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box5.csv",
+    "step-box5-build.txt",
+    "step-box5-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box8",
+   "cmd": "sbstress step box8 auto wait",
+   "status": "DONE",
+   "elapsed_s": 1.76,
+   "marker": "step box8 axis=auto mode=wait elapsedMs=1543",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=323 applied=323 queue=0/1024 batches=323 overloads=0 resyncs=0 lastApplyMs=0.512 | engine: rev=324 groups=0 A=0 AIndex[size=0, densePages=3122, denseLookups=292295443, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=323 lastBatchMs=0.509 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=316 locations=760036 sameClassIgnored=0 toggles=760036 batches=316 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=760036 duplicates=0 flushes=316 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box8.csv",
+    "step-box8-build.txt",
+    "step-box8-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box10",
+   "cmd": "sbstress step box10 auto wait",
+   "status": "DONE",
+   "elapsed_s": 1.76,
+   "marker": "step box10 axis=auto mode=wait elapsedMs=1717",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=347 applied=347 queue=0/1024 batches=347 overloads=0 resyncs=0 lastApplyMs=0.419 | engine: rev=348 groups=0 A=0 AIndex[size=0, densePages=3123, denseLookups=292319268, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=347 lastBatchMs=0.417 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=340 locations=761236 sameClassIgnored=0 toggles=761236 batches=340 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=761236 duplicates=0 flushes=340 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box10.csv",
+    "step-box10-build.txt",
+    "step-box10-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box12",
+   "cmd": "sbstress step box12 auto wait",
+   "status": "DONE",
+   "elapsed_s": 2.01,
+   "marker": "step box12 axis=auto mode=wait elapsedMs=1940",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=375 applied=375 queue=0/1024 batches=375 overloads=0 resyncs=0 lastApplyMs=0.687 | engine: rev=376 groups=0 A=0 AIndex[size=0, densePages=3124, denseLookups=292359977, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=375 lastBatchMs=0.684 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=368 locations=762964 sameClassIgnored=0 toggles=762964 batches=368 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=762964 duplicates=0 flushes=368 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box12.csv",
+    "step-box12-build.txt",
+    "step-box12-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box16",
+   "cmd": "sbstress step box16 auto wait",
+   "status": "DONE",
+   "elapsed_s": 2.51,
+   "marker": "step box16 axis=auto mode=wait elapsedMs=2319",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=411 applied=411 queue=0/1024 batches=411 overloads=0 resyncs=0 lastApplyMs=0.904 | engine: rev=412 groups=0 A=0 AIndex[size=0, densePages=3132, denseLookups=292456501, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=411 lastBatchMs=0.902 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=404 locations=766036 sameClassIgnored=0 toggles=766036 batches=404 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=766036 duplicates=0 flushes=404 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box16.csv",
+    "step-box16-build.txt",
+    "step-box16-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box18",
+   "cmd": "sbstress step box18 auto wait",
+   "status": "DONE",
+   "elapsed_s": 2.76,
+   "marker": "step box18 axis=auto mode=wait elapsedMs=2545",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=451 applied=451 queue=0/1024 batches=451 overloads=0 resyncs=0 lastApplyMs=1.612 | engine: rev=452 groups=0 A=0 AIndex[size=0, densePages=3140, denseLookups=292593421, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=451 lastBatchMs=1.609 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=444 locations=769924 sameClassIgnored=0 toggles=769924 batches=444 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=769924 duplicates=0 flushes=444 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box18.csv",
+    "step-box18-build.txt",
+    "step-box18-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-box32",
+   "cmd": "sbstress step box32 auto wait",
+   "status": "DONE",
+   "elapsed_s": 4.02,
+   "marker": "step box32 axis=auto mode=wait elapsedMs=3969",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=519 applied=519 queue=0/1024 batches=519 overloads=0 resyncs=0 lastApplyMs=5.536 | engine: rev=520 groups=0 A=0 AIndex[size=0, densePages=3167, denseLookups=293355308, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=519 lastBatchMs=5.528 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=512 locations=782212 sameClassIgnored=0 toggles=782212 batches=512 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=782212 duplicates=0 flushes=512 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-box32.csv",
+    "step-box32-build.txt",
+    "step-box32-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-hall_x",
+   "cmd": "sbstress step hall_x auto wait",
+   "status": "DONE",
+   "elapsed_s": 7.27,
+   "marker": "step hall_x axis=auto mode=wait elapsedMs=7038",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=649 applied=649 queue=0/1024 batches=649 overloads=0 resyncs=0 lastApplyMs=0.187 | engine: rev=650 groups=0 A=0 AIndex[size=0, densePages=3172, denseLookups=293426787, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=649 lastBatchMs=0.185 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=642 locations=785936 sameClassIgnored=0 toggles=785936 batches=642 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=785936 duplicates=0 flushes=642 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-hall_x.csv",
+    "step-hall_x-build.txt",
+    "step-hall_x-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-hall_y",
+   "cmd": "sbstress step hall_y auto wait",
+   "status": "DONE",
+   "elapsed_s": 7.28,
+   "marker": "step hall_y axis=auto mode=wait elapsedMs=7046",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=779 applied=779 queue=0/1024 batches=779 overloads=0 resyncs=0 lastApplyMs=0.233 | engine: rev=780 groups=0 A=0 AIndex[size=0, densePages=3177, denseLookups=293498266, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=779 lastBatchMs=0.232 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=772 locations=789660 sameClassIgnored=0 toggles=789660 batches=772 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=789660 duplicates=0 flushes=772 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-hall_y.csv",
+    "step-hall_y-build.txt",
+    "step-hall_y-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-hall_z",
+   "cmd": "sbstress step hall_z auto wait",
+   "status": "DONE",
+   "elapsed_s": 7.27,
+   "marker": "step hall_z axis=auto mode=wait elapsedMs=7054",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=909 applied=909 queue=0/1024 batches=909 overloads=0 resyncs=0 lastApplyMs=0.468 | engine: rev=910 groups=0 A=0 AIndex[size=0, densePages=3182, denseLookups=293569745, sparseLookups=7989557, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=909 lastBatchMs=0.465 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=902 locations=793384 sameClassIgnored=0 toggles=793384 batches=902 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=793384 duplicates=0 flushes=902 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-hall_z.csv",
+    "step-hall_z-build.txt",
+    "step-hall_z-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-sphere9",
+   "cmd": "sbstress step sphere9 auto wait",
+   "status": "DONE",
+   "elapsed_s": 2.76,
+   "marker": "step sphere9 axis=auto mode=wait elapsedMs=2615",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=951 applied=951 queue=0/1024 batches=951 overloads=0 resyncs=0 lastApplyMs=0.028 | engine: rev=952 groups=0 A=0 AIndex[size=0, densePages=3189, denseLookups=293698714, sparseLookups=8026463, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=951 lastBatchMs=0.026 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=944 locations=795220 sameClassIgnored=0 toggles=795220 batches=944 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=795220 duplicates=0 flushes=944 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-sphere9.csv",
+    "step-sphere9-build.txt",
+    "step-sphere9-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-utube",
+   "cmd": "sbstress step utube auto wait",
+   "status": "DONE",
+   "elapsed_s": 3.51,
+   "marker": "step utube axis=auto mode=wait elapsedMs=3438",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1009 applied=1009 queue=0/1024 batches=1009 overloads=0 resyncs=0 lastApplyMs=0.308 | engine: rev=1010 groups=0 A=0 AIndex[size=0, densePages=3193, denseLookups=293728726, sparseLookups=8026463, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1009 lastBatchMs=0.306 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1002 locations=797044 sameClassIgnored=0 toggles=797044 batches=1002 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=797044 duplicates=0 flushes=1002 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-utube.csv",
+    "step-utube-build.txt",
+    "step-utube-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-net4",
+   "cmd": "sbstress step net4 auto wait",
+   "status": "DONE",
+   "elapsed_s": 4.01,
+   "marker": "step net4 axis=auto mode=wait elapsedMs=4009",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1079 applied=1079 queue=0/1024 batches=1079 overloads=0 resyncs=0 lastApplyMs=0.485 | engine: rev=1080 groups=0 A=0 AIndex[size=0, densePages=3202, denseLookups=293842207, sparseLookups=8034566, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1079 lastBatchMs=0.484 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1072 locations=801460 sameClassIgnored=0 toggles=801460 batches=1072 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=801460 duplicates=0 flushes=1072 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-net4.csv",
+    "step-net4-build.txt",
+    "step-net4-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-dumbbell",
+   "cmd": "sbstress step dumbbell auto wait",
+   "status": "DONE",
+   "elapsed_s": 4.26,
+   "marker": "step dumbbell axis=auto mode=wait elapsedMs=4130",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1149 applied=1149 queue=0/1024 batches=1149 overloads=0 resyncs=0 lastApplyMs=0.249 | engine: rev=1150 groups=0 A=0 AIndex[size=0, densePages=3205, denseLookups=293908941, sparseLookups=8034566, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1149 lastBatchMs=0.248 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1142 locations=803858 sameClassIgnored=0 toggles=803858 batches=1142 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=803858 duplicates=0 flushes=1142 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-dumbbell.csv",
+    "step-dumbbell-build.txt",
+    "step-dumbbell-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-shell64",
+   "cmd": "sbstress step shell64 auto wait",
+   "status": "DONE",
+   "elapsed_s": 7.52,
+   "marker": "step shell64 axis=auto mode=wait elapsedMs=7505",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1277 applied=1277 queue=0/1024 batches=1277 overloads=0 resyncs=0 lastApplyMs=19.373 | engine: rev=1278 groups=0 A=0 AIndex[size=0, densePages=3317, denseLookups=299412782, sparseLookups=8059394, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1277 lastBatchMs=19.363 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1270 locations=849986 sameClassIgnored=0 toggles=849986 batches=1270 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=849986 duplicates=0 flushes=1270 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-shell64.csv",
+    "step-shell64-build.txt",
+    "step-shell64-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-shell128",
+   "cmd": "sbstress step shell128 auto wait",
+   "status": "DONE",
+   "elapsed_s": 21.82,
+   "marker": "step shell128 axis=auto mode=wait elapsedMs=21656",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1533 applied=1533 queue=0/1024 batches=1533 overloads=0 resyncs=0 lastApplyMs=228.274 | engine: rev=1534 groups=0 A=0 AIndex[size=0, densePages=4021, denseLookups=345523615, sparseLookups=8093770, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1533 lastBatchMs=228.263 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1526 locations=1040498 sameClassIgnored=0 toggles=1040498 batches=1526 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=1040498 duplicates=0 flushes=1526 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-shell128.csv",
+    "step-shell128-build.txt",
+    "step-shell128-destroy.txt"
+   ]
+  },
+  {
+   "name": "step-shell200",
+   "cmd": "sbstress step shell200 auto wait",
+   "status": "DONE",
+   "elapsed_s": 61.21,
+   "marker": "step shell200 axis=auto mode=wait elapsedMs=61072",
+   "post": [
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1933 applied=1933 queue=0/1024 batches=1933 overloads=0 resyncs=0 lastApplyMs=981.306 | engine: rev=1934 groups=0 A=0 AIndex[size=0, densePages=6218, denseLookups=524339220, sparseLookups=8093770, sparseSize=0] owners[blocks=0,blockHigh=2198,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=125] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1933 lastBatchMs=981.298 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=1926 locations=1510946 sameClassIgnored=0 toggles=1510946 batches=1926 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=1510946 duplicates=0 flushes=1926 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "step-shell200.csv",
+    "step-shell200-build.txt",
+    "step-shell200-destroy.txt"
+   ]
+  },
+  {
+   "name": "kbatch-shell128",
+   "cmd": "sbstress kbatch shell128 256,512,1024,2048 1",
+   "status": "DONE",
+   "elapsed_s": 9.3,
+   "marker": "kbatch shell128 ks=[256, 512, 1024, 2048] elapsedMs=9084",
+   "post": [],
+   "artifacts": [
+    "kbatch-shell128.csv",
+    "tick-kbatch-shell128.csv"
+   ]
+  },
+  {
+   "name": "kbatch-shell200",
+   "cmd": "sbstress kbatch shell200 256,512,1024,2048 1",
+   "status": "DONE",
+   "elapsed_s": 29.6,
+   "marker": "kbatch shell200 ks=[256, 512, 1024, 2048] elapsedMs=29490",
+   "post": [],
+   "artifacts": [
+    "kbatch-shell200.csv",
+    "tick-kbatch-shell200.csv"
+   ]
+  },
+  {
+   "name": "heavy-shell128",
+   "cmd": "sbstress heavy shell128 90 512",
+   "status": "DONE",
+   "elapsed_s": 107.6,
+   "marker": "heavy shell128 90s k=512 elapsedMs=107388",
+   "post": [],
+   "artifacts": [
+    "heavy-shell128.csv",
+    "heavy-shell128-summary.txt",
+    "tick-heavy-shell128.csv"
+   ]
+  },
+  {
+   "name": "heavy-shell200",
+   "cmd": "sbstress heavy shell200 90 1024",
+   "status": "DONE",
+   "elapsed_s": 125.71,
+   "marker": "heavy shell200 90s k=1024 elapsedMs=125454",
+   "post": [],
+   "artifacts": [
+    "heavy-shell200.csv",
+    "heavy-shell200-summary.txt",
+    "tick-heavy-shell200.csv"
+   ]
+  },
+  {
+   "name": "flood-shell200",
+   "cmd": "sbstress flood shell200 180 512",
+   "status": "DONE",
+   "elapsed_s": 229.01,
+   "marker": "flood shell200 180s k=512 elapsedMs=228870",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=6882084\n[Starbeam] g109 OPEN size=6882084 sampleWorld=(88,-61,88)\n"
+    },
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3320 applied=3320 queue=0/1024 batches=3320 overloads=0 resyncs=0 lastApplyMs=237.190 | engine: rev=3321 groups=1 A=6882084 AIndex[size=6882084, densePages=24971, denseLookups=4174045355, sparseLookups=25845423, sparseSize=396] owners[blocks=2041,blockHigh=2796,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=899] map[pages=3920 allBarrier=0 allPassable=3054 mixed=866 barrierCells=230778] batches=3320 lastBatchMs=237.154 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=3313 locations=3845818 sameClassIgnored=0 toggles=3845818 batches=3313 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=3845818 duplicates=0 flushes=3313 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "flood-shell200.csv",
+    "flood-shell200-summary.txt",
+    "tick-flood-shell200.csv"
+   ]
+  },
+  {
+   "name": "repair-shell200",
+   "cmd": "sbstress repair shell200",
+   "status": "DONE",
+   "elapsed_s": 10.08,
+   "marker": "repair shell200 elapsedMs=9873",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=7762392\n[Starbeam] g109 SEALED size=7762392 sampleWorld=(88,-61,88)\n"
+    }
+   ],
+   "artifacts": [
+    "repair-shell200.txt",
+    "tick-repair-shell200.csv"
+   ]
+  },
+  {
+   "name": "clear-shell200",
+   "cmd": "sbstress clear",
+   "status": "DONE",
+   "elapsed_s": 23.64,
+   "marker": "clear elapsedMs=23609",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3322 applied=3322 queue=0/1024 batches=3322 overloads=0 resyncs=0 lastApplyMs=21997.387 | engine: rev=3323 groups=0 A=0 AIndex[size=0, densePages=25153, denseLookups=4446244974, sparseLookups=30223665, sparseSize=0] owners[blocks=0,blockHigh=2796,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=899] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=3322 lastBatchMs=21997.375 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=3315 locations=4085488 sameClassIgnored=0 toggles=4085488 batches=3315 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=4085488 duplicates=0 flushes=3315 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "clear-shell200.txt"
+   ]
+  },
+  {
+   "name": "pauseflood-shell200",
+   "cmd": "sbstress pauseflood shell200 45 256",
+   "status": "DONE",
+   "elapsed_s": 78.39,
+   "marker": "pauseflood shell200 45s k=256 elapsedMs=78219",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=6960492\n[Starbeam] g109 OPEN size=6960492 sampleWorld=(56,-61,-5)\n"
+    },
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3325 applied=3325 queue=0/1024 batches=3325 overloads=0 resyncs=0 lastApplyMs=2089.742 | engine: rev=3326 groups=1 A=6960492 AIndex[size=6960492, densePages=27350, denseLookups=4681418985, sparseLookups=30223665, sparseSize=0] owners[blocks=2041,blockHigh=2796,adjDirty=819] topo[built=0,single=0,multi=0,complex=0,dirty=899] map[pages=3920 allBarrier=0 allPassable=3054 mixed=866 barrierCells=231174] batches=3325 lastBatchMs=2089.700 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=3318 locations=4360171 sameClassIgnored=34897 toggles=4325274 batches=3318 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3318 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "pauseflood-shell200.csv",
+    "pauseflood-shell200-summary.txt",
+    "tick-pauseflood-shell200.csv"
+   ]
+  },
+  {
+   "name": "repair-shell200-after-pause",
+   "cmd": "sbstress repair shell200",
+   "status": "DONE",
+   "elapsed_s": 9.13,
+   "marker": "repair shell200 elapsedMs=9094",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=7762392\n[Starbeam] g109 SEALED size=7762392 sampleWorld=(56,-61,-5)\n"
+    }
+   ],
+   "artifacts": [
+    "repair-shell200-after-pause.txt"
+   ]
+  },
+  {
+   "name": "clear-shell200-after-pause",
+   "cmd": "sbstress clear",
+   "status": "DONE",
+   "elapsed_s": 23.68,
+   "marker": "clear elapsedMs=23500",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam status",
+     "out": "[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3327 applied=3327 queue=0/1024 batches=3327 overloads=0 resyncs=0 lastApplyMs=22143.459 | engine: rev=3328 groups=0 A=0 AIndex[size=0, densePages=27506, denseLookups=4948113615, sparseLookups=30223665, sparseSize=0] owners[blocks=0,blockHigh=2796,adjDirty=2704] topo[built=0,single=0,multi=0,complex=0,dirty=899] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=3327 lastBatchMs=22143.448 scanMs=1381 lastBatchAt=2026-12-21T11:02:03.204Z | sync: events=3320 locations=4599445 sameClassIgnored=34897 toggles=4564548 batches=3320 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=4599445 duplicates=191709 flushes=3320 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false\n[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=0.506\n[Starbeam] lastBuild=-\n"
+    }
+   ],
+   "artifacts": [
+    "clear-shell200-after-pause.txt"
+   ]
+  }
+ ]
+}

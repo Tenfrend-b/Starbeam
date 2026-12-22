@@ -1,3 +1,5 @@
+**简体中文** | [English](PERF.en.md)
+
 # Starbeam 1.1 性能实测：无树 flood / 页拓扑 / A+ / 延迟 B（第一轮）
 
 > **这是第一轮（1.1-final，8234971C…，`V11Bench` 旧摆放：`shell200` 1024³/base0）的详细实测，保留作历史对照。**
@@ -411,6 +413,6 @@
 2. **快否定（fast negation）**：单格 A− 先用 26 邻域 3×3×3 壳证明“不分裂”，成功则跳过 split flood 与页重分区；`shell200` 室内放 1 格 **0.014 ms**、`shell64` **0.010 ms**（第一轮约 0.10–0.20 ms）。逐块砌墙 48³ 2,116 步中 2,107 命中 / 9 未命中（99.57%）；但关门块/最后一块仍是真分裂（`max` 长尾不消失）。
 3. **逐块砌墙/拆墙、快速批、门与压力全部补齐**：17 形状逐块隔墙有序+随机、逐块外壳、快速整行/随机批/整批、门开/关、重复开关门/整墙、长跑随机单格；每步 `min/p50/p70/p80/p95/p99/max` 见 SCENARIOS §3 与 `round2_percentiles.csv`。
 4. **口径提醒**：本文第一轮是旧摆放；第二轮是官方摆放（`shell200` 208³/base2、2,197 非空页）。**两轮绝对值不能直接相减**；同轮旧/新、FN 开/关、策略之间的相对差才可靠。
-5. **新形状**：葡萄形、方环/圆环/球（直径 16–200）、R512 圆环（standalone 独立）见 [`SCENARIOS.md`](SCENARIOS.md) §1.2；Paper 最终版高负载压测见 [`stress-live/REPORT.md`](stress-live/REPORT.md)；无服务端 standalone 见 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)。
+5. **新形状**：葡萄形、方环/圆环/球（直径 16–200）、R512 圆环（standalone 独立）见 [`SCENARIOS.md`](SCENARIOS.md) §1.2；Paper 最终版高负载压测见 [`stress-live/REPORT.md`](stress-live/REPORT.zh-CN.md)；无服务端 standalone 见 [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.zh-CN.md)。
 
 > **最终状态（19:31:24）**：`SealEngine` `31E58568…D206`（Path B + 快否定 + **A+ 增量 block 修复**），172 tests；官方摆放全量 `round2_new_*` 与旧→最终对照见 [`ROUND2_BENCH.md`](ROUND2_BENCH.md) §9.5；只列数字的速查表见 [`ROUND2_PERF_SUMMARY.md`](ROUND2_PERF_SUMMARY.md)。上面第 2–4 条的“TwoLevelBench / 初版”数字是 A+ 修复前的同 bench 结果；A+ 修复后逐块拆墙等已回到旧量级（`shell200` 逐块拆墙 526.6 ms、单格 A+1 0.011 ms；详见 §9.5）。

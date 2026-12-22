@@ -1,0 +1,45 @@
+﻿== one_shot_create_rebuild n= 3 total_ms= 1540.7577 p50= 520.8804 p95= 522.1042 p99= 522.1042 min= 497.7731 max= 522.1042 first=  last=  batch_nanos=  aBefore= 0 aAfter= 7762392 groups= 1 isOpen= false sealed= true verify= true vms= 745.2533 oracle= true oms= 3377.3693 sizeMatch= true
+== perblock_create n= 262144 total_ms= 5589.9992 p50= 0.0016 p95= 0.0699 p99= 0.1098 min= 0.0000 max= 7.3858 first= 0.0691 last= 0.0668 batch_nanos= 5545.4228 aBefore= 0 aAfter= 7762392 groups= 1 isOpen= false sealed= true verify= true vms= 644.8533 oracle= true oms= 3314.8833 sizeMatch= true
+    removedA = 0
+    addedA = 7762392
+    splits = 0
+    merges = 117018
+    splitAttempts = 0
+    floodRuns = 0
+    floodVisitedCells = 0
+    floodVisitedPages = 0
+    pagesRebuilt = 0
+    fallbackFloods = 0
+    fastNegated = 0
+    fastNegationMisses = 0
+    ownerPagesReblocked = 592687
+    ownerCellsReblocked = 7762392
+    ownerBlockRelabels = 117018
+    ownerReblockNanos = 1161549400
+    ownerAdjacencyNanos = 0
+    ownerFloodNanos = 0
+    ownerWarmNanos = 0
+== batch_create n= 2 total_ms= 36452.4867 p50= 11406.4329 p95= 25046.0538 p99= 25046.0538 min= 11406.4329 max= 25046.0538 first=  last=  batch_nanos= 36452.4167 aBefore= 0 aAfter= 7762392 groups= 1 isOpen= false sealed= true verify= true vms= 2658.6710 oracle= true oms= 8558.8059 sizeMatch= true
+    removedA = 0
+    addedA = 7762392
+    splits = 0
+    merges = 0
+    splitAttempts = 0
+    floodRuns = 0
+    floodVisitedCells = 0
+    floodVisitedPages = 0
+    pagesRebuilt = 0
+    fallbackFloods = 0
+    fastNegated = 0
+    fastNegationMisses = 0
+    ownerPagesReblocked = 2197
+    ownerCellsReblocked = 7762392
+    ownerBlockRelabels = 0
+    ownerReblockNanos = 6220644500
+    ownerAdjacencyNanos = 0
+    ownerFloodNanos = 0
+    ownerWarmNanos = 0
+perblock create step rows: 235224
+exact: n 235224 total_ms 5589.9992 mean_ms 0.0238 min 0.0007 p50 0.0119 p70 0.0356 p80 0.0460 p95 0.0720 p99 0.1144 max 7.3858 first 0.0691 last 0.0668
+sums {'addedA': 7762392, 'merges': 117018, 'ownerPagesReblocked': 592687, 'ownerCellsReblocked': 7762392, 'ownerBlockRelabels': 117018, 'ownerReblockNanos': 1161549400}
+batch_nanos_sum_ms 5.545

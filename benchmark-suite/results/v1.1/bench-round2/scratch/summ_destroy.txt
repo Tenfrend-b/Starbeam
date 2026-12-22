@@ -1,0 +1,163 @@
+﻿===== keep_destroy_raw.csv lines 3
+== batch_destroy n= 3 total= 64200.5410 mean= 21400.1803 min= 17828.3102 p50= 22135.6377 p70= 24236.5931 p80= 24236.5931 p95= 24236.5931 p99= 24236.5931 max= 24236.5931 batchNanosSum= 64200.4709 wallVsBatch= 0.00 status= completed
+     removedA = 7762392
+     addedA = 0
+     splits = 0
+     merges = 0
+     splitAttempts = 0
+     floodRuns = 0
+     floodVisitedCells = 0
+     floodVisitedPages = 0
+     pagesRebuilt = 0
+     fallbackFloods = 0
+     fastNegated = 0
+     fastNegationMisses = 0
+     ownerPagesReblocked = 2197
+     ownerCellsReblocked = 0
+     ownerBlockRelabels = 0
+     ownerReblockNanos = 733200
+     ownerAdjacencyNanos = 0
+     ownerFloodNanos = 0
+     ownerWarmNanos = 0
+     aBefore = 7762392
+     aAfter = 0
+     groupsBefore = 1
+     groupsAfter = 0
+     isOpen = n/a
+     sealed = n/a
+     verdictCached = n/a
+     verifyOk = true
+     verifyMs = 5.3770
+     oracleMatch = true
+     oracleMs = 2.9412
+     sizeMatch = true
+     counter_scope = per_rep
+    notes: fresh complete room per rep (baseline map_fill+build 235,224 barriers + rebuildIndexFromMap + isOpen? no, excluded; baselineBuildMs=1853.8479); one applyChanges with all 235,224 EngineChange.passable; A=0/groups=0; 
+== perblock_destroy n= 262144 total= 111875.1130 mean= 0.4268 min= 0.0000 p50= 0.0188 p70= 0.4633 p80= 0.8070 p95= 1.9175 p99= 3.0125 max= 21.5238 batchNanosSum= 111601.3691 wallVsBatch=  status= completed
+     removedA = 7762392
+     addedA = 0
+     splits = 0
+     merges = 0
+     splitAttempts = 115285
+     floodRuns = 115285
+     floodVisitedCells = 834395472
+     floodVisitedPages = 660169
+     pagesRebuilt = 590941
+     fallbackFloods = 116
+     fastNegated = 1733
+     fastNegationMisses = 36
+     ownerPagesReblocked = 590954
+     ownerCellsReblocked = 1039964456
+     ownerBlockRelabels = 0
+     ownerReblockNanos = 40500194800
+     ownerAdjacencyNanos = 22326858400
+     ownerFloodNanos = 61043799600
+     ownerWarmNanos = 26996854400
+     aBefore = 7762392
+     aAfter = 0
+     groupsBefore = 1
+     groupsAfter = 0
+     isOpen = n/a
+     sealed = n/a
+     verdictCached = n/a
+     verifyOk = true
+     verifyMs = 0.5397
+     oracleMatch = true
+     oracleMs = 0.1814
+     sizeMatch = true
+     counter_scope = sum_over_steps
+    notes: complete room; one EngineChange.passable per applyChanges (reverse source-distance order); cap=300.0s; baseline map_fill+build+rebuild excluded (map_fill=10.3409ms); remaining=0; final A=0/groups=0; 
+===== keep_create_raw.csv lines 4
+== one_shot_create_rebuild n= 3 total= 1540.7577 mean= 513.5859 min= 497.7731 p50= 520.8804 p70= 522.1042 p80= 522.1042 p95= 522.1042 p99= 522.1042 max= 522.1042 batchNanosSum=  wallVsBatch=  status= completed
+     aBefore = 0
+     aAfter = 7762392
+     groupsBefore = 0
+     groupsAfter = 1
+     isOpen = false
+     sealed = true
+     verdictCached = true
+     verifyOk = true
+     verifyMs = 745.2533
+     oracleMatch = true
+     oracleMs = 3377.3693
+     sizeMatch = true
+     counter_scope = n/a
+    notes: fresh map with 235,224 shell barriers + rebuildIndexFromMap only; map_fill=0.0000ms (not included); confirm run; canonical Round2 n=2 values also in lifecycle CSV; isOpen=false(SEALED) verdictCached=true isOpenMs=0.0071; 
+== perblock_create n= 262144 total= 5589.9992 mean= 0.0213 min= 0.0000 p50= 0.0016 p70= 0.0323 p80= 0.0434 p95= 0.0699 p99= 0.1098 max= 7.3858 batchNanosSum= 5545.4228 wallVsBatch=  status= completed
+     removedA = 0
+     addedA = 7762392
+     splits = 0
+     merges = 117018
+     splitAttempts = 0
+     floodRuns = 0
+     floodVisitedCells = 0
+     floodVisitedPages = 0
+     pagesRebuilt = 0
+     fallbackFloods = 0
+     fastNegated = 0
+     fastNegationMisses = 0
+     ownerPagesReblocked = 592687
+     ownerCellsReblocked = 7762392
+     ownerBlockRelabels = 117018
+     ownerReblockNanos = 1161549400
+     ownerAdjacencyNanos = 0
+     ownerFloodNanos = 0
+     ownerWarmNanos = 0
+     aBefore = 0
+     aAfter = 7762392
+     groupsBefore = 0
+     groupsAfter = 1
+     isOpen = false
+     sealed = true
+     verdictCached = true
+     verifyOk = true
+     verifyMs = 644.8533
+     oracleMatch = true
+     oracleMs = 3314.8833
+     sizeMatch = true
+     counter_scope = sum_over_steps
+    notes: from all-PASSABLE empty map; one EngineChange.barrier per applyChanges; 235224 steps; A/groups at 25%/50%/75% = 778159/1, 2252889/1, 4171825/1; map_fill+rebuild excluded; isOpen=false(SEALED) verdictCached=true isOpenMs=260.1307; 
+== batch_create n= 2 total= 36452.4867 mean= 18226.2434 min= 11406.4329 p50= 11406.4329 p70= 25046.0538 p80= 25046.0538 p95= 25046.0538 p99= 25046.0538 max= 25046.0538 batchNanosSum= 36452.4167 wallVsBatch= 0.00 status= completed
+     removedA = 0
+     addedA = 7762392
+     splits = 0
+     merges = 0
+     splitAttempts = 0
+     floodRuns = 0
+     floodVisitedCells = 0
+     floodVisitedPages = 0
+     pagesRebuilt = 0
+     fallbackFloods = 0
+     fastNegated = 0
+     fastNegationMisses = 0
+     ownerPagesReblocked = 2197
+     ownerCellsReblocked = 7762392
+     ownerBlockRelabels = 0
+     ownerReblockNanos = 6220644500
+     ownerAdjacencyNanos = 0
+     ownerFloodNanos = 0
+     ownerWarmNanos = 0
+     aBefore = 0
+     aAfter = 7762392
+     groupsBefore = 0
+     groupsAfter = 1
+     isOpen = false
+     sealed = true
+     verdictCached = true
+     verifyOk = true
+     verifyMs = 2658.6710
+     oracleMatch = true
+     oracleMs = 8558.8059
+     sizeMatch = true
+     counter_scope = per_rep
+    notes: from all-PASSABLE empty map; one applyChanges with all 235,224 EngineChange.barrier; BatchResult.nanos from engine; per-rep counters shown (all reps identical); isOpen=false(SEALED) verdictCached=true isOpenMs=1294.5037; 
+=== steps keep_create_steps_build.csv rows 235224 total_ms 5589.9992 mean_us 23.765 min_ms 0.0007 p50 0.0119 p70 0.0356 p80 0.0460 p95 0.0720 p99 0.1144 max 7.3858 first 0.0691 last 0.0668 batchNanosSum 5.545
+    sums: {'addedA': 7762392, 'merges': 117018, 'ownerPagesReblocked': 592687, 'ownerCellsReblocked': 7762392, 'ownerBlockRelabels': 117018, 'ownerReblockNanos': 1161549400}
+    at 25%: aAfter=778159 groups=1
+    at 50%: aAfter=2252889 groups=1
+    at 75%: aAfter=4171825 groups=1
+=== steps keep_destroy_steps.csv rows 235224 total_ms 111875.1130 mean_us 475.611 min_ms 0.0028 p50 0.0280 p70 0.5592 p80 0.9004 p95 1.9958 p99 3.0795 max 21.5238 first 3.0304 last 0.0267 batchNanosSum 111.601
+    sums: {'removedA': 7762392, 'splitAttempts': 115285, 'floodRuns': 115285, 'floodVisitedCells': 834395472, 'floodVisitedPages': 660169, 'pagesRebuilt': 590941, 'fallbackFloods': 116, 'fastNegated': 1733, 'fastNegationMisses': 36, 'ownerPagesReblocked': 590954, 'ownerCellsReblocked': 1039964456, 'ownerReblockNanos': 40500194800, 'ownerAdjacencyNanos': 22326858400, 'ownerFloodNanos': 61043799600, 'ownerWarmNanos': 26996854400}
+    at 25%: aAfter=4171825 groups=1
+    at 50%: aAfter=2252889 groups=1
+    at 75%: aAfter=778159 groups=1

@@ -1,0 +1,4 @@
+shape=shell200 seconds=90 k=1024 cycles=102 ops=204
+openWaitMs[p50=275.1601 p95=655.4517 p99=682.2686 min=123.8028 max=722.3480]
+closeWaitMs[p50=267.1736 p95=594.9463 p99=635.8216 min=156.1961 max=637.7307]
+end: status=RUNNING accepted=2762 applied=2762 queue=0/1024 batches=2762 overloads=0 resyncs=0 lastApplyMs=611.89 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3130122 duplicates=0 flushes=2755 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false

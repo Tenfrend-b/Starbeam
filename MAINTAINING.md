@@ -1,3 +1,5 @@
+**简体中文** | [English](MAINTAINING.en.md)
+
 # Starbeam 维护手册（给未来的自己）
 
 版本 **1.1**（2026-12-21，第二轮最终；1.0 于 2026-12-20 发布，tag `v1.0`）。  
@@ -25,7 +27,7 @@
 |---|---|---|
 | `starbeam-engine`（变） | `SealEngine` 路径 B：`PageBlocks`（新）、`reblockPages`、`floodBlockGraph`、`fastNegates`/`shellFlood`；`PageTopology` 退为惰性/诊断；`AIndex` 值改块编码；`TwoLevelBench`（`src/test`，独立运行）与 `TwoLevelOwnershipTest` 6、`SealEngineFastNegationTest` 7 | `SealEngine.java` 类头 Javadoc（Path B 摘要）；docs/12；本手册 §0.1 |
 | `starbeam-bridge`（新，纯 Java） | `SyncCoalescer`、`FlushPolicy`、`WorldKey`；Paper 与 standalone **共用同一实现**；20 tests（`FlushPolicyTest` 7、`SyncCoalescerTest` 10、`WorldKeyTest` 3 左右，以源码为准） | `dev.starbeam.bridge.*` |
-| `starbeam-standalone`（新，纯 Java） | `VirtualWorld`、`StandaloneRegion`、`StandaloneService`、`HeadlessBridge`、`StandaloneShell`、`Smoke`、`Bench`、`GeometryCatalog`/`GeometryBench`、`StandaloneMain`、`R512Torus`/`ExtremeBench`；20 tests（含 R512TorusTest 5）；可执行 shaded jar | [starbeam-standalone/README.md](starbeam-standalone/README.md)；`examples/scenario.txt` |
+| `starbeam-standalone`（新，纯 Java） | `VirtualWorld`、`StandaloneRegion`、`StandaloneService`、`HeadlessBridge`、`StandaloneShell`、`Smoke`、`Bench`、`GeometryCatalog`/`GeometryBench`、`StandaloneMain`、`R512Torus`/`ExtremeBench`；20 tests（含 R512TorusTest 5）；可执行 shaded jar | [starbeam-standalone/README.md](starbeam-standalone/README.zh-CN.md)；`examples/scenario.txt` |
 | `starbeam-paper`（变） | `StarbeamListener` 改为 import `dev.starbeam.bridge.{SyncCoalescer,FlushPolicy,WorldKey}`；pom 依赖 bridge 并在 shade `<includes>` 里打包 `dev.starbeam:starbeam-bridge`（否则运行期 `NoClassDefFoundError`）；原本地两份类/测试删除；paper 测试剩 4（`RuntimeQuiescenceContractTest` 2、`ApiSurfaceTest` 2） | `starbeam-paper/pom.xml`、`StarbeamListener` |
 
 **共享 vs 宿主胶水**：core/engine/bridge 是共享代码；`starbeam-paper` 与 `starbeam-standalone` 各自保留宿主胶水（`StarbeamListener.flushBody` ↔ `HeadlessBridge.flushBody`，`StarbeamService`/`RegionService` ↔ `StandaloneService`/`StandaloneRegion`）。**改合并台账/退避/`flushBody` 契约时，两边必须一起改并跑两边测试**。Paper 专属（Bukkit 事件、Material→BARRIER、BentoBox/CoreProtect、命令/i18n、可视化、权限、`PlacementPerfTracker`）未移植到 standalone。
@@ -44,7 +46,7 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar geometries --ou
 - 改引擎后：至少跑 `SealEngineFloodTest`、`SealEngineFastNegationTest`、`TwoLevelOwnershipTest`、`SealEngineRandomTest`、`VariableDomainTest`；重跑 A/B（`bench-round2/pathb/`，同 bench 纯 1.1 / flat+FN / 新引擎）与 `run-round2.ps1 -Profile new`；快否定开关对照用 `-Dstarbeam.engine.fastNegation=false`。**不要拿旧摆放和官方摆放的数字相减**；同轮同 bench 的相对值才可靠。
 - 改 `PageBlocks`/`reblockPages`/`floodBlockGraph`/`fastNegates`：先读 docs/12 §2–§3 与 `PATHB_REPORT.md` §2；`verify()`/oracle/随机对拍与 `SealEngineFastNegationTest` 的 F_in/F_out 边界用例必须全绿；不要为了少一次 miss 放松见证条件。
 - 改 bridge/standalone：`mvn -o -q test`（或 `-pl starbeam-bridge,starbeam-standalone -am`）并跑 `smoke` + `examples/scenario.txt`；Paper 侧 `Starbeam-1.1.jar` 重新打包后确认含 `dev/starbeam/bridge/*.class`。
-- 验收/实机：最终版 Paper 高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)（含 17 形状、长墙逐块、pause+resume、auditdeep、无 watchdog）；模组最小上限全量见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。旧 `live-smoke/` 为第一轮记录。
+- 验收/实机：最终版 Paper 高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)（含 17 形状、长墙逐块、pause+resume、auditdeep、无 watchdog）；模组最小上限全量见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md)。旧 `live-smoke/` 为第一轮记录。
 
 ### 0.4 仍然要记住的坑（更新）
 
@@ -135,7 +137,7 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 ```
 
 - 1.1 的 `EngineBench` 输出 `baselineIndexMs`、`heapUsedMB`、各操作 `ms` 与 `BatchResult` 行（`splitAttempts/splits/merges/floodRuns/floodVisitedCells/floodVisitedPages/floodBulkComponents/floodBulkPages/floodComplexPages/pagesRebuilt/bDirtyGroups` 等）；`ShapeBench` 用法 `[outCsv] [--no-delete] [--only=name1,name2]` 不变，仓库中 `benchmarks/shape-bench.*` 仍是 1.0 数据。
-- 1.1 最终基准：同级工作区 `benchmark-suite/results/v1.1/PERF.md`（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次全量运行/共享机器，与 1.0 非同条件 A/B）；实机 `live-smoke/REPORT.md`；几何探针 `PAGE_TOPOLOGY.md`；原始 `perf.csv`/日志/探针在 `benchmark-suite/results/v1.1/`。修改引擎后须重跑（`run-v11-bench.ps1`/重新冻结快照）；不要把旧 smoke 或估计写成发布结论。
+- 1.1 最终基准：仓库内 `benchmark-suite/results/v1.1/PERF.md`（2026-12-21；最终源码 `SealEngine.java` SHA256 `8234971C…E17E1F7`；`perf.csv` **925 行、0 failures**、57.2 s；单次全量运行/共享机器，与 1.0 非同条件 A/B）；实机 `live-smoke/REPORT.md`；几何探针 `PAGE_TOPOLOGY.md`；原始 `perf.csv`/日志/探针在 `benchmark-suite/results/v1.1/`（原始数据入口见 [RAW_DATA.zh-CN.md](benchmark-suite/results/RAW_DATA.zh-CN.md)）。修改引擎后须重跑（`run-v11-bench.ps1`/重新冻结快照）；不要把旧 smoke 或估计写成发布结论。
 - 说明：`target/surefire-reports` 可能残留已删除的 `SealEngineR0Test` 或 probe 报告；统计当前测试数请以当前测试源码/最近一次 `mvn -o test` 为准（最终 **172**：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20（含 R512TorusTest 5）+ paper 4）。
 
 本地测试服示例：Paper 1.20.1-196 + Java 17；`java -Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui`（**workdir 必须是服务器目录**）。RCON 工具 `tools/rcon.py` 从 `STARBEAM_RCON_HOST/PORT/PASSWORD` 环境变量读取凭据，仓库不保存密码。
@@ -185,8 +187,8 @@ git remote add origin https://github.com/<you>/starbeam.git
 git push -u origin main --tags
 ```
 
-- `main` 分支包含源码、文档、`dist/Starbeam-1.1.jar` + `SHA256SUMS.txt`、`benchmarks/` 原始数据、CI workflow；**不包含** `target/`、`libs/`、测试服日志/存档、RCON 密码或本地机器路径（`.gitignore` 已覆盖）。
+- `main` 分支包含源码、文档、`dist/Starbeam-1.1.jar` + `SHA256SUMS.txt`、`benchmarks/` 原始数据、`benchmark-suite/` 原始性能数据（大型 CSV 为 `.csv.gz`）、日志、探针源码与复跑脚本，以及 CI workflow；**不包含** `target/`、第三方库 `libs/`、下载/服务端运行目录（`downloads/`、`servers/`）、RCON 密码（本地测试密码已脱敏）或第三方工具二进制。原始数据的范围、压缩与脱敏规则见 [RAW_DATA.zh-CN.md](benchmark-suite/results/RAW_DATA.zh-CN.md)。
 - `.github/workflows/ci.yml` 在 push/PR 上运行 `mvn -B test` 并上传构建出的插件 artifact；首次构建由 Maven 从公开仓库解析依赖。
 - 推荐在 GitHub 新建 Release（tag `v1.1`），附上 `dist/Starbeam-1.1.jar`、`dist/SHA256SUMS.txt`，并把 README 的下载节/徽章中的仓库链接替换为实际地址；GitHub 会自动展示 README 与许可证（GPL-3.0-or-later）。
 - 可选：开启 Discussions（玩法/集成展示）、Issues（bug/性能案例）、Security Advisories（见 `SECURITY.md`）；在仓库 About 中填写描述、Topics：`paper`, `minecraft`, `skyblock`, `bentobox`, `airtightness`, `oxygen`, `spatial-index`, `java`。
-- 1.1 的 `benchmark-suite/results/v1.1/`（PERF.md、perf.csv、live-smoke/REPORT.md、PAGE_TOPOLOGY.md、bench/）位于同级工作区；如需随仓库发布，可复制到 `benchmarks/v1.1/` 并在 README/IMPLEMENTATION 更新链接（当前为仓库外相对链接）。
+- 1.1 的 `benchmark-suite/results/v1.1/`（PERF.md、perf.csv、live-smoke/REPORT.md、PAGE_TOPOLOGY.md、bench/ 及全部 raw CSV/日志/探针）现已随本仓库提交；逐文件清单、SHA-256 与校验/还原方法见 [RAW_DATA.zh-CN.md](benchmark-suite/results/RAW_DATA.zh-CN.md) 与 [RAW_DATA_MANIFEST.csv](benchmark-suite/results/RAW_DATA_MANIFEST.csv)。

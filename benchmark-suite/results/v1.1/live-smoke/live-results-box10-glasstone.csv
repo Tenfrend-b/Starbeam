@@ -1,0 +1,25 @@
+geometry,phase,cycle,k,build_ms,notify_ms,wait_ms,total_ms,revision,verdict,sealed,groups,group_size,a,barrier,interior_cells,barrier_cells,note
+box10,baseline,0,0,6.6145,5.0975,38.9583,50.6703,9,SEALED,true,1,1000,true,false,1000,728,source=6;86;6
+box10,toggle,1,1,0.0000,0.2678,16.1543,16.5491,10,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,2,1,0.0000,0.1564,15.2988,15.5970,11,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,3,1,0.0000,0.3273,15.8329,16.2213,12,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,4,1,0.0000,0.1915,14.6623,14.9072,13,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,5,1,0.0000,0.1446,16.3474,16.5600,14,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,6,1,0.0000,0.0878,15.8711,16.0108,15,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,7,1,0.0000,0.1135,16.1042,16.2607,16,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,8,1,0.0000,0.0966,15.0040,15.1481,17,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,9,1,0.0000,0.1330,16.7383,16.9675,18,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,10,1,0.0000,0.0669,16.4485,16.5496,19,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,11,1,0.0000,0.0837,16.4900,16.6269,20,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,12,1,0.0000,0.1881,15.5152,15.7919,21,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,13,1,0.0000,0.1194,15.7357,15.9105,22,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,14,1,0.0000,0.1303,16.2223,16.3999,23,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,15,1,0.0000,0.1508,14.8813,15.0760,24,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,16,1,0.0000,0.0950,4.3960,4.5361,25,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,17,1,0.0000,0.1891,16.1484,16.4033,26,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,18,1,0.0000,0.1081,16.7642,16.9309,27,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,toggle,19,1,0.0000,0.1129,16.0024,16.1722,28,OPEN,false,1,0,false,false,1000,728,cell=6;91;6 new=AIR
+box10,toggle,20,1,0.0000,0.1010,14.9191,15.0744,29,SEALED,true,1,1000,true,false,1000,728,cell=6;91;6 new=GLASS
+box10,batch_open,1,64,0.0000,0.1738,16.1491,16.7939,30,OPEN,false,2,0,false,false,1000,728,top-face K=64
+box10,batch_restore,1,64,0.0000,0.1953,15.2233,15.6959,31,SEALED,true,1,1000,true,false,1000,728,top-face K=64
+box10,clear,0,0,0.0000,0.0000,0.0000,0.0000,32,OPEN,false,0,0,false,false,1000,728,barrier cleared; groups=0

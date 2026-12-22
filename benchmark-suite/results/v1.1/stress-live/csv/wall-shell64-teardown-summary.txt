@@ -1,0 +1,2 @@
+wallTeardown: totalMs=192404 p50=15.2896 p95=16.0244 p99=16.4398 max=17.7894 ok=true
+final: status=RUNNING accepted=7693 applied=7693 queue=0/1024 batches=7693 overloads=0 resyncs=0 lastApplyMs=0.05 A=238328 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=501712 duplicates=0 flushes=7693 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false

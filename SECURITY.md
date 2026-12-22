@@ -1,3 +1,5 @@
+[简体中文](SECURITY.zh-CN.md) | **English**
+
 # Security policy
 
 Starbeam runs inside a Paper server and accepts admin commands, RCON-style operator input, region/island data from BentoBox and optional `BlockStateOracle` callbacks from other plugins. Treat it as privileged server code.

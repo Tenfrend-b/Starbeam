@@ -1,0 +1,25 @@
+shape,phase,step,axis,cells_slice,cum_barrier,edit_ms,notify_ms,wait_ms,total_ms,rev_before,rev_after,verdict,sealed,groups_n,group_size,a,air_count,note
+box10,build,1,y,100,100,0.1401,0.1028,15.1120,15.3549,323,324,OPEN,false,0,0,false,0,layer=-62 waitOk=true
+box10,build,2,y,40,140,0.0780,0.0355,15.3600,15.4735,324,325,OPEN,false,0,0,false,0,layer=-61 waitOk=true
+box10,build,3,y,40,180,0.0834,0.0426,15.2755,15.4015,325,326,OPEN,false,0,0,false,0,layer=-60 waitOk=true
+box10,build,4,y,40,220,0.0858,0.0442,16.2980,16.4280,326,327,OPEN,false,0,0,false,0,layer=-59 waitOk=true
+box10,build,5,y,40,260,0.0804,0.0576,14.9287,15.0667,327,328,OPEN,false,0,0,false,0,layer=-58 waitOk=true
+box10,build,6,y,40,300,0.0779,0.0388,15.2205,15.3372,328,329,OPEN,false,0,0,false,0,layer=-57 waitOk=true
+box10,build,7,y,40,340,0.0566,0.0323,15.3431,15.4320,329,330,OPEN,false,0,0,false,0,layer=-56 waitOk=true
+box10,build,8,y,40,380,0.0731,0.0360,16.2836,16.3927,330,331,OPEN,false,0,0,false,0,layer=-55 waitOk=true
+box10,build,9,y,40,420,0.0760,0.0423,15.3067,15.4250,331,332,OPEN,false,0,0,false,0,layer=-54 waitOk=true
+box10,build,10,y,40,460,0.0811,0.0440,14.8580,14.9831,332,333,OPEN,false,0,0,false,0,layer=-53 waitOk=true
+box10,build,11,y,40,500,0.0806,0.0411,15.3035,15.4252,333,334,OPEN,false,0,0,false,0,layer=-52 waitOk=true
+box10,build,12,y,100,600,0.1416,0.0339,14.8278,15.0033,334,335,SEALED,true,1,1000,true,1000,layer=-51 waitOk=true
+box10,destroy,1,y,100,500,0.2859,0.0458,14.9476,15.2793,335,336,OPEN,false,0,0,false,0,layer=-51 waitOk=true
+box10,destroy,2,y,40,460,0.0844,0.0566,15.7270,15.8680,336,337,OPEN,false,0,0,false,0,layer=-52 waitOk=true
+box10,destroy,3,y,40,420,0.0835,0.0416,15.7552,15.8803,337,338,OPEN,false,0,0,false,0,layer=-53 waitOk=true
+box10,destroy,4,y,40,380,0.0926,0.0397,16.2711,16.4034,338,339,OPEN,false,0,0,false,0,layer=-54 waitOk=true
+box10,destroy,5,y,40,340,0.0836,0.0370,15.6893,15.8099,339,340,OPEN,false,0,0,false,0,layer=-55 waitOk=true
+box10,destroy,6,y,40,300,0.0717,0.0314,15.8172,15.9203,340,341,OPEN,false,0,0,false,0,layer=-56 waitOk=true
+box10,destroy,7,y,40,260,0.0802,0.0372,15.6757,15.7931,341,342,OPEN,false,0,0,false,0,layer=-57 waitOk=true
+box10,destroy,8,y,40,220,0.0581,0.0291,15.8621,15.9493,342,343,OPEN,false,0,0,false,0,layer=-58 waitOk=true
+box10,destroy,9,y,40,180,0.0616,0.0240,14.8471,14.9327,343,344,OPEN,false,0,0,false,0,layer=-59 waitOk=true
+box10,destroy,10,y,40,140,0.0558,0.0297,14.8061,14.8916,344,345,OPEN,false,0,0,false,0,layer=-60 waitOk=true
+box10,destroy,11,y,40,100,0.0867,0.0375,15.2989,15.4231,345,346,OPEN,false,0,0,false,0,layer=-61 waitOk=true
+box10,destroy,12,y,100,0,0.1323,0.0392,14.6590,14.8305,346,347,OPEN,false,0,0,false,0,layer=-62 waitOk=true

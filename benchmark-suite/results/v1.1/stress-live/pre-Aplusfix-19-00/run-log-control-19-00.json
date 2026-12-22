@@ -1,0 +1,84 @@
+{
+ "tag": "control-19-00",
+ "cases": [
+  {
+   "name": "flood-shell200-control",
+   "cmd": "sbstress flood shell200 120 512",
+   "status": "DONE",
+   "elapsed_s": 163.91,
+   "marker": "flood shell200 120s k=512 elapsedMs=163793",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=2573208\n[Starbeam] g38 OPEN size=2573208 sampleWorld=(70,-61,33)\n"
+    },
+    {
+     "cmd": "starbeam runtime",
+     "out": "[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3347 applied=3347 queue=0/1024 batches=3347 overloads=0 resyncs=0 lastApplyMs=11410.868\n[Starbeam] status=RUNNING\n[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=3347,applied=3347,queue=0/1024]\n[Starbeam] coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=5375400 duplicates=879266 flushes=3340 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false\n"
+    }
+   ],
+   "artifacts": [
+    "flood-shell200-control.csv",
+    "flood-shell200-control-summary.txt",
+    "tick-flood-shell200-control.csv"
+   ]
+  },
+  {
+   "name": "repair-shell200-control",
+   "cmd": "sbstress repair shell200",
+   "status": "DONE",
+   "elapsed_s": 21.74,
+   "marker": "repair shell200 elapsedMs=21560",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam groups 10",
+     "out": "[Starbeam] region=bench\n[Starbeam] groups=1 A=7762392\n[Starbeam] g38 SEALED size=7762392 sampleWorld=(72,-61,40)\n"
+    }
+   ],
+   "artifacts": [
+    "repair-shell200-control.txt"
+   ]
+  },
+  {
+   "name": "clear-shell200-control",
+   "cmd": "sbstress clear",
+   "status": "DONE",
+   "elapsed_s": 24.86,
+   "marker": "clear elapsedMs=24688",
+   "post": [
+    {
+     "cmd": "starbeam auditdeep",
+     "out": "[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH\n"
+    },
+    {
+     "cmd": "starbeam runtime",
+     "out": "[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3349 applied=3349 queue=0/1024 batches=3349 overloads=0 resyncs=0 lastApplyMs=23092.864\n[Starbeam] status=RUNNING\n[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=3349,applied=3349,queue=0/1024]\n[Starbeam] coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=5636832 duplicates=879266 flushes=3342 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false\n"
+    }
+   ],
+   "artifacts": [
+    "clear-shell200-control.txt"
+   ]
+  },
+  {
+   "name": "heavy-shell200-control",
+   "cmd": "sbstress heavy shell200 60 1024",
+   "status": "DONE",
+   "elapsed_s": 87.34,
+   "marker": "heavy shell200 60s k=1024 elapsedMs=87179",
+   "post": [],
+   "artifacts": [
+    "heavy-shell200-control.csv",
+    "heavy-shell200-control-summary.txt",
+    "tick-heavy-shell200-control.csv"
+   ]
+  }
+ ]
+}

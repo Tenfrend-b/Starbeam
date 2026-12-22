@@ -1,8 +1,10 @@
+[简体中文](REPORT.zh-CN.md) | **English**
+
 # Starbeam 1.1 — Paper live high-load stress, missing-shape coverage, fast-negation / Path-B and coupled-vs-standalone report
 
 - **Date / timezone**: 2026-12-21, Asia/Shanghai (timestamps local).
 - **Owner**: `paper-stress` subagent (lead: root). Working directory `starbeam-project/benchmark-suite`.
-- **Server copy (new, owned)**: `servers/paper-stress/**` — copied clean from `servers/paper-starbeam` (no old world, logs or Starbeam data). Game port **25580**, RCON **25579**, password `starbeam-bench-stress`. `servers/paper-starbeam` was only read/copied, never modified.
+- **Server copy (new, owned)**: `servers/paper-stress/**` — copied clean from `servers/paper-starbeam` (no old world, logs or Starbeam data). Game port **25580**, RCON **25579**, password `<redacted-local-test-password>`. `servers/paper-starbeam` was only read/copied, never modified.
 - **Outputs**: `results/v1.1/stress-live/**` (this report, `csv/`, `logs/`, `scripts/`, `bridge-src/`, `standalone/`, `final-Aplusfix-3A9582/`, `pre-Aplusfix-19-00/`, `smoke-current-jar/`, `dryrun-candidate-8065/`).
 - **No commits; no edits to `starbeam` source/docs/pom.** Engine/plugin/standalone artifacts were built by `engine-opt` / `standalone-core` / `lead`; this agent only installed the final jars into its own server copy and ran them.
 
@@ -379,7 +381,7 @@ A+ fix effect in one line: per-cell / per-step A+ and destroy improved substanti
 
 ```powershell
 cd starbeam-project\benchmark-suite
-# 1. server copy is prepared at servers\paper-stress (ports 25580/RCON 25579, pwd starbeam-bench-stress,
+# 1. server copy is prepared at servers\paper-stress (ports 25580/RCON 25579, pwd <redacted-local-test-password>,
 #    config: barrier-list [GLASS,STONE], region bench 224x320x224 origin (-8,-64,-8), coalesce-window-ms 250)
 # 2. build SBStress.jar: javac -encoding UTF-8 -cp "<paper-api + server libraries>;plugins\Starbeam-1.1.jar" -d stress-src\classes-new stress-src\stress\SBStressPlugin.java
 #    jar cf plugins\SBStress.jar -C stress-src\classes-new .   (copy plugin.yml into classes first)

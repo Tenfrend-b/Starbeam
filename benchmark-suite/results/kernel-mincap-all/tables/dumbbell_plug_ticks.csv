@@ -1,0 +1,41 @@
+engine,tick,compute_ms,sealed,completed,cells,rounds,note
+gc5,0,0.116000,1,1,1793,1,sealed: blocks=1793 <= cap 5889
+gc5,1,0.000000,1,1,1793,1,
+gc5,2,0.000000,1,1,1793,1,
+gc5,3,0.000000,1,1,1793,1,
+gc5,4,0.000000,1,1,1793,1,
+gc5,19,0.000000,1,1,1793,1,
+gc5,20,0.102100,1,1,1793,2,sealed: blocks=1793 <= cap 5889
+gc5,21,0.000000,1,1,1793,2,
+gc5,38,0.000000,1,1,1793,2,
+gc5,39,0.000000,1,1,1793,2,
+northstar,0,0.000500,,0,892,0,round started at tick 27
+northstar,1,0.009600,,0,892,0,in progress: visited=224 queue=96 (visited+queue < cap 5889)
+northstar,2,0.007800,,0,892,0,in progress: visited=386 queue=130 (visited+queue < cap 5889)
+northstar,3,0.009200,,0,892,0,in progress: visited=525 queue=141 (visited+queue < cap 5889)
+northstar,4,0.009700,,0,892,0,in progress: visited=647 queue=135 (visited+queue < cap 5889)
+northstar,19,0.000000,1,1,1793,1,
+northstar,20,0.000000,1,1,1793,1,
+northstar,21,0.000000,1,1,1793,1,
+northstar,38,0.006600,,0,1793,1,in progress: visited=525 queue=141 (visited+queue < cap 5889)
+northstar,39,0.007200,,0,1793,1,in progress: visited=647 queue=135 (visited+queue < cap 5889)
+adastra,0,0.128000,0,1,1793,1,queue exhausted; filled=1793 (< limit 6000); no sealed verdict
+adastra,1,0.000000,0,1,1793,1,
+adastra,2,0.000000,0,1,1793,1,
+adastra,3,0.000000,0,1,1793,1,
+adastra,4,0.000000,0,1,1793,1,
+adastra,19,0.000000,0,1,1793,1,
+adastra,20,0.000000,0,1,1793,1,
+adastra,21,0.000000,0,1,1793,1,
+adastra,38,0.000000,0,1,1793,1,
+adastra,39,0.000000,0,1,1793,1,
+beyondoxygen,0,0.000000,1,1,891,0,
+beyondoxygen,1,0.130300,1,1,1792,1,bake ok: newBlocks=1792 (< LIMIT 5889); hermetic=true
+beyondoxygen,2,0.066400,1,1,891,2,bake ok: newBlocks=891 (< LIMIT 5889); hermetic=true
+beyondoxygen,3,0.115000,1,1,1792,3,bake ok: newBlocks=1792 (< LIMIT 5889); hermetic=true
+beyondoxygen,4,0.068000,1,1,891,4,bake ok: newBlocks=891 (< LIMIT 5889); hermetic=true
+beyondoxygen,19,0.087200,1,1,1792,19,bake ok: newBlocks=1792 (< LIMIT 5889); hermetic=true
+beyondoxygen,20,0.052600,1,1,891,20,bake ok: newBlocks=891 (< LIMIT 5889); hermetic=true
+beyondoxygen,21,0.103400,1,1,1792,21,bake ok: newBlocks=1792 (< LIMIT 5889); hermetic=true
+beyondoxygen,38,0.050800,1,1,891,38,bake ok: newBlocks=891 (< LIMIT 5889); hermetic=true
+beyondoxygen,39,0.093800,1,1,1792,39,bake ok: newBlocks=1792 (< LIMIT 5889); hermetic=true

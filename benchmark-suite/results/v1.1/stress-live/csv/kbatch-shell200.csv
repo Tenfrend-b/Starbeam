@@ -1,0 +1,10 @@
+shape,phase,cycle,k,edit_ms,notify_ms,wait_ms,total_ms,rev_before,rev_after,verdict,sealed,groups_n,group_size,a,air_count,barrier_cells,interior_cells,top_glass_cols,note
+shell200,baseline,0,0,107.1275,11.7102,12415.9557,12534.7934,1943,1944,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,baseline ok=true
+shell200,open,1,256,1.5057,0.0143,153.7295,155.2495,1944,1945,OPEN,false,2,198,true,7711704,235224,7762392,-1,open oracle=OK expectedA=7711704 lastApplyMs=152.862
+shell200,close,1,256,0.4865,0.0225,33.9037,34.4127,1945,1946,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close oracle=OK expectedA=7762392 lastApplyMs=31.577
+shell200,open,1,512,2.8978,0.0205,71.2998,74.2181,1946,1947,OPEN,false,2,50886,true,7661016,235224,7762392,-1,open oracle=OK expectedA=7661016 lastApplyMs=68.103
+shell200,close,1,512,0.4773,0.0219,78.2840,78.7832,1947,1948,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close oracle=OK expectedA=7762392 lastApplyMs=75.536
+shell200,open,1,1024,5.6024,0.0290,147.9110,153.5424,1948,1949,OPEN,false,2,152262,true,7559640,235224,7762392,-1,open oracle=OK expectedA=7559640 lastApplyMs=145.465
+shell200,close,1,1024,0.7954,0.0506,179.1957,180.0417,1949,1950,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close oracle=OK expectedA=7762392 lastApplyMs=177.486
+shell200,open,1,2048,11.0460,0.1453,329.4942,340.6855,1950,1951,OPEN,false,2,355014,true,7356888,235224,7762392,-1,open oracle=OK expectedA=7356888 lastApplyMs=328.278
+shell200,close,1,2048,2.5787,0.0899,484.1105,486.7791,1951,1952,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close oracle=OK expectedA=7762392 lastApplyMs=481.669

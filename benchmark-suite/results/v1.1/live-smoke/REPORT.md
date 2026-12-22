@@ -1,3 +1,5 @@
+[简体中文](REPORT.zh-CN.md) | **English**
+
 # Starbeam 1.1 — Paper 1.20.1 live smoke test report
 
 - **Date / timezone**: 2026-12-21, Asia/Shanghai (all timestamps below are local, from the Paper console log).
@@ -33,7 +35,7 @@ Main takeaway: **1.1's live performance win is real (especially shell64/128/200)
 | Java | `C:\Program Files\Java\jdk-17\bin\java.exe`, Java HotSpot 17.0.9+11-LTS-201 |
 | Paper | `paper-1.20.1-196.jar` (42,330,582 B), git-Paper-196 (MC 1.20.1), offline mode, flat world (`level-type=minecraft\:flat`), `view-distance=4` |
 | JVM args | `-Xms1G -Xmx2G -jar paper-1.20.1-196.jar nogui` (default 2 GB heap, same as 1.0 run) |
-| RCON | `127.0.0.1:25578`, password `starbeam-bench-paper`; client written for this run: `rcon.py`; all commands/responses in `rcon-transcript.log` |
+| RCON | `127.0.0.1:25578`, password `<redacted-local-test-password>`; client written for this run: `rcon.py`; all commands/responses in `rcon-transcript.log` |
 | Bridge | `plugins/SBBench.jar` 14,724 B, compiled against the **1.0** API (`bridge-src/SBBenchPlugin.java`, unchanged). No recompile was needed; it ran on every 1.1 jar. |
 | Starbeam jars | `13:06:55, 374,027 B` first 1.1 build → main live benchmark/archive + first pause test. `13:24:37, 378,998 B, SHA256 CD6845083C1C97C1C979D19F3AB9406A4FEF0F71224CB22D34EF92328961F336` listener-fix + TINY_GROUP_CELLS build → pause retest; engine regression found. **Final**: `13:40:34, 379,063 B, SHA256 846359A1C0918CF4EE2D899B99D0C861F2890C0C4E469670031B53860449B929` (installed file hash verified) — fixes variable-domain `BinaryStarMap.offset` out-of-bounds (19 neighbor accesses now guarded by `map.contains`) while keeping TINY_GROUP_CELLS=512 → final selftest + pause retest + box10 (`server-console-run7-final.log`). |
 | Config (original) | `regions.mode: multi`, preload true, `bench` world `world` origin `(-8,-64,-8)` size `224x320x224`; `policy.mode: barrier-list`, `barrier-list: [GLASS]`; `runtime.queue-capacity: 1024`; archive enabled; `debug.auto-audit: true`. No `runtime.coalesce-window-ms` / `test.center-*` keys were present. |

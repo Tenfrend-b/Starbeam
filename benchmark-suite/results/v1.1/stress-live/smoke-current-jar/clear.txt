@@ -1,0 +1,1 @@
+cleared tracked glass=0 status=RUNNING accepted=1365 applied=1365 queue=0/1024 batches=1365 overloads=0 resyncs=0 lastApplyMs=49.664 A=0 groups=0 quiescent=true pending=0 peakPending=95256 enqueued=763253 duplicates=45309 flushes=1365 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false

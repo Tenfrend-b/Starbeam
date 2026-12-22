@@ -1,3 +1,5 @@
+**简体中文** | [English](starbeam-performance-origins.en.md)
+
 # Starbeam 大跨度气密结构的实现来源
 
 Starbeam 是 Paper 1.20.1 上面向超大跨度气密结构的实时维护与判定引擎。当前 1.1 的大跨度能力与高性能来自一组相互配合的设计：把气密判定写成适合增量维护的数据结构，把改动限制在受影响的 16³ 页与 ownership block 内，用局部见证跳过大多数单格删除的精确计算，把新增与合并做成页内块更新，并让群的边界与较重计算离开查询和编辑的关键路径。
@@ -226,7 +228,7 @@ A+ 增量 block 修复解决了初版 Path B 的最大回退：新增 A 格只�
 - **冷启动**：首次加载区域需要完整世界扫描并在主线程加载 chunk；`.sbm` warm-load 与懒加载可以缓解，首次建立仍有成本。
 - **内存**：A 集驻留内存，块结构与页拓扑增加开销。1024³ 稠密页的理论上限约 9 GiB，实际承载取决于堆与形状。
 - **单写者**：每区域串行；多区域可以并行，单区域内部不并行执行批次。
-- **未覆盖与未测量**：`shell200` 逐块外壳拆、长细 1 格通道、分散多洞、2 GB 堆下整墙真分裂内存尚无正式测量；R512 仅在 standalone 运行；Paper 实机高负载压测的最终矩阵仍在完成中，以 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.md) 为准。
+- **未覆盖与未测量**：`shell200` 逐块外壳拆、长细 1 格通道、分散多洞、2 GB 堆下整墙真分裂内存尚无正式测量；R512 仅在 standalone 运行；Paper 实机高负载压测的最终矩阵仍在完成中，以 [stress-live/REPORT.md](../benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md) 为准。
 - **口径**：探针在共享机器上运行，样本数与负载见报告；`verify`、oracle、`boundaryOf` 是诊断，不是生产路径。Paper 实机包含搭房、事件、调度与等待，不能与引擎内单次调用直接相减或相除。
 
 ## 6. 延伸阅读

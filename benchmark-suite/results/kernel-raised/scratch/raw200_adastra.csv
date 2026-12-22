@@ -1,0 +1,2 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+adastra,shell200,baseline,,main,1,0,0,0,38473.122200,0,1,,,,7762392,1,scan,queue exhausted; filled=7762392 (< limit 8000000); no sealed verdict

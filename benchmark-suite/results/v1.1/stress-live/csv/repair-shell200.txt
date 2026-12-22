@@ -1,0 +1,3 @@
+repair shape=shell200 holes=29840 topSkin=39204 editMs=45.2440 notifyMs=3.1256 waitMs=16105.9697
+drained: status=RUNNING accepted=2790 applied=2790 queue=0/1024 batches=2790 overloads=0 resyncs=0 lastApplyMs=16064.246 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4412573 duplicates=1069741 flushes=2783 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false
+observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true

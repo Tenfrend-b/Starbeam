@@ -1,3 +1,5 @@
+[简体中文](README.zh-CN.md) | **English**
+
 # Starbeam 1.1 Standalone (headless host)
 
 Run Starbeam's key plugin logic **without a Minecraft/Paper server**: a pure-Java virtual voxel

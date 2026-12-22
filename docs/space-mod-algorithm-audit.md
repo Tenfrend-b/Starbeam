@@ -1,3 +1,5 @@
+**简体中文** | [English](space-mod-algorithm-audit.en.md)
+
 # Starbeam 与太空模组气密判定算法源码审计
 
 > **1.1 说明（2026-12-21）：** 本审计基于 **Starbeam 1.0**（树实现）；1.1 只把 A/群的维护结构改为无树 16³ 页分量图/群内多源洪水，**A/B/SEALED 语义、整格二值、区域/API/事件模型不变**，因此对比结论仍适用；1.1 的性能/架构见 [docs/10](10-v1.1-architecture.md)、[IMPLEMENTATION.md](../IMPLEMENTATION.md) 与待出的 `benchmark-suite/results/v1.1/PERF.md`。

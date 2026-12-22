@@ -1,0 +1,7 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+gc5,box10,baseline,,main,1,0,0,0,0.665400,1,1,0,,,1000,1,scan,sealed: blocks=1000 <= cap 5096
+gc5,box10,baseline,,main,2,0,0,0,0.612700,1,1,0,,,1000,1,scan,sealed: blocks=1000 <= cap 5096
+gc5,box16,baseline,,main,1,0,0,0,2.036800,1,1,0,,,4096,1,scan,sealed: blocks=4096 <= cap 8192
+gc5,box16,baseline,,main,2,0,0,0,1.615200,1,1,0,,,4096,1,scan,sealed: blocks=4096 <= cap 8192
+gc5,net4,baseline,,main,1,0,0,0,1.993500,1,1,0,,,2808,1,scan,sealed: blocks=2808 <= cap 6904
+gc5,net4,baseline,,main,2,0,0,0,2.120200,1,1,0,,,2808,1,scan,sealed: blocks=2808 <= cap 6904

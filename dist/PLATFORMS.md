@@ -1,3 +1,5 @@
+**简体中文** | [English](PLATFORMS.en.md)
+
 # Starbeam 平台与 MC 版本矩阵
 
 当前版本 **1.1**。**Paper 是最主要的目标平台与验证基准**；Paper 的完整功能由平台无关的 `starbeam-platform` 服务层承载，并同等提供给 Bukkit 系与 Sponge、Fabric、Forge、NeoForge 适配器：多区域与路由、区域加载/卸载、完整方块事件桥与延迟合并、接管模式 `BlockStateOracle` 全链路、查询/群/新鲜度、群存档 v2 与 `.sbm` v2、审计、逐次性能追踪、管理员命令集、i18n、玻璃房审计与可视化。各平台差异仅在宿主胶水层：世界读写、事件、调度、命令发送、粒子、配置目录。Paper 生态特有的 BentoBox/CoreProtect/`island` 集成不适用于其他平台，其余核心功能对等。

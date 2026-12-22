@@ -1,7 +1,9 @@
+**简体中文** | [English](SCENARIOS.en.md)
+
 # 房间、改动与体积：Starbeam 1.1 场景说明（第二轮）
 
 > 用具体的房子说明测了什么：房子多大，你在哪儿拆了或补了哪几格，哪些空气还算封闭，原本连成一片的空气会不会被隔开。每组动作后面给出空气体积的变化、群的变化，以及实测耗时。
-> 配套：**[ROUND2_PERF_SUMMARY.md](ROUND2_PERF_SUMMARY.md)**（只列数字/表的性能速查，第一入口）、[ROUND2_BENCH.md](ROUND2_BENCH.md)（第二轮主报告：全部动作、逐块分位、压力与 A/B）、[PERF.md](PERF.md)（第一轮 200³ / shell 实测，保留作历史对照）、[DEGRADATION.md](DEGRADATION.md)（什么时候省不了）、[PAGE_TOPOLOGY.md](PAGE_TOPOLOGY.md)（17 形状的页内空气分布）、[../kernel-mincap-all/REPORT.md](../kernel-mincap-all/REPORT.md)（模组最小上限全量对照）、[stress-live/REPORT.md](stress-live/REPORT.md)（Paper 最终版高负载压测）、[../../../starbeam-standalone/README.md](../../../starbeam-standalone/README.md)（无服务端 standalone）。
+> 配套：**[ROUND2_PERF_SUMMARY.md](ROUND2_PERF_SUMMARY.md)**（只列数字/表的性能速查，第一入口）、[ROUND2_BENCH.md](ROUND2_BENCH.md)（第二轮主报告：全部动作、逐块分位、压力与 A/B）、[PERF.md](PERF.md)（第一轮 200³ / shell 实测，保留作历史对照）、[DEGRADATION.md](DEGRADATION.md)（什么时候省不了）、[PAGE_TOPOLOGY.md](PAGE_TOPOLOGY.md)（17 形状的页内空气分布）、[../kernel-mincap-all/REPORT.md](../kernel-mincap-all/REPORT.zh-CN.md)（模组最小上限全量对照）、[stress-live/REPORT.md](stress-live/REPORT.zh-CN.md)（Paper 最终版高负载压测）、[../../../starbeam-standalone/README.md](../../../starbeam-standalone/README.zh-CN.md)（无服务端 standalone）。
 
 > **数据状态（20:10 定稿；2026-12-22 审计修订）**：本文件耗时表来自**最终引擎** `round2_new_percentiles.csv`（2026-12-21 19:35 重跑；`SealEngine.java` SHA256 `31E58568…D206`，Path B + 快否定 + **A+ 增量 block 修复**；测量时 172 tests 全绿，当前反应堆 213 tests）。初版 `6B9F58F5` 的 A+ 回退（逐块拆墙 shell200 4,970 ms 等）保留在 `round2_new_6b9f58f5_*` 与 [DEGRADATION.md](DEGRADATION.md) §二.9 作对照；下表为修复版（逐块拆墙 526.6 ms、单格 A+1 0.011 ms、随机批拆 126.5 ms）。新形状摘要来自 `round2_shapes_new_*`（19:36，最终引擎）；R512（open-world 薄壳主结果 1,216 ms 基线 vs solid-rock 38,153 ms 对照）与 17-geometry standalone 数字来自最终 standalone jar `C85D464C…9747`（19:31:21；smoke 38/38、测量时 172 tests）。**Paper 压测**：主矩阵（28 case + shell64 62×62 长墙）来自 A 版 Paper jar `3A958206…`（engine 与 B 相同）；B 版 `F910CD9E…C33DEF4`（395,288 B，19:55，仅 Paper 诊断）做了 §4.9.2 短验证；`stress-live/REPORT.md` 20:08 定稿（0 占位）。两轮负载不对称（旧基线 load 60–70%；最终重跑时有 standalone/R512 等并发，shapes 在 19:36 后启动），看相对量级与机制。
 
@@ -722,7 +724,7 @@
 
 ### 6.1 最终版 Paper 高负载压测（`stress-live/REPORT.md`）
 
-**最终版 Paper 高负载压测**（[`stress-live/REPORT.md`](stress-live/REPORT.md)，2026-12-21 20:08 定稿，约 68 KB，0 占位符；Paper 1.20.1-196 / JDK 17 / `-Xms1G -Xmx2G`；自建 SBStress 桥按 `Geometry.java` 精确造 17 形状、逐次 oracle + `/starbeam auditdeep`；原始 CSV/日志在 `stress-live/{csv,logs,scripts,bridge-src}`；分析表 `analysis-output.txt`）。
+**最终版 Paper 高负载压测**（[`stress-live/REPORT.md`](stress-live/REPORT.zh-CN.md)，2026-12-21 20:08 定稿，约 68 KB，0 占位符；Paper 1.20.1-196 / JDK 17 / `-Xms1G -Xmx2G`；自建 SBStress 桥按 `Geometry.java` 精确造 17 形状、逐次 oracle + `/starbeam auditdeep`；原始 CSV/日志在 `stress-live/{csv,logs,scripts,bridge-src}`；分析表 `analysis-output.txt`）。
 
 > **版本 provenance**：全部 bench/steps/kbatch/heavy/flood 180s/pauseflood/repair/clear/长墙/standalone 对比数据来自 **A 版 Paper jar `3A958206…D7BA9802`**（395,017 B，19:31:24；engine `31E58568…D206`，A+ 修复版）。**B 版 `F910CD9E…C33DEF4`**（395,288 B，19:55:01；dist 已同步）**只改 Paper 诊断层**（`auditsInProgress` 快照让 `status`/`regions` 在 audit 期间不等引擎锁；`audit|auditdeep` 立即 ack + 日志/回包），**engine 与 standalone 字节同 A**，用于 §4.9.2 的短验证。旧 19:00 初版 jar `BED3C124…` 在 `pre-Aplusfix-19-00/`，仅作对照。
 
@@ -740,7 +742,7 @@
 
 ### 6.2 第一轮 live smoke（历史，13:06 构建 + 13:40 修复版）
 
-详细记录见 [live-smoke/REPORT.md](live-smoke/REPORT.md) 与 `live-smoke/comparison-analysis.md`。
+详细记录见 [live-smoke/REPORT.md](live-smoke/REPORT.zh-CN.md) 与 `live-smoke/comparison-analysis.md`。
 
 | 房子 | 1.1 服务器完整检查（搭建+通知+等待） | 1.0 服务器完整检查 | 1.1 拆/补一格等待（中位） | 备注 |
 |---|---:|---:|---:|---|
@@ -798,7 +800,7 @@
 | `shell128` | 5,098 | 4,958 | 3,726 / 3,713 | 1.97 / 5.51 | 2.82 / 2.82 | 19.30 / 16.73 |
 | `shell200` | 20,042 | 19,667 | 14,431 / 14,309 | 1.97 / 4.63 | 3.89 / 2.41 | 24.35 / 29.80 |
 
-> 读法：Paper 的基线是“搭房 + 通知 + 等 revision 返回”的端到端等待（多数小形状卡在约 1–2 个游戏刻，即 5–30 ms 量级）；standalone 是单进程内直接建批/事件桥的墙钟时间。**两者不是同一段程序**，只适合看量级与“同一套语义下纯引擎占多少、宿主+调度占多少”。standalone 的 `build_batch` 是一次直接批，`toggle_baseline` 是“事件 + 下一 tick flush + drain”，与 Paper 的拆/补等待最接近。完整 standalone 结果（17 形状 `geometries`、`bench`、启动/查询/存档/桥吞吐）与复跑命令见 [starbeam-standalone/README.md](../../../starbeam-standalone/README.md) 及其 `results/`。
+> 读法：Paper 的基线是“搭房 + 通知 + 等 revision 返回”的端到端等待（多数小形状卡在约 1–2 个游戏刻，即 5–30 ms 量级）；standalone 是单进程内直接建批/事件桥的墙钟时间。**两者不是同一段程序**，只适合看量级与“同一套语义下纯引擎占多少、宿主+调度占多少”。standalone 的 `build_batch` 是一次直接批，`toggle_baseline` 是“事件 + 下一 tick flush + drain”，与 Paper 的拆/补等待最接近。完整 standalone 结果（17 形状 `geometries`、`bench`、启动/查询/存档/桥吞吐）与复跑命令见 [starbeam-standalone/README.md](../../../starbeam-standalone/README.zh-CN.md) 及其 `results/`。
 
 **怎么跑 standalone（不需要 Paper）：**
 
@@ -812,7 +814,7 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar serve --grid 64
 java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar run starbeam-standalone\examples\scenario.txt
 ```
 
-- 直接命令：`room`/`set`/`break`/`place`/`batch`/`stepbuild`/`stepdestroy`/`tick`/`drain`/`query`/`groups`/`verify`/`pause`/`resume`/`save`/`load`/`stress` 等；完整语义（quiescence、暂停、延迟重试、加载/存档）见 [starbeam-standalone/README.md](../../../starbeam-standalone/README.md)。
+- 直接命令：`room`/`set`/`break`/`place`/`batch`/`stepbuild`/`stepdestroy`/`tick`/`drain`/`query`/`groups`/`verify`/`pause`/`resume`/`save`/`load`/`stress` 等；完整语义（quiescence、暂停、延迟重试、加载/存档）见 [starbeam-standalone/README.md](../../../starbeam-standalone/README.zh-CN.md)。
 - standalone 的 `geometries` 覆盖 17 个标准形状（`build_step` / `destroy_batch` / `build_batch` / `verify` / `query` / `toggle_baseline` / `toggle_coalesced` / `archive_save` / `archive_load`）；`bench` 起一个 64³ 小房与 256³ 大房，测直接批、逐块、桥、查询、存档。结果：`starbeam/starbeam-standalone/results/standalone-bench.csv`、`standalone-geometries.csv`。
 
 ---
@@ -823,7 +825,7 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar run starbeam-st
 
 模组通常有一个“最多检查多少个方块”的上限。为了公平，把它调到**刚好能盖住这个房子**：`cap = max(默认上限, N + 4096)`，`N` = 房间内部格数（`dumbbell` 含 9 格插板，即 1,793）。默认值：GC5 1024、Northstar 4096、AdAstra 6000、beyond-oxygen 2048。Northstar 仍每次只处理 128 格、每游戏刻最多 4096 次检查、20 刻冷却（只抬 `maximumSealed`）。
 
-数据来自 2026-12-21 的 [`kernel-mincap-all/REPORT.md`](../kernel-mincap-all/REPORT.md)（`mincap_all.csv`、`mincap_all_runs.csv`、`tables/`、`raw/`）；小形状是 W=2、R=5 的中位，shells 是 JIT 预热后 W=1、R=1；跑在共享机器上，`shell200` 的绝对秒数受同机其他 JVM 影响（±2× 波动）。**这些是模组 port 的独立数据，不是 Starbeam 1.1 引擎数字；不要混口径。**
+数据来自 2026-12-21 的 [`kernel-mincap-all/REPORT.md`](../kernel-mincap-all/REPORT.zh-CN.md)（`mincap_all.csv`、`mincap_all_runs.csv`、`tables/`、`raw/`）；小形状是 W=2、R=5 的中位，shells 是 JIT 预热后 W=1、R=1；跑在共享机器上，`shell200` 的绝对秒数受同机其他 JVM 影响（±2× 波动）。**这些是模组 port 的独立数据，不是 Starbeam 1.1 引擎数字；不要混口径。**
 
 ### 7.2 初始完整检查：全部 17 个形状 × 4 个模组
 
@@ -975,7 +977,7 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar run starbeam-st
 |---|---|
 | 本轮全部动作的完整分位数表（17 官方 + 合成 + 增量 + archive + 压力 + 逐块） | [`bench-round2/ROUND2_TABLES.md`](bench-round2/ROUND2_TABLES.md)（旧基线全表；新引擎对照由 `analyze-round2.py` 追加） |
 | 本轮主报告：口径、几何、动作、逐块、压力、优化引擎 A/B | [`ROUND2_BENCH.md`](ROUND2_BENCH.md) |
-| 逐次耗时/计数器（基线） | [`round2_steps.csv`](round2_steps.csv)（517,100 行）、[`round2_perf.csv`](round2_perf.csv)、[`round2_percentiles.csv`](round2_percentiles.csv) |
+| 逐次耗时/计数器（基线） | [`round2_steps.csv`](round2_steps.csv.gz)（517,100 行）、[`round2_perf.csv`](round2_perf.csv.gz)、[`round2_percentiles.csv`](round2_percentiles.csv) |
 | 最终引擎（`31E58568…`，A+ 修复版）同场景重跑 | `round2_new_{perf,steps,percentiles}.csv`（19:35）；初版 `6B9F58F5` 留档 `round2_new_6b9f58f5_*`；旧基线 `round2_*` |
 | fast-negation 开关对照 | `round2_new_fn_off_{perf,steps,percentiles}.csv` |
 | Path A split 策略 A/B（LEGACY/STREAM/PARALLEL/AUTO） | 仅 engine-opt 对照分支有；**最终引擎无 `SplitStrategy`，未跑/不适用**（`round2_ab_*` 未生成） |
@@ -984,11 +986,11 @@ java -jar starbeam-standalone\target\Starbeam-1.1-standalone.jar run starbeam-st
 | R512 圆环（standalone） | [`../../../starbeam-standalone/results/`](../../../starbeam-standalone/results/)（`r512-extreme.md`、`r512-openworld-extreme.*`、`r512-solidrock-extreme.*`、`r512-extreme.csv`；`standalone-bench.csv`、`standalone-geometries.csv`） |
 | 第一轮 200³ / shell 详细实测（旧摆放，历史） | [`PERF.md`](PERF.md)、[`perf.csv`](perf.csv)、[`bench/V11Bench.java`](bench/V11Bench.java) |
 | 页内空气分布（17 形状） | [`PAGE_TOPOLOGY.md`](PAGE_TOPOLOGY.md)、`page_topology.csv`、`pages.csv` |
-| 模组最小上限全量 | [`../kernel-mincap-all/REPORT.md`](../kernel-mincap-all/REPORT.md)、`mincap_all.csv`、`mincap_all_runs.csv`、`tables/MINCAP_TABLES.md` |
+| 模组最小上限全量 | [`../kernel-mincap-all/REPORT.md`](../kernel-mincap-all/REPORT.zh-CN.md)、`mincap_all.csv`、`mincap_all_runs.csv`、`tables/MINCAP_TABLES.md` |
 | 模组默认/统一 800 万上限（旧，不混用） | [`../kernel-raised/KEY_FINDINGS.md`](../kernel-raised/KEY_FINDINGS.md)、[`../kernel/KEY_FINDINGS.md`](../kernel/KEY_FINDINGS.md)、[`../summary.md`](../summary.md) |
-| Paper 最终版高负载压测（20:08 定稿） | [`stress-live/REPORT.md`](stress-live/REPORT.md)、`stress-live/csv/`、`analysis-output.txt`、`comparison-paper-vs-standalone.csv`、`stress-live/logs/`、`stress-live/scripts/` |
-| Paper 第一轮 live smoke（历史） | [`live-smoke/REPORT.md`](live-smoke/REPORT.md)、`live-smoke/live-results-*.csv`、`live-smoke/comparison-analysis.md` |
-| standalone 源码/说明/结果 | [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.md)、`results/standalone-bench.csv`、`results/standalone-geometries.csv` |
+| Paper 最终版高负载压测（20:08 定稿） | [`stress-live/REPORT.md`](stress-live/REPORT.zh-CN.md)、`stress-live/csv/`、`analysis-output.txt`、`comparison-paper-vs-standalone.csv`、`stress-live/logs/`、`stress-live/scripts/` |
+| Paper 第一轮 live smoke（历史） | [`live-smoke/REPORT.md`](live-smoke/REPORT.zh-CN.md)、`live-smoke/live-results-*.csv`、`live-smoke/comparison-analysis.md` |
+| standalone 源码/说明/结果 | [`../../../starbeam-standalone/README.md`](../../../starbeam-standalone/README.zh-CN.md)、`results/standalone-bench.csv`、`results/standalone-geometries.csv` |
 | 第二轮算法/性能分析 | [`DEGRADATION.md`](DEGRADATION.md)、[`../../../docs/12-round2-algorithms.md`](../../../docs/12-round2-algorithms.md) |
 
 ### 8.2 还没测 / 本轮不做（别把它们当已覆盖）

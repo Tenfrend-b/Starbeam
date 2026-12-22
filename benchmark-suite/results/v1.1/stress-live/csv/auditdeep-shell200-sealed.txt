@@ -1,0 +1,2 @@
+label=shell200-sealed completed=true wallMs=15090 polls=3 statusCallMs[p50=2785 p95=11945 max=11945]
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH

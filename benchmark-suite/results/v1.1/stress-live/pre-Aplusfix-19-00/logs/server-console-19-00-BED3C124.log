@@ -1,0 +1,1087 @@
+Starting org.bukkit.craftbukkit.Main
+System Info: Java 17 (Java HotSpot(TM) 64-Bit Server VM 17.0.9+11-LTS-201) Host: Windows 11 10.0 (amd64)
+Loading libraries, please wait...
+2026-12-21 19:01:25,954 ServerMain WARN Advanced terminal features are not available in this environment
+[19:01:35 INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[19:01:35 INFO]: Found new data pack file/bukkit, loading it automatically
+[19:01:37 ERROR]: No key layers in MapLike[{}]
+[19:01:39 INFO]: Loaded 7 recipes
+[19:01:40 INFO]: Starting minecraft server version 1.20.1
+[19:01:40 INFO]: Loading properties
+[19:01:40 INFO]: This server is running Paper version git-Paper-196 (MC: 1.20.1) (Implementing API version 1.20.1-R0.1-SNAPSHOT) (Git: 773dd72)
+[19:01:41 INFO]: Using 4 threads for Netty based IO
+[19:01:41 INFO]: Server Ping Player Sample Count: 12
+[19:01:41 WARN]: [!] The timings profiler has been enabled but has been scheduled for removal from Paper in the future.
+    We recommend installing the spark profiler as a replacement: https://spark.lucko.me/
+    For more information please visit: https://github.com/PaperMC/Paper/issues/8948
+[19:01:41 INFO]: [ChunkTaskScheduler] Chunk system is using 1 I/O threads, 4 worker threads, and gen parallelism of 4 threads
+[19:01:42 INFO]: Default game type: SURVIVAL
+[19:01:42 INFO]: Generating keypair
+[19:01:42 INFO]: Starting Minecraft server on *:25580
+[19:01:42 INFO]: Using default channel type
+[19:01:42 INFO]: Paper: Using Java compression from Velocity.
+[19:01:42 INFO]: Paper: Using Java cipher from Velocity.
+[19:01:43 INFO]: [Starbeam] Loading server plugin Starbeam v1.1
+[19:01:43 INFO]: [SBStress] Loading server plugin SBStress v1.1.0
+[19:01:43 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[19:01:43 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[19:01:43 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[19:01:43 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[19:01:43 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[19:01:43 INFO]: Preparing level "world"
+[19:01:43 ERROR]: No key layers in MapLike[{}]
+[19:01:44 ERROR]: No key layers in MapLike[{}]
+[19:01:45 INFO]: Preparing start region for dimension minecraft:overworld
+[19:01:45 INFO]: Time elapsed: 55 ms
+[19:01:45 INFO]: Preparing start region for dimension minecraft:the_end
+[19:01:45 INFO]: Time elapsed: 16 ms
+[19:01:45 INFO]: [Starbeam] Enabling Starbeam v1.1
+[19:01:45 INFO]: [Starbeam] Language=en (keys=87; env STARBEAM_LANG overrides config 'language'; files: plugins/Starbeam/lang/)
+[19:01:45 INFO]: [Starbeam] Public API registered: dev.starbeam.paper.api.StarbeamAPI (Bukkit ServicesManager)
+[19:01:45 INFO]: [Starbeam] Starbeam config: language=en world=world origin=(-512,-64,288) scan=(0,80,800) r=96 y=[32,192] test=(100,100,100) policy.mode=barrier-list extraPassable=[] barrierList=[STONE, GLASS] runtime.queueCapacity=1024 runtime.coalesceWindowMs=250
+[19:01:45 INFO]: [Starbeam] CoreProtect not present; using Bukkit event bridge + commands
+[19:01:45 INFO]: [SBStress] Enabling SBStress v1.1.0
+[19:01:46 INFO]: [SBStress] SBStress enabled; api=true world=true dataDir=plugins\SBStress
+[19:01:46 INFO]: Starting remote control listener
+[19:01:46 INFO]: Thread RCON Listener started
+[19:01:46 INFO]: RCON running on 0.0.0.0:25579
+[19:01:46 INFO]: Running delayed init tasks
+[19:01:46 INFO]: Done (5.868s)! For help, type "help"
+[19:01:46 INFO]: Timings Reset
+[19:01:47 INFO]: [Starbeam] Multi-region mode=multi: bindings=1 preload=true preloadOwners=[] bench[unloaded]
+[19:01:48 INFO]: [Starbeam] Baseline ready: scannedBlocks=16056320 barrierCells=0 scanMs=1381 indexMs=41 rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000
+[19:01:48 INFO]: [Starbeam] Runtime started: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[19:01:48 INFO]: [Starbeam] Region bench loaded: [-8..215, -64..255, -8..215] 224x320x224 rev=1 A=0 groups=0 initMs=1416
+[19:01:48 INFO]: [Starbeam] Starbeam ready (attempt 1): mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=1381 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:02:03 INFO]: Thread RCON Client /127.0.0.1 started
+[19:02:03 INFO]: Thread RCON Client /127.0.0.1 started
+[19:02:03 INFO]: [SBStress] SBStress START: bench [box5, box8, box10, box12, box16, box18, box32, hall_x, hall_y, hall_z, sphere9, utube, net4, dumbbell, shell64, shell128, shell200] cycles=6 batchK=256
+[19:02:03 INFO]: [SBStress] SBStress bench start: box5 interior=125 barrier=150 topSkin=25
+[19:02:04 INFO]: [SBStress] SBStress bench shape done: box5
+[19:02:04 INFO]: [SBStress] SBStress bench start: box8 interior=512 barrier=384 topSkin=64
+[19:02:05 INFO]: [SBStress] SBStress bench shape done: box8
+[19:02:05 INFO]: [SBStress] SBStress bench start: box10 interior=1000 barrier=600 topSkin=100
+[19:02:06 INFO]: [SBStress] SBStress bench shape done: box10
+[19:02:06 INFO]: [SBStress] SBStress bench start: box12 interior=1728 barrier=864 topSkin=144
+[19:02:07 INFO]: [SBStress] SBStress bench shape done: box12
+[19:02:07 INFO]: [SBStress] SBStress bench start: box16 interior=4096 barrier=1536 topSkin=256
+[19:02:09 INFO]: [SBStress] SBStress bench shape done: box16
+[19:02:09 INFO]: [SBStress] SBStress bench start: box18 interior=5832 barrier=1944 topSkin=324
+[19:02:10 INFO]: [SBStress] SBStress bench shape done: box18
+[19:02:10 INFO]: [SBStress] SBStress bench start: box32 interior=32768 barrier=6144 topSkin=1024
+[19:02:11 INFO]: [SBStress] SBStress bench shape done: box32
+[19:02:11 INFO]: [SBStress] SBStress bench start: hall_x interior=3087 barrier=1862 topSkin=441
+[19:02:12 INFO]: [SBStress] SBStress bench shape done: hall_x
+[19:02:12 INFO]: [SBStress] SBStress bench start: hall_y interior=3087 barrier=1862 topSkin=49
+[19:02:13 INFO]: [SBStress] SBStress bench shape done: hall_y
+[19:02:13 INFO]: [SBStress] SBStress bench start: hall_z interior=3087 barrier=1862 topSkin=441
+[19:02:14 INFO]: [SBStress] SBStress bench shape done: hall_z
+[19:02:14 INFO]: [SBStress] SBStress bench start: sphere9 interior=3071 barrier=918 topSkin=253
+[19:02:15 INFO]: [SBStress] SBStress bench shape done: sphere9
+[19:02:15 INFO]: [SBStress] SBStress bench start: utube interior=675 barrier=912 topSkin=153
+[19:02:16 INFO]: [SBStress] SBStress bench shape done: utube
+[19:02:16 INFO]: [SBStress] SBStress bench start: net4 interior=2808 barrier=2208 topSkin=504
+[19:02:17 INFO]: [SBStress] SBStress bench shape done: net4
+[19:02:17 INFO]: [SBStress] SBStress bench start: dumbbell interior=1793 barrier=1199 topSkin=275
+[19:02:19 INFO]: [SBStress] SBStress bench shape done: dumbbell
+[19:02:19 INFO]: [SBStress] SBStress bench start: shell64 interior=238328 barrier=23064 topSkin=3844
+[19:02:21 INFO]: [SBStress] SBStress bench shape done: shell64
+[19:02:22 INFO]: [SBStress] SBStress bench start: shell128 interior=2000376 barrier=95256 topSkin=15876
+[19:02:35 WARN]: Can't keep up! Is the server overloaded? Running 6017ms or 120 ticks behind
+[19:02:35 INFO]: [SBStress] SBStress bench shape done: shell128
+[19:02:43 INFO]: [SBStress] SBStress bench start: shell200 interior=7762392 barrier=235224 topSkin=39204
+[19:02:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:02:53 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:02:53 ERROR]: ------------------------------
+[19:02:53 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:02:53 ERROR]: ------------------------------
+[19:02:53 ERROR]: Current Thread: Server thread
+[19:02:53 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:02:53 ERROR]: 	Stack:
+[19:02:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:02:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:02:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:02:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:02:53 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:02:53 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:02:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:02:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:02:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:02:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:02:53 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:02:53 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:02:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:02:53 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:02:53 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:02:53 ERROR]: ------------------------------
+[19:02:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:02:53 ERROR]: ------------------------------
+[19:02:58 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:02:58 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:02:58 ERROR]: ------------------------------
+[19:02:58 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:03:02 ERROR]: ------------------------------
+[19:03:02 ERROR]: Current Thread: Server thread
+[19:03:02 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:03:02 ERROR]: 	Stack:
+[19:03:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:03:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:03:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:03:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:03:02 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:03:02 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:03:02 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:03:02 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:03:02 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:03:02 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:03:02 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:03:02 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:03:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:03:02 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:03:02 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:03:02 ERROR]: ------------------------------
+[19:03:02 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:03:02 ERROR]: ------------------------------
+[19:03:17 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:03:17 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:03:17 ERROR]: ------------------------------
+[19:03:17 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:03:17 ERROR]: ------------------------------
+[19:03:17 ERROR]: Current Thread: Server thread
+[19:03:17 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:03:17 ERROR]: 	Stack:
+[19:03:17 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:03:17 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:03:17 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:03:17 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:03:17 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:03:17 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:03:17 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:03:17 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:03:17 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:03:17 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:03:17 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:03:17 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:03:17 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:03:17 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:03:17 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:03:17 ERROR]: ------------------------------
+[19:03:17 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:03:17 ERROR]: ------------------------------
+[19:03:22 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:03:22 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:03:22 ERROR]: ------------------------------
+[19:03:22 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:03:22 ERROR]: ------------------------------
+[19:03:22 ERROR]: Current Thread: Server thread
+[19:03:22 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:03:22 ERROR]: 	Stack:
+[19:03:22 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:03:22 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:03:22 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:03:22 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:03:22 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:03:22 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:03:22 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:03:22 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:03:22 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:03:22 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:03:22 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:03:22 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:03:22 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:03:22 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:03:22 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:03:22 ERROR]: ------------------------------
+[19:03:22 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:03:22 ERROR]: ------------------------------
+[19:03:27 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:03:27 ERROR]: The server has not responded for 20 seconds! Creating thread dump
+[19:03:27 ERROR]: ------------------------------
+[19:03:27 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:03:27 ERROR]: ------------------------------
+[19:03:27 ERROR]: Current Thread: Server thread
+[19:03:27 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:03:27 ERROR]: 	Stack:
+[19:03:27 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:03:27 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:03:27 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:03:27 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:03:27 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:03:27 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:03:27 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:03:27 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:03:27 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:03:27 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:03:27 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:03:27 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:03:27 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:03:27 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:03:27 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:03:27 ERROR]: ------------------------------
+[19:03:27 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:03:27 ERROR]: ------------------------------
+[19:03:30 WARN]: Can't keep up! Is the server overloaded? Running 23862ms or 477 ticks behind
+[19:03:30 INFO]: [SBStress] SBStress bench shape done: shell200
+[19:03:30 INFO]: [SBStress] SBStress bench done: shapes=17/17 failed=[] elapsedMs=86696 status=RUNNING accepted=289 applied=289 queue=0/1024 batches=289 overloads=0 resyncs=0 lastApplyMs=22728.548 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=758968 duplicates=0 flushes=282 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:03:30 INFO]: [SBStress] SBStress DONE: bench [box5, box8, box10, box12, box16, box18, box32, hall_x, hall_y, hall_z, sphere9, utube, net4, dumbbell, shell64, shell128, shell200] cycles=6 batchK=256 elapsedMs=86787
+[19:03:30 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:03:31 INFO]: [SBStress] SBStress START: step box5 axis=auto mode=wait
+[19:03:31 INFO]: [SBStress] SBStress step box5 build complete ok=true elapsedMs=598
+[19:03:32 INFO]: [SBStress] SBStress step box5 done ok elapsedMs=1192
+[19:03:32 INFO]: [SBStress] SBStress DONE: step box5 axis=auto mode=wait elapsedMs=1215
+[19:03:32 INFO]: [SBStress] SBStress START: step box8 axis=auto mode=wait
+[19:03:33 INFO]: [SBStress] SBStress step box8 build complete ok=true elapsedMs=751
+[19:03:34 INFO]: [SBStress] SBStress step box8 done ok elapsedMs=1499
+[19:03:34 INFO]: [SBStress] SBStress DONE: step box8 axis=auto mode=wait elapsedMs=1544
+[19:03:34 INFO]: [SBStress] SBStress START: step box10 axis=auto mode=wait
+[19:03:35 INFO]: [SBStress] SBStress step box10 build complete ok=true elapsedMs=846
+[19:03:36 INFO]: [SBStress] SBStress step box10 done ok elapsedMs=1696
+[19:03:36 INFO]: [SBStress] SBStress DONE: step box10 axis=auto mode=wait elapsedMs=1718
+[19:03:36 INFO]: [SBStress] SBStress START: step box12 axis=auto mode=wait
+[19:03:37 INFO]: [SBStress] SBStress step box12 build complete ok=true elapsedMs=948
+[19:03:38 INFO]: [SBStress] SBStress step box12 done ok elapsedMs=1898
+[19:03:38 INFO]: [SBStress] SBStress DONE: step box12 axis=auto mode=wait elapsedMs=1942
+[19:03:39 INFO]: [SBStress] SBStress START: step box16 axis=auto mode=wait
+[19:03:40 INFO]: [SBStress] SBStress step box16 build complete ok=true elapsedMs=1149
+[19:03:41 INFO]: [SBStress] SBStress step box16 done ok elapsedMs=2299
+[19:03:41 INFO]: [SBStress] SBStress DONE: step box16 axis=auto mode=wait elapsedMs=2320
+[19:03:41 INFO]: [SBStress] SBStress START: step box18 axis=auto mode=wait
+[19:03:43 INFO]: [SBStress] SBStress step box18 build complete ok=true elapsedMs=1248
+[19:03:44 INFO]: [SBStress] SBStress step box18 done ok elapsedMs=2497
+[19:03:44 INFO]: [SBStress] SBStress DONE: step box18 axis=auto mode=wait elapsedMs=2546
+[19:03:44 INFO]: [SBStress] SBStress START: step box32 axis=auto mode=wait
+[19:03:47 INFO]: [SBStress] SBStress step box32 build complete ok=true elapsedMs=1948
+[19:03:48 INFO]: [SBStress] SBStress step box32 done ok elapsedMs=3896
+[19:03:48 INFO]: [SBStress] SBStress DONE: step box32 axis=auto mode=wait elapsedMs=3971
+[19:03:49 INFO]: [SBStress] SBStress START: step hall_x axis=auto mode=wait
+[19:03:52 INFO]: [SBStress] SBStress step hall_x build complete ok=true elapsedMs=3498
+[19:03:56 INFO]: [SBStress] SBStress step hall_x done ok elapsedMs=6999
+[19:03:56 INFO]: [SBStress] SBStress DONE: step hall_x axis=auto mode=wait elapsedMs=7039
+[19:03:56 INFO]: [SBStress] SBStress START: step hall_y axis=auto mode=wait
+[19:04:00 INFO]: [SBStress] SBStress step hall_y build complete ok=true elapsedMs=3497
+[19:04:03 INFO]: [SBStress] SBStress step hall_y done ok elapsedMs=6997
+[19:04:03 INFO]: [SBStress] SBStress DONE: step hall_y axis=auto mode=wait elapsedMs=7047
+[19:04:04 INFO]: [SBStress] SBStress START: step hall_z axis=auto mode=wait
+[19:04:08 INFO]: [SBStress] SBStress step hall_z build complete ok=true elapsedMs=3496
+[19:04:11 INFO]: [SBStress] SBStress step hall_z done ok elapsedMs=6996
+[19:04:11 INFO]: [SBStress] SBStress DONE: step hall_z axis=auto mode=wait elapsedMs=7054
+[19:04:12 INFO]: [SBStress] SBStress START: step sphere9 axis=auto mode=wait
+[19:04:13 INFO]: [SBStress] SBStress step sphere9 build complete ok=true elapsedMs=1299
+[19:04:14 INFO]: [SBStress] SBStress step sphere9 done ok elapsedMs=2598
+[19:04:14 INFO]: [SBStress] SBStress DONE: step sphere9 axis=auto mode=wait elapsedMs=2616
+[19:04:15 INFO]: [SBStress] SBStress START: step utube axis=auto mode=wait
+[19:04:16 INFO]: [SBStress] SBStress step utube build complete ok=true elapsedMs=1697
+[19:04:18 INFO]: [SBStress] SBStress step utube done ok elapsedMs=3397
+[19:04:18 INFO]: [SBStress] SBStress DONE: step utube axis=auto mode=wait elapsedMs=3439
+[19:04:18 INFO]: [SBStress] SBStress START: step net4 axis=auto mode=wait
+[19:04:21 INFO]: [SBStress] SBStress step net4 build complete ok=true elapsedMs=1999
+[19:04:23 INFO]: [SBStress] SBStress step net4 done ok elapsedMs=3998
+[19:04:23 INFO]: [SBStress] SBStress DONE: step net4 axis=auto mode=wait elapsedMs=4011
+[19:04:23 INFO]: [SBStress] SBStress START: step dumbbell axis=auto mode=wait
+[19:04:25 INFO]: [SBStress] SBStress step dumbbell build complete ok=true elapsedMs=2114
+[19:04:27 INFO]: [SBStress] SBStress step dumbbell done ok elapsedMs=4100
+[19:04:27 INFO]: [SBStress] SBStress DONE: step dumbbell axis=auto mode=wait elapsedMs=4131
+[19:04:27 INFO]: [SBStress] SBStress START: step shell64 axis=auto mode=wait
+[19:04:31 INFO]: [SBStress] SBStress step shell64 build complete ok=true elapsedMs=3696
+[19:04:35 INFO]: [SBStress] SBStress step shell64 done ok elapsedMs=7349
+[19:04:35 INFO]: [SBStress] SBStress DONE: step shell64 axis=auto mode=wait elapsedMs=7506
+[19:04:35 INFO]: [SBStress] SBStress START: step shell128 axis=auto mode=wait
+[19:04:47 INFO]: [SBStress] SBStress step shell128 build complete ok=true elapsedMs=10179
+[19:04:57 INFO]: [SBStress] SBStress step shell128 done ok elapsedMs=20178
+[19:04:57 INFO]: [SBStress] SBStress DONE: step shell128 axis=auto mode=wait elapsedMs=21657
+[19:04:57 INFO]: [SBStress] SBStress START: step shell200 axis=auto mode=wait
+[19:05:32 INFO]: [SBStress] SBStress step shell200 build complete ok=true elapsedMs=27315
+[19:05:58 INFO]: [SBStress] SBStress step shell200 done ok elapsedMs=53465
+[19:05:58 INFO]: [SBStress] SBStress DONE: step shell200 axis=auto mode=wait elapsedMs=61073
+[19:05:59 INFO]: [SBStress] SBStress START: kbatch shell128 ks=[256, 512, 1024, 2048]
+[19:06:06 INFO]: [SBStress] SBStress kbatch shell128 K=256 openWait=42.1147 closeWait=13.6985
+[19:06:06 INFO]: [SBStress] SBStress kbatch shell128 K=512 openWait=26.5644 closeWait=28.3251
+[19:06:07 INFO]: [SBStress] SBStress kbatch shell128 K=1024 openWait=129.0417 closeWait=164.4615
+[19:06:08 INFO]: [SBStress] SBStress kbatch shell128 K=2048 openWait=342.9148 closeWait=446.2633
+[19:06:08 INFO]: [SBStress] SBStress kbatch done shell128 status=RUNNING accepted=1942 applied=1942 queue=0/1024 batches=1942 overloads=0 resyncs=0 lastApplyMs=443.176 A=2000376 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=1613882 duplicates=0 flushes=1935 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:06:08 INFO]: [SBStress] SBStress DONE: kbatch shell128 ks=[256, 512, 1024, 2048] elapsedMs=9085
+[19:06:09 INFO]: Thread RCON Client /127.0.0.1 started
+[19:06:09 INFO]: [SBStress] SBStress START: kbatch shell200 ks=[256, 512, 1024, 2048]
+[19:06:16 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[19:06:23 WARN]: Can't keep up! Is the server overloaded? Running 6024ms or 120 ticks behind
+[19:06:23 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=304.7595 notifyMs=7.7562 waitMs=5813.0153 status=RUNNING accepted=1943 applied=1943 queue=0/1024 batches=1943 overloads=0 resyncs=0 lastApplyMs=5740.461 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=1709138 duplicates=0 flushes=1936 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:06:33 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:06:33 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:06:33 ERROR]: ------------------------------
+[19:06:33 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:06:33 ERROR]: ------------------------------
+[19:06:33 ERROR]: Current Thread: Server thread
+[19:06:33 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:06:33 ERROR]: 	Stack:
+[19:06:33 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:06:33 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:06:33 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:06:33 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:06:33 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:06:33 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:06:33 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:06:33 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:06:33 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:06:33 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:06:33 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:06:33 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:06:33 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:06:33 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:06:33 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:06:33 ERROR]: ------------------------------
+[19:06:33 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:06:33 ERROR]: ------------------------------
+[19:06:37 INFO]: [SBStress] SBStress kbatch shell200 K=256 openWait=100.5772 closeWait=23.1112
+[19:06:37 INFO]: [SBStress] SBStress kbatch shell200 K=512 openWait=68.8946 closeWait=66.5453
+[19:06:37 INFO]: [SBStress] SBStress kbatch shell200 K=1024 openWait=140.4796 closeWait=157.9838
+[19:06:38 INFO]: [SBStress] SBStress kbatch shell200 K=2048 openWait=348.3864 closeWait=444.8874
+[19:06:39 INFO]: [SBStress] SBStress kbatch done shell200 status=RUNNING accepted=1952 applied=1952 queue=0/1024 batches=1952 overloads=0 resyncs=0 lastApplyMs=442.34 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=1952042 duplicates=0 flushes=1945 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:06:39 INFO]: [SBStress] SBStress DONE: kbatch shell200 ks=[256, 512, 1024, 2048] elapsedMs=29493
+[19:06:39 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:06:39 INFO]: Thread RCON Client /127.0.0.1 started
+[19:06:40 INFO]: [SBStress] SBStress START: heavy shell128 90s k=512
+[19:06:40 INFO]: [SBStress] SBStress ensureEmpty: clearing 235224 glass, 0 stone
+[19:06:51 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:06:51 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:06:51 ERROR]: ------------------------------
+[19:06:51 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:06:51 ERROR]: ------------------------------
+[19:06:51 ERROR]: Current Thread: Server thread
+[19:06:51 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:06:51 ERROR]: 	Stack:
+[19:06:51 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:06:51 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:06:51 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:06:51 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:06:51 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:06:51 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:06:51 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:06:51 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:06:51 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:06:51 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:06:51 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:06:51 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:06:51 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:06:51 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:06:51 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:06:51 ERROR]: ------------------------------
+[19:06:51 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:06:51 ERROR]: ------------------------------
+[19:06:54 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=289.0211 notifyMs=7.0180 waitMs=13211.1312 status=RUNNING accepted=1953 applied=1953 queue=0/1024 batches=1953 overloads=0 resyncs=0 lastApplyMs=13127.893 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=2187266 duplicates=0 flushes=1946 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:08:27 INFO]: [SBStress] SBStress heavy done: shape=shell128 seconds=90 k=512 cycles=240 ops=480 openWaitMs[p50=76.8810 p95=182.3455 p99=206.0038 min=30.4317 max=209.6148] closeWaitMs[p50=62.0362 p95=168.1455 p99=182.8425 min=25.4380 max=203.9462] end: status=RUNNING accepted=2434 applied=2434 queue=0/1024 batches=2434 overloads=0 resyncs=0 lastApplyMs=142.92 A=2000376 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=2528282 duplicates=0 flushes=2427 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[19:08:27 INFO]: [SBStress] SBStress DONE: heavy shell128 90s k=512 elapsedMs=107389
+[19:08:27 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:08:28 INFO]: Thread RCON Client /127.0.0.1 started
+[19:08:28 INFO]: [SBStress] SBStress START: heavy shell200 90s k=1024
+[19:08:36 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[19:08:42 WARN]: Can't keep up! Is the server overloaded? Running 5731ms or 114 ticks behind
+[19:08:42 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=223.7308 notifyMs=5.6188 waitMs=5603.2589 status=RUNNING accepted=2435 applied=2435 queue=0/1024 batches=2435 overloads=0 resyncs=0 lastApplyMs=5545.655 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=2623538 duplicates=0 flushes=2428 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:08:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:08:53 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:08:53 ERROR]: ------------------------------
+[19:08:53 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:08:53 ERROR]: ------------------------------
+[19:08:53 ERROR]: Current Thread: Server thread
+[19:08:53 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:08:53 ERROR]: 	Stack:
+[19:08:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:08:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:08:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:08:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:08:53 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:08:53 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:08:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:08:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:08:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:08:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:08:53 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:08:53 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:08:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:08:53 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:08:53 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:08:53 ERROR]: ------------------------------
+[19:08:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:08:53 ERROR]: ------------------------------
+[19:08:58 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:08:58 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:08:58 ERROR]: ------------------------------
+[19:08:58 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:09:01 ERROR]: ------------------------------
+[19:09:01 ERROR]: Current Thread: Server thread
+[19:09:01 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:09:01 ERROR]: 	Stack:
+[19:09:01 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:09:01 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:09:01 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:09:01 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:09:01 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:09:01 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:09:01 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:09:01 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:09:01 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:09:01 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:09:01 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:09:01 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:09:01 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:09:01 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:09:01 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:09:01 ERROR]: ------------------------------
+[19:09:01 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:09:01 ERROR]: ------------------------------
+[19:09:25 WARN]: Can't keep up! Is the server overloaded? Running 12796ms or 255 ticks behind
+[19:10:34 INFO]: [SBStress] SBStress heavy done: shape=shell200 seconds=90 k=1024 cycles=63 ops=126 openWaitMs[p50=568.5251 p95=767.6058 p99=787.2606 min=354.0533 max=787.2606] closeWaitMs[p50=541.9033 p95=708.9918 p99=742.7199 min=324.9291 max=742.7199] end: status=RUNNING accepted=2562 applied=2562 queue=0/1024 batches=2562 overloads=0 resyncs=0 lastApplyMs=541.126 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=2987786 duplicates=0 flushes=2555 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[19:10:34 INFO]: [SBStress] SBStress DONE: heavy shell200 90s k=1024 elapsedMs=125456
+[19:10:34 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:10:34 INFO]: Thread RCON Client /127.0.0.1 started
+[19:10:35 INFO]: [SBStress] SBStress START: flood shell200 180s k=512
+[19:10:42 INFO]: [SBStress] SBStress ensureEmpty: clearing 235224 glass, 0 stone
+[19:10:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:10:53 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:10:53 ERROR]: ------------------------------
+[19:10:53 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:10:53 ERROR]: ------------------------------
+[19:10:53 ERROR]: Current Thread: Server thread
+[19:10:53 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:10:53 ERROR]: 	Stack:
+[19:10:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:10:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:10:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:10:53 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:10:53 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:10:53 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:10:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:10:53 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:10:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:10:53 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:10:53 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:10:53 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:10:53 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:10:53 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:10:53 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:10:53 ERROR]: ------------------------------
+[19:10:53 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:10:53 ERROR]: ------------------------------
+[19:10:58 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:10:58 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:10:58 ERROR]: ------------------------------
+[19:10:58 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:10:58 ERROR]: ------------------------------
+[19:10:58 ERROR]: Current Thread: Server thread
+[19:10:58 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:10:58 ERROR]: 	Stack:
+[19:10:58 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:10:58 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:10:58 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:10:58 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:10:58 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:10:58 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:10:58 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:10:58 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:10:58 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:10:58 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:10:58 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:10:58 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:10:58 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:10:58 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:10:58 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:10:58 ERROR]: ------------------------------
+[19:10:58 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:10:58 ERROR]: ------------------------------
+[19:11:03 WARN]: Can't keep up! Is the server overloaded? Running 20699ms or 413 ticks behind
+[19:11:03 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=777.4474 notifyMs=23.0199 waitMs=19996.1530 status=RUNNING accepted=2563 applied=2563 queue=0/1024 batches=2563 overloads=0 resyncs=0 lastApplyMs=19703.163 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=3223010 duplicates=0 flushes=2556 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:11:14 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:11:14 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:11:14 ERROR]: ------------------------------
+[19:11:14 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:11:14 ERROR]: ------------------------------
+[19:11:14 ERROR]: Current Thread: Server thread
+[19:11:14 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:11:14 ERROR]: 	Stack:
+[19:11:14 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:11:14 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:11:14 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:11:14 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:11:14 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:11:14 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:11:14 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:11:14 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:11:14 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:11:14 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:11:14 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:11:14 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:11:14 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:11:14 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:11:14 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:11:14 ERROR]: ------------------------------
+[19:11:14 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:11:14 ERROR]: ------------------------------
+[19:11:19 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:11:19 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:11:19 ERROR]: ------------------------------
+[19:11:19 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:11:20 ERROR]: ------------------------------
+[19:11:20 ERROR]: Current Thread: Server thread
+[19:11:20 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:11:20 ERROR]: 	Stack:
+[19:11:20 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:11:20 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:11:20 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:11:20 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:11:20 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:11:20 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:11:20 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:11:20 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:11:20 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:11:20 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:11:20 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:11:20 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:11:20 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:11:20 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:11:20 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:11:20 ERROR]: ------------------------------
+[19:11:20 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:11:20 ERROR]: ------------------------------
+[19:11:22 INFO]: [SBStress] SBStress flood baseline built: editMs=184.4697 notifyMs=17.9752 waitMs=17205.0987 ok=true
+[19:13:41 WARN]: Can't keep up! Is the server overloaded? Running 128285ms or 2565 ticks behind
+[19:14:24 INFO]: [SBStress] SBStress flood done: mode=flood shape=shell200 seconds=180 k=512 startTick=9662 endTick=10447 baseline: editMs=184.4697 notifyMs=17.9752 waitMs=17205.0987 air=7762392 pre: status=RUNNING accepted=2564 applied=2564 queue=0/1024 batches=2564 overloads=0 resyncs=0 lastApplyMs=16965.322 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3458234 duplicates=0 flushes=2557 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false atStart: status=RUNNING accepted=2564 applied=2564 queue=0/1024 batches=2564 overloads=0 resyncs=0 lastApplyMs=16965.322 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3458234 duplicates=0 flushes=2557 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false loop: ops=757 edits=387584 loopMs=180206 drainMs=686 drained: status=RUNNING accepted=3320 applied=3320 queue=0/1024 batches=3320 overloads=0 resyncs=0 lastApplyMs=237.19 A=6882084 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3845818 duplicates=0 flushes=3313 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false final: status=RUNNING accepted=3320 applied=3320 queue=0/1024 batches=3320 overloads=0 resyncs=0 lastApplyMs=237.19 A=6882084 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3845818 duplicates=0 flushes=3313 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false oracle: OK expectedA=6882084 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=6882084 observed: verdict=OPEN sealed=false a=true groupSize=6882084 groups=1 
+[19:14:24 INFO]: [SBStress] SBStress DONE: flood shell200 180s k=512 elapsedMs=228872
+[19:14:24 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:14:34 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:14:34 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:14:34 ERROR]: ------------------------------
+[19:14:34 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:14:34 ERROR]: ------------------------------
+[19:14:34 ERROR]: Current Thread: Server thread
+[19:14:34 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: RUNNABLE
+[19:14:34 ERROR]: 	Stack:
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.mixedInsertionSort(DualPivotQuicksort.java:1275)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:940)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1110)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1110)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1110)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1110)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:917)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.Arrays.sort(Arrays.java:137)
+[19:14:34 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.canonicalPartition(SealEngine.java:3281)
+[19:14:34 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.oraclePartition(SealEngine.java:3253)
+[19:14:34 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.auditDeep(RegionService.java:946)
+[19:14:34 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.auditDeep(StarbeamService.java:1071)
+[19:14:34 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:140)
+[19:14:34 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:14:34 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:14:34 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:14:34 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:14:34 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:14:34 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:14:34 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:14:34 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:14:34 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:14:34 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:14:34 ERROR]: ------------------------------
+[19:14:34 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:14:34 ERROR]: ------------------------------
+[19:14:35 INFO]: [SBStress] SBStress START: repair shell200
+[19:14:41 WARN]: Can't keep up! Is the server overloaded? Running 29660ms or 593 ticks behind
+[19:14:45 INFO]: [SBStress] SBStress repair: repair shape=shell200 holes=4446 topSkin=39204 editMs=7.2824 notifyMs=0.4063 waitMs=1827.5401 drained: status=RUNNING accepted=3321 applied=3321 queue=0/1024 batches=3321 overloads=0 resyncs=0 lastApplyMs=1818.316 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3850264 duplicates=0 flushes=3314 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true 
+[19:14:45 INFO]: [SBStress] SBStress DONE: repair shell200 elapsedMs=9876
+[19:14:55 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:14:55 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:14:55 ERROR]: ------------------------------
+[19:14:55 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:14:55 ERROR]: ------------------------------
+[19:14:55 ERROR]: Current Thread: Server thread
+[19:14:55 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: RUNNABLE
+[19:14:55 ERROR]: 	Stack:
+[19:14:55 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1093)
+[19:14:55 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:1109)
+[19:14:55 ERROR]: 		java.base@17.0.9/java.util.DualPivotQuicksort.sort(DualPivotQuicksort.java:917)
+[19:14:55 ERROR]: 		java.base@17.0.9/java.util.Arrays.sort(Arrays.java:137)
+[19:14:55 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.canonicalPartition(SealEngine.java:3281)
+[19:14:55 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.oraclePartition(SealEngine.java:3253)
+[19:14:55 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.auditDeep(RegionService.java:946)
+[19:14:55 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.auditDeep(StarbeamService.java:1071)
+[19:14:55 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:140)
+[19:14:55 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:14:55 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:14:55 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:14:55 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:14:55 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:14:55 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:14:55 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:14:55 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:14:55 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.waitUntilNextTick(MinecraftServer.java:1286)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1174)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:14:55 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:14:55 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:14:55 ERROR]: ------------------------------
+[19:14:55 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:14:55 ERROR]: ------------------------------
+[19:14:56 INFO]: [SBStress] SBStress START: clear
+[19:15:20 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=1041.4612 notifyMs=23.0822 waitMs=22262.3158 status=RUNNING accepted=3322 applied=3322 queue=0/1024 batches=3322 overloads=0 resyncs=0 lastApplyMs=21997.387 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=4085488 duplicates=0 flushes=3315 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false
+[19:15:20 INFO]: [SBStress] SBStress DONE: clear elapsedMs=23612
+[19:15:20 INFO]: Thread RCON Client /127.0.0.1 started
+[19:15:21 INFO]: [SBStress] SBStress START: pauseflood shell200 45s k=256
+[19:15:40 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:15:40 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:15:40 ERROR]: ------------------------------
+[19:15:40 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:15:40 ERROR]: ------------------------------
+[19:15:40 ERROR]: Current Thread: Server thread
+[19:15:40 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:15:40 ERROR]: 	Stack:
+[19:15:40 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:15:40 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:15:40 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:15:40 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:15:40 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:15:40 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:15:40 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:15:40 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:15:40 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:15:40 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:15:40 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:15:40 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:15:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:15:40 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:15:40 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:15:40 ERROR]: ------------------------------
+[19:15:40 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:15:40 ERROR]: ------------------------------
+[19:15:45 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:15:45 ERROR]: The server has not responded for 15 seconds! Creating thread dump
+[19:15:45 ERROR]: ------------------------------
+[19:15:45 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:15:48 ERROR]: ------------------------------
+[19:15:48 ERROR]: Current Thread: Server thread
+[19:15:48 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:15:48 ERROR]: 	Stack:
+[19:15:48 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:15:48 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:15:48 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:15:48 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:15:48 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:15:48 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:15:48 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:15:48 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:15:48 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:15:48 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:15:48 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:15:48 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:15:48 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:15:48 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:15:48 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:15:48 ERROR]: ------------------------------
+[19:15:48 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:15:48 ERROR]: ------------------------------
+[19:15:49 WARN]: Can't keep up! Is the server overloaded? Running 19180ms or 383 ticks behind
+[19:15:50 INFO]: [SBStress] SBStress flood baseline built: editMs=243.2408 notifyMs=15.1802 waitMs=19024.6171 ok=true
+[19:15:50 INFO]: [Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3323 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623
+[19:15:50 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 2048 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3324,applied=3323,queue=0/1024] | windowMs=250 pending=2048 peakPending=235224 enqueued=4323016 duplicates=0 flushes=3317 deferredTicks=773 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=389.5 avgDeferMs=238.8
+[19:16:36 INFO]: [Starbeam] runtime resumed: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3324 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623
+[19:16:39 INFO]: [SBStress] SBStress pauseflood done: mode=pauseflood shape=shell200 seconds=45 k=256 startTick=11841 endTick=12799 baseline: editMs=243.2408 notifyMs=15.1802 waitMs=19024.6171 air=7762392 pre: status=RUNNING accepted=3323 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4320712 duplicates=0 flushes=3316 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false atStart: status=RUNNING accepted=3323 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4320712 duplicates=0 flushes=3316 deferredTicks=757 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=389.5 avgDeferMs=238.8 backlog=false loop: ops=903 edits=231168 loopMs=45006 pausedMid(pauseMidMs=1545): status=RUNNING accepted=3324 applied=3323 queue=0/1024 batches=3323 overloads=0 resyncs=0 lastApplyMs=18801.623 A=7762392 groups=1 quiescent=false pending=39203 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3317 deferredTicks=2565 coalescedSubmits=755 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=389.5 avgDeferMs=238.8 backlog=true drainMs=2532 drained: status=RUNNING accepted=3325 applied=3325 queue=0/1024 batches=3325 overloads=0 resyncs=0 lastApplyMs=2089.742 A=6960492 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3318 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false final: status=RUNNING accepted=3325 applied=3325 queue=0/1024 batches=3325 overloads=0 resyncs=0 lastApplyMs=2089.742 A=6960492 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4360171 duplicates=191709 flushes=3318 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false oracle: OK expectedA=6960492 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=6960492 observed: verdict=OPEN sealed=false a=true groupSize=6960492 groups=1 
+[19:16:39 INFO]: [SBStress] SBStress DONE: pauseflood shell200 45s k=256 elapsedMs=78221
+[19:16:39 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:16:50 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:16:50 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:16:50 ERROR]: ------------------------------
+[19:16:50 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:16:50 ERROR]: ------------------------------
+[19:16:50 ERROR]: Current Thread: Server thread
+[19:16:50 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: RUNNABLE
+[19:16:50 ERROR]: 	Stack:
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.LongSet.contains(LongSet.java:50)
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.canonicalPartition(SealEngine.java:3260)
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.oraclePartition(SealEngine.java:3253)
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.auditDeep(RegionService.java:946)
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.auditDeep(StarbeamService.java:1071)
+[19:16:50 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:140)
+[19:16:50 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:16:50 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:16:50 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:16:50 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:16:50 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:16:50 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:16:50 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:16:50 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:16:50 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1385)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:16:50 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:16:50 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:16:50 ERROR]: ------------------------------
+[19:16:50 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:16:50 ERROR]: ------------------------------
+[19:16:50 WARN]: Can't keep up! Is the server overloaded? Running 10337ms or 206 ticks behind
+[19:16:50 INFO]: [SBStress] SBStress START: repair shell200
+[19:16:59 INFO]: [SBStress] SBStress repair: repair shape=shell200 holes=4050 topSkin=39204 editMs=9.3096 notifyMs=0.5648 waitMs=1662.3786 drained: status=RUNNING accepted=3326 applied=3326 queue=0/1024 batches=3326 overloads=0 resyncs=0 lastApplyMs=1644.062 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4364221 duplicates=191709 flushes=3319 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true 
+[19:16:59 INFO]: [SBStress] SBStress DONE: repair shell200 elapsedMs=9096
+[19:17:09 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:17:09 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:17:09 ERROR]: ------------------------------
+[19:17:09 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:17:09 ERROR]: ------------------------------
+[19:17:09 ERROR]: Current Thread: Server thread
+[19:17:09 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: RUNNABLE
+[19:17:09 ERROR]: 	Stack:
+[19:17:09 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.canonicalPartition(SealEngine.java:3279)
+[19:17:09 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.oraclePartition(SealEngine.java:3253)
+[19:17:09 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.auditDeep(RegionService.java:946)
+[19:17:09 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.auditDeep(StarbeamService.java:1071)
+[19:17:09 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:140)
+[19:17:09 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:17:09 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:17:09 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:17:09 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:17:09 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:17:09 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:17:09 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:17:09 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:17:09 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.waitUntilNextTick(MinecraftServer.java:1286)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1174)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:17:09 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:17:09 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:17:09 ERROR]: ------------------------------
+[19:17:09 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:17:09 ERROR]: ------------------------------
+[19:17:11 INFO]: [SBStress] SBStress START: clear
+[19:17:34 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=860.4918 notifyMs=16.3343 waitMs=22389.0673 status=RUNNING accepted=3327 applied=3327 queue=0/1024 batches=3327 overloads=0 resyncs=0 lastApplyMs=22143.459 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=4599445 duplicates=191709 flushes=3320 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false
+[19:17:34 INFO]: [SBStress] SBStress DONE: clear elapsedMs=23502
+[19:17:35 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:17:43 INFO]: Thread RCON Client /127.0.0.1 started
+[19:17:43 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:18:42 INFO]: Thread RCON Client /127.0.0.1 started
+[19:18:42 INFO]: Thread RCON Client /127.0.0.1 started
+[19:18:43 INFO]: [SBStress] SBStress START: flood shell200 120s k=512
+[19:19:11 INFO]: [SBStress] SBStress flood baseline built: editMs=202.1051 notifyMs=16.9864 waitMs=19382.5539 ok=true
+[19:19:11 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3330,applied=3329,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4840813 duplicates=191709 flushes=3323 deferredTicks=2587 coalescedSubmits=757 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=2 maxDeferMs=46863.3 avgDeferMs=300.4
+[19:19:12 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3331,applied=3330,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4850029 duplicates=191709 flushes=3324 deferredTicks=2622 coalescedSubmits=758 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=3 maxDeferMs=46863.3 avgDeferMs=301.2
+[19:19:16 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3332,applied=3331,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4885869 duplicates=191709 flushes=3325 deferredTicks=2761 coalescedSubmits=759 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=4 maxDeferMs=46863.3 avgDeferMs=305.4
+[19:19:33 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 11264 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3333,applied=3332,queue=0/1024] | windowMs=250 pending=11264 peakPending=235224 enqueued=4933264 duplicates=321466 flushes=3326 deferredTicks=3452 coalescedSubmits=760 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=5 maxDeferMs=46863.3 avgDeferMs=328.0
+[19:19:39 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3334,applied=3333,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4964275 duplicates=351383 flushes=3327 deferredTicks=3689 coalescedSubmits=761 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=6 maxDeferMs=46863.3 avgDeferMs=335.2
+[19:19:43 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3335,applied=3334,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5001139 duplicates=351383 flushes=3328 deferredTicks=3832 coalescedSubmits=762 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=7 maxDeferMs=46863.3 avgDeferMs=339.5
+[19:19:58 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3336,applied=3335,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5040342 duplicates=466292 flushes=3329 deferredTicks=4433 coalescedSubmits=763 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=8 maxDeferMs=46863.3 avgDeferMs=358.7
+[19:19:59 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3337,applied=3336,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5051094 duplicates=466292 flushes=3330 deferredTicks=4474 coalescedSubmits=764 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=9 maxDeferMs=46863.3 avgDeferMs=359.6
+[19:20:03 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3338,applied=3337,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=5090518 duplicates=466292 flushes=3331 deferredTicks=4627 coalescedSubmits=765 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=10 maxDeferMs=46863.3 avgDeferMs=364.1
+[19:20:22 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3339,applied=3338,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5129209 duplicates=625233 flushes=3332 deferredTicks=5398 coalescedSubmits=766 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=11 maxDeferMs=46863.3 avgDeferMs=388.9
+[19:20:39 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3340,applied=3339,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=5168924 duplicates=762158 flushes=3333 deferredTicks=6087 coalescedSubmits=767 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=12 maxDeferMs=46863.3 avgDeferMs=410.8
+[19:20:46 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3341,applied=3340,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5207615 duplicates=797707 flushes=3334 deferredTicks=6376 coalescedSubmits=768 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=13 maxDeferMs=46863.3 avgDeferMs=419.7
+[19:20:48 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3342,applied=3341,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5221951 duplicates=797707 flushes=3335 deferredTicks=6431 coalescedSubmits=769 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=14 maxDeferMs=46863.3 avgDeferMs=420.9
+[19:20:54 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3343,applied=3342,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=5261666 duplicates=819432 flushes=3336 deferredTicks=6670 coalescedSubmits=770 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=15 maxDeferMs=46863.3 avgDeferMs=428.2
+[19:21:01 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3344,applied=3343,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5300357 duplicates=856005 flushes=3337 deferredTicks=6963 coalescedSubmits=771 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=16 maxDeferMs=46863.3 avgDeferMs=437.2
+[19:21:02 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3345,applied=3344,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5313669 duplicates=856005 flushes=3338 deferredTicks=7014 coalescedSubmits=772 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=17 maxDeferMs=46863.3 avgDeferMs=438.3
+[19:21:09 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=3346,applied=3345,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=5352872 duplicates=879266 flushes=3339 deferredTicks=7257 coalescedSubmits=773 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=445.6
+[19:21:25 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:21:25 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:21:25 ERROR]: ------------------------------
+[19:21:25 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:21:25 ERROR]: ------------------------------
+[19:21:25 ERROR]: Current Thread: Server thread
+[19:21:25 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: BLOCKED
+[19:21:25 ERROR]: 	Stack:
+[19:21:25 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.statsLine(SealEngine.java:3332)
+[19:21:25 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.statusLine(RegionService.java:810)
+[19:21:25 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.statusLine(StarbeamService.java:980)
+[19:21:25 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:52)
+[19:21:25 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:21:25 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:21:25 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:21:25 ERROR]: 		org.bukkit.Bukkit.dispatchCommand(Bukkit.java:1063)
+[19:21:25 ERROR]: 		SBStress.jar//stress.SBStressPlugin.lambda$statusSnapshot$13(SBStressPlugin.java:461)
+[19:21:25 ERROR]: 		SBStress.jar//stress.SBStressPlugin$$Lambda$5646/0x000001ae82070638.call(Unknown Source)
+[19:21:25 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.scheduler.CraftFuture.run(CraftFuture.java:88)
+[19:21:25 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.scheduler.CraftScheduler.mainThreadHeartbeat(CraftScheduler.java:480)
+[19:21:25 ERROR]: 		net.minecraft.server.MinecraftServer.tickChildren(MinecraftServer.java:1479)
+[19:21:25 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.tickChildren(DedicatedServer.java:446)
+[19:21:25 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1393)
+[19:21:25 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1170)
+[19:21:25 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:21:25 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:21:25 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:21:25 ERROR]: ------------------------------
+[19:21:25 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:21:25 ERROR]: ------------------------------
+[19:21:26 WARN]: Can't keep up! Is the server overloaded? Running 15137ms or 302 ticks behind
+[19:21:27 INFO]: [SBStress] SBStress flood done: mode=flood shape=shell200 seconds=120 k=512 startTick=15657 endTick=18072 baseline: editMs=202.1051 notifyMs=16.9864 waitMs=19382.5539 air=7762392 pre: status=RUNNING accepted=3328 applied=3328 queue=0/1024 batches=3328 overloads=0 resyncs=0 lastApplyMs=19173.422 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4834669 duplicates=191709 flushes=3321 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false atStart: status=RUNNING accepted=3328 applied=3328 queue=0/1024 batches=3328 overloads=0 resyncs=0 lastApplyMs=19173.422 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4834669 duplicates=191709 flushes=3321 deferredTicks=2566 coalescedSubmits=756 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=46863.3 avgDeferMs=300.5 backlog=false loop: ops=2399 edits=1228288 loopMs=120007 drainMs=15684 drained: status=RUNNING accepted=3347 applied=3347 queue=0/1024 batches=3347 overloads=0 resyncs=0 lastApplyMs=11410.868 A=2573208 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=5375400 duplicates=879266 flushes=3340 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false final: status=RUNNING accepted=3347 applied=3347 queue=0/1024 batches=3347 overloads=0 resyncs=0 lastApplyMs=11410.868 A=2573208 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=5375400 duplicates=879266 flushes=3340 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false oracle: OK expectedA=2573208 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=2573208 observed: verdict=OPEN sealed=false a=true groupSize=2573208 groups=1 
+[19:21:27 INFO]: [SBStress] SBStress DONE: flood shell200 120s k=512 elapsedMs=163794
+[19:21:27 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:21:30 INFO]: [SBStress] SBStress START: repair shell200
+[19:21:52 INFO]: [SBStress] SBStress repair: repair shape=shell200 holes=26208 topSkin=39204 editMs=41.5825 notifyMs=3.2533 waitMs=10678.3134 drained: status=RUNNING accepted=3348 applied=3348 queue=0/1024 batches=3348 overloads=0 resyncs=0 lastApplyMs=10633.43 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=5401608 duplicates=879266 flushes=3341 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true 
+[19:21:52 INFO]: [SBStress] SBStress DONE: repair shell200 elapsedMs=21562
+[19:22:02 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - git-Paper-196 (MC: 1.20.1) ---
+[19:22:02 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[19:22:02 ERROR]: ------------------------------
+[19:22:02 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[19:22:02 ERROR]: ------------------------------
+[19:22:02 ERROR]: Current Thread: Server thread
+[19:22:02 ERROR]: 	PID: 39 | Suspended: false | Native: false | State: RUNNABLE
+[19:22:02 ERROR]: 	Stack:
+[19:22:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.canonicalPartition(SealEngine.java:3279)
+[19:22:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.engine.SealEngine.oraclePartition(SealEngine.java:3253)
+[19:22:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.RegionService.auditDeep(RegionService.java:946)
+[19:22:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamService.auditDeep(StarbeamService.java:1071)
+[19:22:02 ERROR]: 		Starbeam-1.1.jar//dev.starbeam.paper.StarbeamCommand.onCommand(StarbeamCommand.java:140)
+[19:22:02 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[19:22:02 ERROR]: 		org.bukkit.command.SimpleCommandMap.dispatch(SimpleCommandMap.java:155)
+[19:22:02 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchCommand(CraftServer.java:987)
+[19:22:02 ERROR]: 		org.bukkit.craftbukkit.v1_20_R1.CraftServer.dispatchServerCommand(CraftServer.java:972)
+[19:22:02 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.lambda$runCommand$4(DedicatedServer.java:783)
+[19:22:02 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer$$Lambda$5618/0x000001ae81eff640.run(Unknown Source)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.lambda$submitAsync$0(BlockableEventLoop.java:59)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.IAsyncTaskHandler$$Lambda$5619/0x000001ae81eff860.get(Unknown Source)
+[19:22:02 ERROR]: 		java.base@17.0.9/java.util.concurrent.CompletableFuture$AsyncSupply.run(CompletableFuture.java:1768)
+[19:22:02 ERROR]: 		net.minecraft.server.TickTask.run(TickTask.java:18)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.doRunTask(BlockableEventLoop.java:153)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.ReentrantBlockableEventLoop.doRunTask(ReentrantBlockableEventLoop.java:24)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.doRunTask(MinecraftServer.java:1338)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.d(MinecraftServer.java:197)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.pollTask(BlockableEventLoop.java:126)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.pollTaskInternal(MinecraftServer.java:1315)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.pollTask(MinecraftServer.java:1308)
+[19:22:02 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:136)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.waitUntilNextTick(MinecraftServer.java:1286)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1174)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$0(MinecraftServer.java:317)
+[19:22:02 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda$4665/0x000001ae81a2f5d0.run(Unknown Source)
+[19:22:02 ERROR]: 		java.base@17.0.9/java.lang.Thread.run(Thread.java:842)
+[19:22:02 ERROR]: ------------------------------
+[19:22:02 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[19:22:02 ERROR]: ------------------------------
+[19:22:04 INFO]: [SBStress] SBStress START: clear
+[19:22:07 WARN]: Can't keep up! Is the server overloaded? Running 10793ms or 215 ticks behind
+[19:22:29 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=929.1646 notifyMs=23.0677 waitMs=23448.3151 status=RUNNING accepted=3349 applied=3349 queue=0/1024 batches=3349 overloads=0 resyncs=0 lastApplyMs=23092.864 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=5636832 duplicates=879266 flushes=3342 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false
+[19:22:29 INFO]: [SBStress] SBStress DONE: clear elapsedMs=24690
+[19:22:30 INFO]: [SBStress] SBStress START: heavy shell200 60s k=1024
+[19:23:57 INFO]: [SBStress] SBStress heavy done: shape=shell200 seconds=60 k=1024 cycles=40 ops=80 openWaitMs[p50=586.6227 p95=662.8777 p99=682.1808 min=376.5634 max=682.1808] closeWaitMs[p50=528.1918 p95=631.9415 p99=648.5797 min=338.6841 max=648.5797] end: status=RUNNING accepted=3430 applied=3430 queue=0/1024 batches=3430 overloads=0 resyncs=0 lastApplyMs=420.089 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=5953976 duplicates=879266 flushes=3423 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false 
+[19:23:57 INFO]: [SBStress] SBStress DONE: heavy shell200 60s k=1024 elapsedMs=87181
+[19:23:57 INFO]: Thread RCON Client /127.0.0.1 shutting down

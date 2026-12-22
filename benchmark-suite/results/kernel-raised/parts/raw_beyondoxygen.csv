@@ -1,0 +1,259 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+beyondoxygen,box5,baseline,,main,1,0,0,0,0.691100,1,1,0,,,124,1,bake,bake ok: newBlocks=124 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box5,baseline,,main,2,0,0,0,0.843500,1,1,0,,,124,1,bake,bake ok: newBlocks=124 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box5,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,124,0,idle,
+beyondoxygen,box5,batch_same_class,K=64,settle,1,1,2,0,0.396500,1,1,0,,,124,1,bake,bake ok: newBlocks=124 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box10,baseline,,main,1,0,0,0,2.577300,1,1,0,,,999,1,bake,bake ok: newBlocks=999 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box10,baseline,,main,2,0,0,0,2.829900,1,1,0,,,999,1,bake,bake ok: newBlocks=999 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box10,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,999,0,idle,
+beyondoxygen,box10,batch_same_class,K=64,settle,1,1,2,0,1.031000,1,1,0,,,999,1,bake,bake ok: newBlocks=999 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box16,baseline,,main,1,0,0,0,1.171600,1,1,0,,,4095,1,bake,bake ok: newBlocks=4095 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box16,baseline,,main,2,0,0,0,2.393400,1,1,0,,,4095,1,bake,bake ok: newBlocks=4095 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box16,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,4095,0,idle,
+beyondoxygen,box16,batch_same_class,K=64,settle,1,1,2,0,1.877800,1,1,0,,,4095,1,bake,bake ok: newBlocks=4095 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box18,baseline,,main,1,0,0,0,2.235100,1,1,0,,,5831,1,bake,bake ok: newBlocks=5831 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box18,baseline,,main,2,0,0,0,2.352700,1,1,0,,,5831,1,bake,bake ok: newBlocks=5831 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box18,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,5831,0,idle,
+beyondoxygen,box18,batch_same_class,K=64,settle,1,1,2,0,1.960200,1,1,0,,,5831,1,bake,bake ok: newBlocks=5831 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box32,baseline,,main,1,0,0,0,61.443900,1,1,0,,,32767,1,bake,bake ok: newBlocks=32767 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box32,baseline,,main,2,0,0,0,12.498600,1,1,0,,,32767,1,bake,bake ok: newBlocks=32767 (< LIMIT 8000000); hermetic=true
+beyondoxygen,box32,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,32767,0,idle,
+beyondoxygen,box32,batch_same_class,K=64,settle,1,1,2,0,7.619000,1,1,0,,,32767,1,bake,bake ok: newBlocks=32767 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell64,baseline,,main,1,0,0,0,247.993700,1,1,0,,,238327,1,bake,bake ok: newBlocks=238327 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell64,baseline,,main,2,0,0,0,251.064200,1,1,0,,,238327,1,bake,bake ok: newBlocks=238327 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell64,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,238327,0,idle,
+beyondoxygen,shell64,batch_same_class,K=64,settle,1,1,2,0,418.691300,1,1,0,,,238327,1,bake,bake ok: newBlocks=238327 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell128,baseline,,main,1,0,0,0,8985.708300,1,1,0,,,2000375,1,bake,bake ok: newBlocks=2000375 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell128,baseline,,main,2,0,0,0,8379.011100,1,1,0,,,2000375,1,bake,bake ok: newBlocks=2000375 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell128,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,2000375,0,idle,
+beyondoxygen,shell128,batch_same_class,K=64,settle,1,1,2,0,10710.573100,1,1,0,,,2000375,1,bake,bake ok: newBlocks=2000375 (< LIMIT 8000000); hermetic=true
+beyondoxygen,shell200,baseline,,main,1,0,0,0,72522.250000,1,1,0,,,7762391,1,bake,bake ok: newBlocks=7762391 (< LIMIT 8000000); hermetic=true
+beyondoxygen,net4,baseline,,main,1,0,0,0,0.761600,1,1,0,,,2807,1,bake,bake ok: newBlocks=2807 (< LIMIT 8000000); hermetic=true
+beyondoxygen,net4,baseline,,main,2,0,0,0,1.001700,1,1,0,,,2807,1,bake,bake ok: newBlocks=2807 (< LIMIT 8000000); hermetic=true
+beyondoxygen,net4,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,2807,0,idle,
+beyondoxygen,net4,batch_same_class,K=64,settle,1,1,2,0,0.808500,1,1,0,,,2807,1,bake,bake ok: newBlocks=2807 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,baseline,,main,1,0,0,0,0.306900,1,1,0,,,891,1,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,baseline,,main,2,0,0,0,0.140400,1,1,0,,,891,1,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,idle_1s,,main,1,0,1,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,1,2,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,2,3,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,3,4,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,4,5,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,5,6,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,6,7,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,7,8,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,8,9,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,9,10,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,10,11,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,11,12,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,12,13,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,13,14,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,14,15,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,15,16,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,16,17,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,17,18,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,18,19,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,idle_1s,,main,1,19,20,0,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,batch_same_class,K=64,main,1,0,1,64,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,batch_same_class,K=64,settle,1,1,2,0,0.148500,1,1,0,,,891,1,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,0,1,9,0.000000,1,1,0,,,891,0,idle,
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,1,2,9,0.273100,1,1,0,,,1792,1,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,2,3,9,0.131800,1,1,0,,,891,2,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,3,4,9,0.233600,1,1,0,,,1792,3,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,4,5,9,0.124500,1,1,0,,,891,4,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,5,6,9,0.253200,1,1,0,,,1792,5,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,6,7,9,0.148600,1,1,0,,,891,6,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,7,8,9,0.533700,1,1,0,,,1792,7,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,8,9,9,0.312200,1,1,0,,,891,8,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,9,10,9,0.234100,1,1,0,,,1792,9,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,10,11,9,0.128500,1,1,0,,,891,10,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,11,12,9,0.210500,1,1,0,,,1792,11,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,12,13,9,0.105000,1,1,0,,,891,12,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,13,14,9,0.196300,1,1,0,,,1792,13,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,14,15,9,0.103400,1,1,0,,,891,14,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,15,16,9,0.192200,1,1,0,,,1792,15,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,16,17,9,0.102000,1,1,0,,,891,16,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,17,18,9,0.193200,1,1,0,,,1792,17,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,18,19,9,0.099000,1,1,0,,,891,18,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,19,20,9,0.192400,1,1,0,,,1792,19,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,20,21,9,0.098900,1,1,0,,,891,20,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,21,22,9,0.277400,1,1,0,,,1792,21,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,22,23,9,0.210900,1,1,0,,,891,22,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,23,24,9,0.417900,1,1,0,,,1792,23,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,24,25,9,0.206900,1,1,0,,,891,24,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,25,26,9,0.392800,1,1,0,,,1792,25,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,26,27,9,0.205100,1,1,0,,,891,26,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,27,28,9,0.394000,1,1,0,,,1792,27,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,28,29,9,0.224600,1,1,0,,,891,28,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,29,30,9,0.389600,1,1,0,,,1792,29,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,30,31,9,0.210700,1,1,0,,,891,30,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,31,32,9,0.410000,1,1,0,,,1792,31,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,32,33,9,0.109300,1,1,0,,,891,32,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,33,34,9,0.203700,1,1,0,,,1792,33,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,34,35,9,0.164400,1,1,0,,,891,34,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,35,36,9,0.241100,1,1,0,,,1792,35,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,36,37,9,0.112500,1,1,0,,,891,36,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,37,38,9,0.217900,1,1,0,,,1792,37,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,38,39,9,0.112400,1,1,0,,,891,38,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,main,1,39,40,9,0.192900,1,1,0,,,1792,39,bake,bake ok: newBlocks=1792 (< LIMIT 8000000); hermetic=true
+beyondoxygen,dumbbell,dumbbell_plug,20cycles,settle,1,40,41,0,0.102100,1,1,0,,,891,40,bake,bake ok: newBlocks=891 (< LIMIT 8000000); hermetic=true

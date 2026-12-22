@@ -1,7 +1,9 @@
+**简体中文** | [English](12-round2-algorithms.en.md)
+
 # 12 · Starbeam 1.1 第二轮：路径 A / 路径 B / 混合方案与快否定
 
 > 版本仍是 **1.1**。本文记录 2026-12-21 第二轮（Round 2）对 1.1 引擎的三条优化路线、最终取舍、动态策略与实测。
-> 配套：[`10-v1.1-architecture.md`](10-v1.1-architecture.md)（第一轮架构）、[`../benchmarks/README.md`](../benchmarks/README.md)、[`../benchmark-suite/results/v1.1/ROUND2_BENCH.md`](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)（A/B 数字与全量分位）、[`../benchmark-suite/results/v1.1/DEGRADATION.md`](../benchmark-suite/results/v1.1/DEGRADATION.md)（剩余成本）。
+> 配套：[`10-v1.1-architecture.md`](10-v1.1-architecture.md)（第一轮架构）、[`../benchmarks/README.md`](../benchmarks/README.zh-CN.md)、[`../benchmark-suite/results/v1.1/ROUND2_BENCH.md`](../benchmark-suite/results/v1.1/ROUND2_BENCH.md)（A/B 数字与全量分位）、[`../benchmark-suite/results/v1.1/DEGRADATION.md`](../benchmark-suite/results/v1.1/DEGRADATION.md)（剩余成本）。
 
 ## 0. 一页结论
 

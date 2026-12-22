@@ -1,3 +1,5 @@
+**简体中文** | [English](GUIDE.en.md)
+
 # Starbeam 星芒气密引擎 · 使用指南
 
 **版本 1.1**，2026-12-21。运行环境为 Paper 1.20.1 与 Java 17。Starbeam 用“星图 + 空气群”实时回答**这个位置的空气是否被完全封闭**；它按世界坐标区域管理独立星图，支持空岛按岛分图、自定义屏障列表、外部插件接管分类、群可视化、审计与逐次性能追踪。
@@ -259,7 +261,7 @@ diagnostics:
 - 对目标玩家的每次 `BlockPlaceEvent` 与 `BlockBreakEvent` 记录：`op=PLACE/BREAK`、坐标、材质、`sync_ms`、`engine_ms`、`batchToggles`、A、groups、批次类型，以及引擎计数器 `splits`、`merges`、`floodRuns`、`floodVisitedCells`、`floodVisitedPages`、`pagesRebuilt`、`bDirtyGroups`、`fastNegated`、`fastNegationMisses`、`owner*`、`scanNanos`、`mutateNanos` 等。`sync_ms` 是主线程分类、比较与提交的时间，包含追踪与日志开销；`engine_ms` 是 worker 中 `BatchResult.nanos` 按本批 tracked 变更均摊后的时间。同类替换的引擎耗时为 0。
 - 命令：`/starbeam perf report` 显示滚动 p50/p90/p95/p99/max、均值、慢点计数与最慢 8 条；`/starbeam perf csv` 写 `plugins/Starbeam/perf/placements-<player>.csv`；另有 `reset`、`on|off`、`track <player>`。
 - 追踪与 `debug.log-batches` 都会增加主线程开销。评估线上性能时先关闭日志与追踪，或分别测量。
-- 实机记录：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。引擎侧数据见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。
+- 实机记录：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)，最终数字以该报告为准。引擎侧数据见 [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)。
 
 ### 接管模式
 
@@ -323,7 +325,7 @@ java -jar dist\Starbeam-1.1-standalone.jar run starbeam-standalone\examples\scen
 ```
 
 - `smoke` 运行内置自检；`bench` 测小房与大房；`geometries` 运行 17 个标准几何；`extreme` 运行 R512 圆环，仅在 standalone 提供；`serve` 进入交互场景壳；`run` 执行脚本。
-- R512 圆环：1024³ 域、外半径 512、中心线 495、截面 16、A=2,506,256。open-world 薄壳基线端到端 1,216 ms，solid-rock 对照 38,153 ms；两处截面切断 269.2 ms，还原 28.4 ms。详见 [starbeam-standalone/README.md](starbeam-standalone/README.md) 与 `starbeam-standalone/results/r512-*.md`。
+- R512 圆环：1024³ 域、外半径 512、中心线 495、截面 16、A=2,506,256。open-world 薄壳基线端到端 1,216 ms，solid-rock 对照 38,153 ms；两处截面切断 269.2 ms，还原 28.4 ms。详见 [starbeam-standalone/README.md](starbeam-standalone/README.zh-CN.md) 与 `starbeam-standalone/results/r512-*.md`。
 - 17 形状 `build_batch` 端到端：`shell64` 1,268 ms、`shell128` 3,550 ms、`shell200` 13,483 ms。这些数字与 Paper 实机、引擎探针不是同一口径。
 
 ---
@@ -446,7 +448,7 @@ boolean takeover = starbeam.isTakeoverMode();
 
 ### 模块、构建与测试
 
-仓库共 7 个 Maven 模块：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`。
+仓库共 8 个 Maven 模块：`starbeam-core`、`starbeam-seal`、`starbeam-reference`、`starbeam-engine`、`starbeam-bridge`、`starbeam-standalone`、`starbeam-paper`、`starbeam-platform`。
 
 ```powershell
 mvn -o test                          # 213 tests：core 9 + reference 12 + engine 107 + bridge 20 + standalone 20 + paper 12 + platform 33
@@ -474,8 +476,8 @@ java -jar dist\Starbeam-1.1-standalone.jar extreme
 - 最新速查：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)；完整报告：[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)；场景：[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)；边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。
 - 第一轮引擎数据保留在 [PERF.md](benchmark-suite/results/v1.1/PERF.md)；其摆放与第二轮不同，两者绝对数不可直接相减。第二轮官方摆放为 `Geometry.java` 口径，`shell200` 使用 208³ 域、2,197 页。几何探针见 [PAGE_TOPOLOGY.md](benchmark-suite/results/v1.1/PAGE_TOPOLOGY.md)。
 - 第二轮全量：247.9 s，21,066 行性能记录，517,100 个逐块步骤，3,753 个 checkpoint；`verify()` 833 次全部通过，引擎 oracle 138 次全部一致，独立 oracle 3,746 次全部一致，0 failure。
-- Paper 实机：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md)，最终数字以该报告为准。
-- 模组最小上限矩阵见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.md)。模组整房首扫与 Starbeam 单次编辑不是同一段程序，只作量级对照。
+- Paper 实机：第一轮 smoke 见 [live-smoke/REPORT.md](benchmark-suite/results/v1.1/live-smoke/REPORT.zh-CN.md)；第二轮高负载压测见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)，最终数字以该报告为准。
+- 模组最小上限矩阵见 [kernel-mincap-all/REPORT.md](benchmark-suite/results/kernel-mincap-all/REPORT.zh-CN.md)。模组整房首扫与 Starbeam 单次编辑不是同一段程序，只作量级对照。
 
 ### 文档与维护入口
 
@@ -487,10 +489,10 @@ java -jar dist\Starbeam-1.1-standalone.jar extreme
 | 为什么快与成本边界 | [docs/starbeam-performance-origins.md](docs/starbeam-performance-origins.md) |
 | 迁移、兼容与未覆盖项 | [docs/11-v1.1-migration-and-plan.md](docs/11-v1.1-migration-and-plan.md) |
 | 实现记录、不变量、维护与发版 | [IMPLEMENTATION.md](IMPLEMENTATION.md)、[MAINTAINING.md](MAINTAINING.md) |
-| 版本变更与升级提示 | [CHANGELOG.md](CHANGELOG.md) |
+| 版本变更与升级提示 | [CHANGELOG.md](CHANGELOG.zh-CN.md) |
 | 模组源码审计 | [docs/space-mod-algorithm-audit.md](docs/space-mod-algorithm-audit.md) |
-| 1.0 时期历史记录 | [SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)、[benchmarks/](benchmarks/README.md) |
-| 贡献、安全、第三方许可 | [CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| 1.0 时期历史记录 | [SHAPE_BENCH.md](SHAPE_BENCH.md)、[GLASS_HOUSE_AUDIT.md](GLASS_HOUSE_AUDIT.md)、[benchmarks/](benchmarks/README.zh-CN.md) |
+| 贡献、安全、第三方许可 | [CONTRIBUTING.md](CONTRIBUTING.zh-CN.md)、[SECURITY.md](SECURITY.zh-CN.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.zh-CN.md) |
 | 产品首页 | [README.md](README.md) |
 
 修改 `SealEngine`、`PageBlocks`、`AIndex` 或 `PageTopology` 前，先读 [MAINTAINING.md](MAINTAINING.md) 的不变量与模块地图，并用 `verify()`、`oraclePartition()`、独立 oracle 与最终基准守住正确性与性能。功能改动按“配置与策略身份 → 区域与加载 → 事件与合并 → 归档 → 命令与 API → 三语 → 文档与 CHANGELOG”落地。

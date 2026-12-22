@@ -1,0 +1,24 @@
+engine,geometry,scenario,param,reason
+adastra,box5,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box5,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box10,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box10,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box16,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box16,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box18,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box18,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box32,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,box32,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell64,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell64,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell128,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell128,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell200,baseline,,"NOTE baseline only, W=0/R=1 (one 38-65 s pass; warmup skipped for budget)"
+adastra,shell200,idle_1s,,shell200 adastra non-baseline skipped: one full pass costs ~38.5 s; budget 20-30 min. baseline measured.
+adastra,shell200,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell200,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,shell200,batch_same_class,K=64,shell200 adastra non-baseline skipped: one full pass costs ~38.5 s; budget 20-30 min. baseline measured.
+adastra,net4,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,net4,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,dumbbell,toggle_1,,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.
+adastra,dumbbell,batch_wall,K=256,leaky top-skin edit under relaxed cap: mods flood infinite exterior up to 8M cells; one leak FloodFill ~38.5 s; infeasible within budget. Single full-pass anchor = shell200 baseline.

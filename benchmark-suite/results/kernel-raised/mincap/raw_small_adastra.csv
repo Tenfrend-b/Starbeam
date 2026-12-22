@@ -1,0 +1,7 @@
+engine,geometry,scenario,param,phase,run,tick,global_tick,edits,compute_ms,sealed,completed,leak,a_cells,groups,cells,rounds,work,note
+adastra,box10,baseline,,main,1,0,0,0,1.690900,0,1,,,,1000,1,scan,queue exhausted; filled=1000 (< limit 6000); no sealed verdict
+adastra,box10,baseline,,main,2,0,0,0,0.783100,0,1,,,,1000,1,scan,queue exhausted; filled=1000 (< limit 6000); no sealed verdict
+adastra,box16,baseline,,main,1,0,0,0,1.633600,0,1,,,,4096,1,scan,queue exhausted; filled=4096 (< limit 8192); no sealed verdict
+adastra,box16,baseline,,main,2,0,0,0,0.723600,0,1,,,,4096,1,scan,queue exhausted; filled=4096 (< limit 8192); no sealed verdict
+adastra,net4,baseline,,main,1,0,0,0,1.377800,0,1,,,,2808,1,scan,queue exhausted; filled=2808 (< limit 6904); no sealed verdict
+adastra,net4,baseline,,main,2,0,0,0,1.042200,0,1,,,,2808,1,scan,queue exhausted; filled=2808 (< limit 6904); no sealed verdict

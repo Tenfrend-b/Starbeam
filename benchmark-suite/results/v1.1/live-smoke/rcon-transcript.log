@@ -1,0 +1,2100 @@
+>>> [13:13:50] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=3137 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBuild=-
+
+>>> [13:13:50] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=0,applied=0,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+
+>>> [13:13:50] starbeam help
+[Starbeam] Starbeam commands (players normally need none; admins use these for deployment checks, troubleshooting and tests):
+[Starbeam] /starbeam status | groups [limit] | at <x> <y> <z>
+[Starbeam] /starbeam set <x> <y> <z> <material> | break <x> <y> <z>
+[Starbeam] /starbeam build <room5|room9|two|s1|clear> | selftest
+[Starbeam] /starbeam audit | auditdeep | reload
+[Starbeam] /starbeam save | archivecheck | archiveload
+[Starbeam] /starbeam sbm-save | sbm-verify | sbm-load | sbm-info
+[Starbeam] /starbeam regions | region list|info|load|unload|reload|loadall|unloadall|create|remove ...
+[Starbeam] /starbeam oracle [status|stats|demo on|demo off|clear]  (takeover mode; demo: only STONE is BARRIER)
+[Starbeam] /starbeam notify <x> <y> <z>  (diagnostic: enqueue an already changed block through the event bridge; coalesced/retried while the worker is busy)
+[Starbeam] /starbeam perf [report|csv|reset|on|off|track <player>]  (per-placement/break performance tracker)
+[Starbeam] /starbeam viz [radius] [seconds] [ghost] | viz stop  (white END_ROD at A block centres, refreshed every 3s; red = ghost air)
+[Starbeam] /starbeam glass [radius] | glass <x> <y> <z> [radius]  (independent flood-fill audit of a glass house vs A groups)
+[Starbeam] /starbeam api [x y z]  (verifies the public StarbeamAPI service)
+[Starbeam] /starbeam island | bench [side] [cycles]
+
+>>> [13:13:50] starbeam regions
+[Starbeam] mode=multi regions=1 preload=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+[Starbeam] bench LOADED bounds=[-8..215, -64..255, -8..215] 224x320x224 rev=0 accepted=0 queue=0/1024 quiescent=true epoch=1 A=0 groups=0 status=RUNNING
+
+>>> [13:13:54] starbeam selftest
+[Starbeam] Starbeam in-world self-test at 0,160,800 (baseline A=0 groups=0; test-area delta assertions)
+[Starbeam] -- clean
+[Starbeam]   PASS clean area has no test-area A/groups
+[Starbeam] -- room5
+[Starbeam]   FAIL room5: java.lang.AssertionError: 5^3 room: A=0 expected baseline 0 + 27
+[Starbeam] -- room5-break-wall
+[Starbeam]   FAIL room5-break-wall: java.lang.AssertionError: 5^3 room with wall hole: A=0 expected baseline 0 + 24
+[Starbeam] -- room5-repair
+[Starbeam]   FAIL room5-repair: java.lang.AssertionError: repaired room: A=0 expected baseline 0 + 27
+[Starbeam] -- two-rooms
+[Starbeam]   FAIL two-rooms: java.lang.AssertionError: two rooms: A=0 expected baseline 0 + 18
+[Starbeam] -- two-rooms-door
+[Starbeam]   FAIL two-rooms-door: java.lang.AssertionError: door opening: A=0 expected baseline 0 + 19
+[Starbeam] -- s1-open
+[Starbeam]   FAIL s1-open: java.lang.AssertionError: S1 six distant barriers: A=0 expected baseline 0 + 1
+[Starbeam] -- cleanup
+[Starbeam]   PASS cleanup: A=0
+[Starbeam] SELFTEST FAIL passed=2 failed=6
+
+>>> [13:13:54] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:13:54] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=3137 lastBatchAt=2026-12-21T05:13:54.310Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=0 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.000
+[Starbeam] lastBuild=-
+
+>>> [13:14:20] stop
+Stopping the server
+
+>>> [13:15:07] starbeam selftest
+[Starbeam] Starbeam in-world self-test at 100,100,100 (baseline A=0 groups=0; test-area delta assertions)
+[Starbeam] -- clean
+[Starbeam]   PASS clean area has no test-area A/groups
+[Starbeam] -- room5
+[Starbeam]   FAIL room5: java.lang.AssertionError: 5^3 room: A=0 expected baseline 0 + 27
+[Starbeam] -- room5-break-wall
+[Starbeam]   FAIL room5-break-wall: java.lang.AssertionError: 5^3 room with wall hole: A=0 expected baseline 0 + 24
+[Starbeam] -- room5-repair
+[Starbeam]   FAIL room5-repair: java.lang.AssertionError: repaired room: A=0 expected baseline 0 + 27
+[Starbeam] -- two-rooms
+[Starbeam]   FAIL two-rooms: java.lang.AssertionError: two rooms: A=0 expected baseline 0 + 18
+[Starbeam] -- two-rooms-door
+[Starbeam]   FAIL two-rooms-door: java.lang.AssertionError: door opening: A=0 expected baseline 0 + 19
+[Starbeam] -- s1-open
+[Starbeam]   FAIL s1-open: java.lang.AssertionError: S1 six distant barriers: A=0 expected baseline 0 + 1
+[Starbeam] -- cleanup
+[Starbeam]   PASS cleanup: A=0
+[Starbeam] SELFTEST FAIL passed=2 failed=6
+
+>>> [13:15:07] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:15:07] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=5621 lastBatchAt=2026-12-21T05:15:07.914Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=0 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.000
+[Starbeam] lastBuild=-
+
+>>> [13:15:54] starbeam build room5
+[Starbeam] build room5 at 100,100,100 -> toggles=0 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.000
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:15:54] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=5621 lastBatchAt=2026-12-21T05:15:54.316Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=0 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.000
+[Starbeam] lastBuild=room5
+
+>>> [13:15:54] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:15:54] starbeam at 100 100 100
+[Starbeam] query=Current(OPEN,reason=NOT_STAR_CLOSED) rev=0 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=false columnHitMask=0 direc=- allSixHit=false
+[Starbeam] groupsTouching=none (not adjacent to any A group)
+
+>>> [13:15:54] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:16:32] sbbench run box10,box16,net4,shell64,box5
+SBBench started: box10,box16,net4,shell64,box5
+
+>>> [13:16:49] sbbench run shell128
+SBBench started: shell128
+
+>>> [13:17:24] starbeam set 98 98 98 GLASS
+[Starbeam] set GLASS at 98,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.025
+
+>>> [13:17:24] starbeam set 98 98 99 GLASS
+[Starbeam] set GLASS at 98,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.045
+
+>>> [13:17:24] starbeam set 98 98 100 GLASS
+[Starbeam] set GLASS at 98,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.024
+
+>>> [13:17:24] starbeam set 98 98 101 GLASS
+[Starbeam] set GLASS at 98,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.029
+
+>>> [13:17:24] starbeam set 98 98 102 GLASS
+[Starbeam] set GLASS at 98,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.027
+
+>>> [13:17:24] starbeam set 99 98 98 GLASS
+[Starbeam] set GLASS at 99,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.031
+
+>>> [13:17:24] starbeam set 99 98 99 GLASS
+[Starbeam] set GLASS at 99,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.029
+
+>>> [13:17:24] starbeam set 99 98 100 GLASS
+[Starbeam] set GLASS at 99,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.046
+
+>>> [13:17:24] starbeam set 99 98 101 GLASS
+[Starbeam] set GLASS at 99,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.026
+
+>>> [13:17:24] starbeam set 99 98 102 GLASS
+[Starbeam] set GLASS at 99,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.064
+
+>>> [13:17:24] starbeam set 100 98 98 GLASS
+[Starbeam] set GLASS at 100,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.041
+
+>>> [13:17:24] starbeam set 100 98 99 GLASS
+[Starbeam] set GLASS at 100,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.026
+
+>>> [13:17:24] starbeam set 100 98 100 GLASS
+[Starbeam] set GLASS at 100,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.022
+
+>>> [13:17:24] starbeam set 100 98 101 GLASS
+[Starbeam] set GLASS at 100,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.023
+
+>>> [13:17:24] starbeam set 100 98 102 GLASS
+[Starbeam] set GLASS at 100,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 101 98 98 GLASS
+[Starbeam] set GLASS at 101,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.028
+
+>>> [13:17:24] starbeam set 101 98 99 GLASS
+[Starbeam] set GLASS at 101,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.020
+
+>>> [13:17:24] starbeam set 101 98 100 GLASS
+[Starbeam] set GLASS at 101,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.021
+
+>>> [13:17:24] starbeam set 101 98 101 GLASS
+[Starbeam] set GLASS at 101,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 101 98 102 GLASS
+[Starbeam] set GLASS at 101,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 102 98 98 GLASS
+[Starbeam] set GLASS at 102,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 102 98 99 GLASS
+[Starbeam] set GLASS at 102,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.016
+
+>>> [13:17:24] starbeam set 102 98 100 GLASS
+[Starbeam] set GLASS at 102,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 102 98 101 GLASS
+[Starbeam] set GLASS at 102,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.046
+
+>>> [13:17:24] starbeam set 102 98 102 GLASS
+[Starbeam] set GLASS at 102,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 98 99 98 GLASS
+[Starbeam] set GLASS at 98,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.043
+
+>>> [13:17:24] starbeam set 98 99 99 GLASS
+[Starbeam] set GLASS at 98,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.016
+
+>>> [13:17:24] starbeam set 98 99 100 GLASS
+[Starbeam] set GLASS at 98,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 98 99 101 GLASS
+[Starbeam] set GLASS at 98,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 98 99 102 GLASS
+[Starbeam] set GLASS at 98,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 99 99 98 GLASS
+[Starbeam] set GLASS at 99,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 99 99 102 GLASS
+[Starbeam] set GLASS at 99,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 100 99 98 GLASS
+[Starbeam] set GLASS at 100,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.030
+
+>>> [13:17:24] starbeam set 100 99 102 GLASS
+[Starbeam] set GLASS at 100,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 101 99 98 GLASS
+[Starbeam] set GLASS at 101,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 101 99 102 GLASS
+[Starbeam] set GLASS at 101,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 99 98 GLASS
+[Starbeam] set GLASS at 102,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 99 99 GLASS
+[Starbeam] set GLASS at 102,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 99 100 GLASS
+[Starbeam] set GLASS at 102,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 99 101 GLASS
+[Starbeam] set GLASS at 102,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.021
+
+>>> [13:17:24] starbeam set 102 99 102 GLASS
+[Starbeam] set GLASS at 102,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.020
+
+>>> [13:17:24] starbeam set 98 100 98 GLASS
+[Starbeam] set GLASS at 98,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.033
+
+>>> [13:17:24] starbeam set 98 100 99 GLASS
+[Starbeam] set GLASS at 98,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 98 100 100 GLASS
+[Starbeam] set GLASS at 98,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 98 100 101 GLASS
+[Starbeam] set GLASS at 98,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 98 100 102 GLASS
+[Starbeam] set GLASS at 98,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.021
+
+>>> [13:17:24] starbeam set 99 100 98 GLASS
+[Starbeam] set GLASS at 99,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.016
+
+>>> [13:17:24] starbeam set 99 100 102 GLASS
+[Starbeam] set GLASS at 99,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 100 100 98 GLASS
+[Starbeam] set GLASS at 100,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 100 100 102 GLASS
+[Starbeam] set GLASS at 100,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.010
+
+>>> [13:17:24] starbeam set 101 100 98 GLASS
+[Starbeam] set GLASS at 101,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 101 100 102 GLASS
+[Starbeam] set GLASS at 101,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.017
+
+>>> [13:17:24] starbeam set 102 100 98 GLASS
+[Starbeam] set GLASS at 102,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 102 100 99 GLASS
+[Starbeam] set GLASS at 102,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.015
+
+>>> [13:17:24] starbeam set 102 100 100 GLASS
+[Starbeam] set GLASS at 102,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 102 100 101 GLASS
+[Starbeam] set GLASS at 102,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 102 100 102 GLASS
+[Starbeam] set GLASS at 102,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 98 101 98 GLASS
+[Starbeam] set GLASS at 98,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.020
+
+>>> [13:17:24] starbeam set 98 101 99 GLASS
+[Starbeam] set GLASS at 98,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.020
+
+>>> [13:17:24] starbeam set 98 101 100 GLASS
+[Starbeam] set GLASS at 98,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 98 101 101 GLASS
+[Starbeam] set GLASS at 98,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.035
+
+>>> [13:17:24] starbeam set 98 101 102 GLASS
+[Starbeam] set GLASS at 98,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.014
+
+>>> [13:17:24] starbeam set 99 101 98 GLASS
+[Starbeam] set GLASS at 99,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 99 101 102 GLASS
+[Starbeam] set GLASS at 99,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 100 101 98 GLASS
+[Starbeam] set GLASS at 100,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.028
+
+>>> [13:17:24] starbeam set 100 101 102 GLASS
+[Starbeam] set GLASS at 100,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 101 101 98 GLASS
+[Starbeam] set GLASS at 101,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 101 101 102 GLASS
+[Starbeam] set GLASS at 101,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 102 101 98 GLASS
+[Starbeam] set GLASS at 102,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 101 99 GLASS
+[Starbeam] set GLASS at 102,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.011
+
+>>> [13:17:24] starbeam set 102 101 100 GLASS
+[Starbeam] set GLASS at 102,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.031
+
+>>> [13:17:24] starbeam set 102 101 101 GLASS
+[Starbeam] set GLASS at 102,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.016
+
+>>> [13:17:24] starbeam set 102 101 102 GLASS
+[Starbeam] set GLASS at 102,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.013
+
+>>> [13:17:24] starbeam set 98 102 98 GLASS
+[Starbeam] set GLASS at 98,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.019
+
+>>> [13:17:24] starbeam set 98 102 99 GLASS
+[Starbeam] set GLASS at 98,102,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.022
+
+>>> [13:17:24] starbeam set 98 102 100 GLASS
+[Starbeam] set GLASS at 98,102,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.010
+
+>>> [13:17:24] starbeam set 98 102 101 GLASS
+[Starbeam] set GLASS at 98,102,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 98 102 102 GLASS
+[Starbeam] set GLASS at 98,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.012
+
+>>> [13:17:24] starbeam set 99 102 98 GLASS
+[Starbeam] set GLASS at 99,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.022
+
+>>> [13:17:24] starbeam set 99 102 99 GLASS
+[Starbeam] set GLASS at 99,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=1 A=3 ms=0.560
+
+>>> [13:17:24] starbeam set 99 102 100 GLASS
+[Starbeam] set GLASS at 99,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=6 ms=1.161
+
+>>> [13:17:25] starbeam set 99 102 101 GLASS
+[Starbeam] set GLASS at 99,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=9 ms=0.632
+
+>>> [13:17:25] starbeam set 99 102 102 GLASS
+[Starbeam] set GLASS at 99,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.292
+
+>>> [13:17:25] starbeam set 100 102 98 GLASS
+[Starbeam] set GLASS at 100,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.286
+
+>>> [13:17:25] starbeam set 100 102 99 GLASS
+[Starbeam] set GLASS at 100,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=12 ms=0.578
+
+>>> [13:17:25] starbeam set 100 102 100 GLASS
+[Starbeam] set GLASS at 100,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=15 ms=0.195
+
+>>> [13:17:25] starbeam set 100 102 101 GLASS
+[Starbeam] set GLASS at 100,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=18 ms=0.229
+
+>>> [13:17:25] starbeam set 100 102 102 GLASS
+[Starbeam] set GLASS at 100,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.122
+
+>>> [13:17:25] starbeam set 101 102 98 GLASS
+[Starbeam] set GLASS at 101,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.120
+
+>>> [13:17:25] starbeam set 101 102 99 GLASS
+[Starbeam] set GLASS at 101,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=21 ms=0.236
+
+>>> [13:17:25] starbeam set 101 102 100 GLASS
+[Starbeam] set GLASS at 101,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=24 ms=0.103
+
+>>> [13:17:25] starbeam set 101 102 101 GLASS
+[Starbeam] set GLASS at 101,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=27 ms=0.483
+
+>>> [13:17:25] starbeam set 101 102 102 GLASS
+[Starbeam] set GLASS at 101,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.081
+
+>>> [13:17:25] starbeam set 102 102 98 GLASS
+[Starbeam] set GLASS at 102,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.198
+
+>>> [13:17:25] starbeam set 102 102 99 GLASS
+[Starbeam] set GLASS at 102,102,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.069
+
+>>> [13:17:25] starbeam set 102 102 100 GLASS
+[Starbeam] set GLASS at 102,102,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.051
+
+>>> [13:17:25] starbeam set 102 102 101 GLASS
+[Starbeam] set GLASS at 102,102,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.059
+
+>>> [13:17:25] starbeam set 102 102 102 GLASS
+[Starbeam] set GLASS at 102,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.052
+
+>>> [13:17:25] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=202 applied=202 queue=0/1024 batches=202 overloads=0 resyncs=0 lastApplyMs=0.059 | engine: rev=203 groups=1 A=27 AIndex[size=27, densePages=772, denseLookups=56389046, sparseLookups=1411, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=12] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=202 lastBatchMs=0.052 scanMs=5621 lastBatchAt=2026-12-21T05:17:25.027Z | sync: events=104 locations=251974 sameClassIgnored=0 toggles=251974 batches=104 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251974 duplicates=0 flushes=104 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.052
+[Starbeam] lastBuild=room5
+
+>>> [13:17:25] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:17:25] starbeam at 100 100 100
+[Starbeam] query=Current(SEALED) rev=202 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=true columnHitMask=63 direc=+X,-X,+Y,-Y,+Z,-Z allSixHit=true
+[Starbeam] group=g0 SEALED size=27
+
+>>> [13:17:32] starbeam save
+[Starbeam] [bench] group archive saved: groups=1 revision=202 file=plugins\Starbeam\group-archive\regions\bench\latest.tsv
+
+>>> [13:17:32] starbeam archivecheck
+[Starbeam] [bench] archive matches current engine: groups=1 revision=202
+
+>>> [13:17:32] starbeam archiveload
+[Starbeam] [bench] archive loaded: groups=1 revision=202 runtimeRev=203 engine rev=203 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=435, sparseLookups=23, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=202 lastBatchMs=0.052
+
+>>> [13:17:32] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:17:32] starbeam sbm-save
+[Starbeam] [bench] sbm v2 saved: bytes=443 revision=203 generation=1 mixedPages=1 file=C:\Users\tenfr\Documents\deepseek-harness\第四工作区\starbeam-project\benchmark-suite\servers\paper-starbeam\plugins\Starbeam\starmap\regions\bench\domain.sbm
+
+>>> [13:17:32] starbeam sbm-verify
+[Starbeam] [bench] sbm archive matches current engine: revision=203 generation=1 mixedPages=1
+
+>>> [13:17:32] starbeam sbm-info
+[Starbeam] [bench] sbm: bytes=443 revision=203 generation=1 mixedPages=1 requiredFeatures=0
+
+>>> [13:17:32] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=203 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059 | engine: rev=203 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=893, sparseLookups=23, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=202 lastBatchMs=0.052 scanMs=5621 lastBatchAt=2026-12-21T05:17:25.027Z | sync: events=104 locations=251974 sameClassIgnored=0 toggles=251974 batches=104 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251974 duplicates=0 flushes=104 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.052
+[Starbeam] lastBuild=room5
+
+>>> [13:18:22] starbeam runtime pause
+[Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=203 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059
+
+>>> [13:18:22] setblock 102 100 100 minecraft:air
+That position is not loaded
+
+>>> [13:18:22] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:18:23] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=203 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=203,applied=203,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251975 duplicates=0 flushes=105 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+
+>>> [13:18:23] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=203 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059 | engine: rev=203 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=893, sparseLookups=23, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=202 lastBatchMs=0.052 scanMs=5621 lastBatchAt=2026-12-21T05:17:25.027Z | sync: events=105 locations=251975 sameClassIgnored=1 toggles=251974 batches=104 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251975 duplicates=0 flushes=105 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.052
+[Starbeam] lastBuild=room5
+
+>>> [13:18:30] forceload add 96 96 112 112
+Marked [6, 6] chunks in minecraft:overworld from [6, 6] to [7, 7] to be force loaded
+
+>>> [13:18:31] setblock 102 100 100 minecraft:air
+Changed the block at 102, 100, 100
+
+>>> [13:18:31] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:18:32] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=204 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=204,applied=203,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251976 duplicates=0 flushes=106 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:18:32] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,] accepted=204 applied=203 queue=0/1024 batches=202 overloads=0 resyncs=1 lastApplyMs=0.059 | engine: rev=203 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=893, sparseLookups=23, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=202 lastBatchMs=0.052 scanMs=5621 lastBatchAt=2026-12-21T05:17:25.027Z | sync: events=106 locations=251976 sameClassIgnored=1 toggles=251975 batches=105 deferredLocs=0 rejectedBatches=0 quiescent=false | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=96776 enqueued=251976 duplicates=0 flushes=106 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.052
+[Starbeam] lastBuild=room5
+
+>>> [13:18:38] setblock 100 102 100 minecraft:air
+Changed the block at 100, 102, 100
+
+>>> [13:18:38] starbeam notify 100 102 100
+[Starbeam] notified (100,102,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:18:39] starbeam runtime
+
+
+>>> [13:19:40] starbeam status
+
+
+>>> [13:21:22] starbeam build clear
+[Starbeam] build clear at 100,100,100 -> toggles=96 A+0 A-22 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=0 A=0 ms=51.681
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:21:22] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1 applied=1 queue=0/1024 batches=1 overloads=0 resyncs=0 lastApplyMs=51.704 | engine: rev=2 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=20027, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=1 lastBatchMs=51.681 scanMs=4641 lastBatchAt=2026-12-21T05:21:22.422Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=96 A+=0 A-=22 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=51.681
+[Starbeam] lastBuild=clear
+
+>>> [13:21:22] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:21:23] starbeam selftest
+[Starbeam] Starbeam in-world self-test at 100,100,100 (baseline A=0 groups=0; test-area delta assertions)
+[Starbeam] -- clean
+[Starbeam]   PASS clean area has no test-area A/groups
+[Starbeam] -- room5
+[Starbeam]   PASS room5: A=27, one SEALED group
+[Starbeam] -- room5-break-wall
+[Starbeam]   PASS room5 break: A=24, OPEN, 3 PASSABLE boundary cells (shadow column)
+[Starbeam] -- room5-repair
+[Starbeam]   PASS room5 repair: A=27, SEALED again
+[Starbeam] -- two-rooms
+[Starbeam]   PASS two rooms: A=18, 2 SEALED groups
+[Starbeam] -- two-rooms-door
+[Starbeam]   PASS door: A=19 and the two rooms merge into one group
+[Starbeam] -- s1-open
+[Starbeam]   PASS S1: A=1, OPEN with six PASSABLE neighbours; Column=63 is not SEALED
+[Starbeam] -- cleanup
+[Starbeam]   PASS cleanup: A=0
+[Starbeam] SELFTEST PASS passed=8 failed=0
+
+>>> [13:21:23] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:21:23] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=8 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=2.451 | engine: rev=9 groups=0 A=0 AIndex[size=0, densePages=1, denseLookups=5323, sparseLookups=20027, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=8 lastBatchMs=2.448 scanMs=4641 lastBatchAt=2026-12-21T05:21:23.159Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=2.448
+[Starbeam] lastBuild=clear
+
+>>> [13:21:28] sbbench run box10
+SBBench started: box10
+
+>>> [13:21:39] sbbench run shell200
+SBBench started: shell200
+
+>>> [13:22:53] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:22:53] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=38 applied=38 queue=0/1024 batches=38 overloads=0 resyncs=0 lastApplyMs=38776.102 | engine: rev=39 groups=0 A=0 AIndex[size=0, densePages=2202, denseLookups=189753811, sparseLookups=20027, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=39] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=38 lastBatchMs=38776.093 scanMs=4641 lastBatchAt=2026-12-21T05:21:23.159Z | sync: events=30 locations=476950 sameClassIgnored=0 toggles=476950 batches=30 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=237608 enqueued=476950 duplicates=0 flushes=30 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[Starbeam] lastBatch toggles=6 A+=0 A-=1 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=2.448
+[Starbeam] lastBuild=clear
+
+>>> [13:22:53] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=38 applied=38 queue=0/1024 batches=38 overloads=0 resyncs=0 lastApplyMs=38776.102
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=38,applied=38,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=237608 enqueued=476950 duplicates=0 flushes=30 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+
+>>> [13:26:57] stop
+Stopping the server
+
+>>> [13:27:45] starbeam selftest
+[Starbeam] Starbeam in-world self-test at 100,100,100 (baseline A=0 groups=0; test-area delta assertions)
+[Starbeam] -- clean
+[Starbeam]   PASS clean area has no test-area A/groups
+[Starbeam] -- room5
+[Starbeam]   PASS room5: A=27, one SEALED group
+[Starbeam] -- room5-break-wall
+[Starbeam]   PASS room5 break: A=24, OPEN, 3 PASSABLE boundary cells (shadow column)
+[Starbeam] -- room5-repair
+[Starbeam]   PASS room5 repair: A=27, SEALED again
+[Starbeam] -- two-rooms
+[Starbeam]   PASS two rooms: A=18, 2 SEALED groups
+[Starbeam] -- two-rooms-door
+[Starbeam]   PASS door: A=19 and the two rooms merge into one group
+[Starbeam] -- s1-open
+[Starbeam]   FAIL s1-open: java.lang.IllegalStateException: batch not accepted: REJECTED APPLY_FAILED: java.lang.ArrayIndexOutOfBoundsException: Index 4010 out of bounds for length 3920 (rev=6 runtime status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=6 applied=5 queue=0/1024 batches=5 overloads=0 resyncs=0 lastApplyMs=0.111)
+[Starbeam] -- cleanup
+[Starbeam]   FAIL cleanup: java.lang.AssertionError: cleanup: A=19 expected baseline 0 + 0
+[Starbeam] SELFTEST FAIL passed=6 failed=2
+
+>>> [13:27:45] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=6 applied=5 queue=0/1024 batches=5 overloads=0 resyncs=0 lastApplyMs=0.111] partitionVsBfsOracle=DIFF
+
+>>> [13:27:45] starbeam set 98 98 98 GLASS
+[Starbeam] set GLASS at 98,98,98 -> not ready
+
+>>> [13:27:45] starbeam set 98 98 99 GLASS
+[Starbeam] set GLASS at 98,98,99 -> not ready
+
+>>> [13:27:45] starbeam set 98 98 100 GLASS
+[Starbeam] set GLASS at 98,98,100 -> not ready
+
+>>> [13:27:45] starbeam set 98 98 101 GLASS
+[Starbeam] set GLASS at 98,98,101 -> not ready
+
+>>> [13:27:45] starbeam set 98 98 102 GLASS
+[Starbeam] set GLASS at 98,98,102 -> not ready
+
+>>> [13:27:45] starbeam set 99 98 98 GLASS
+[Starbeam] set GLASS at 99,98,98 -> not ready
+
+>>> [13:27:45] starbeam set 99 98 99 GLASS
+[Starbeam] set GLASS at 99,98,99 -> not ready
+
+>>> [13:27:45] starbeam set 99 98 100 GLASS
+[Starbeam] set GLASS at 99,98,100 -> not ready
+
+>>> [13:27:45] starbeam set 99 98 101 GLASS
+[Starbeam] set GLASS at 99,98,101 -> not ready
+
+>>> [13:27:45] starbeam set 99 98 102 GLASS
+[Starbeam] set GLASS at 99,98,102 -> not ready
+
+>>> [13:27:45] starbeam set 100 98 98 GLASS
+[Starbeam] set GLASS at 100,98,98 -> not ready
+
+>>> [13:27:45] starbeam set 100 98 99 GLASS
+[Starbeam] set GLASS at 100,98,99 -> not ready
+
+>>> [13:27:45] starbeam set 100 98 100 GLASS
+[Starbeam] set GLASS at 100,98,100 -> not ready
+
+>>> [13:27:45] starbeam set 100 98 101 GLASS
+[Starbeam] set GLASS at 100,98,101 -> not ready
+
+>>> [13:27:45] starbeam set 100 98 102 GLASS
+[Starbeam] set GLASS at 100,98,102 -> not ready
+
+>>> [13:27:45] starbeam set 101 98 98 GLASS
+[Starbeam] set GLASS at 101,98,98 -> not ready
+
+>>> [13:27:45] starbeam set 101 98 99 GLASS
+[Starbeam] set GLASS at 101,98,99 -> not ready
+
+>>> [13:27:45] starbeam set 101 98 100 GLASS
+[Starbeam] set GLASS at 101,98,100 -> not ready
+
+>>> [13:27:45] starbeam set 101 98 101 GLASS
+[Starbeam] set GLASS at 101,98,101 -> not ready
+
+>>> [13:27:45] starbeam set 101 98 102 GLASS
+[Starbeam] set GLASS at 101,98,102 -> not ready
+
+>>> [13:27:45] starbeam set 102 98 98 GLASS
+[Starbeam] set GLASS at 102,98,98 -> not ready
+
+>>> [13:27:45] starbeam set 102 98 99 GLASS
+[Starbeam] set GLASS at 102,98,99 -> not ready
+
+>>> [13:27:45] starbeam set 102 98 100 GLASS
+[Starbeam] set GLASS at 102,98,100 -> not ready
+
+>>> [13:27:45] starbeam set 102 98 101 GLASS
+[Starbeam] set GLASS at 102,98,101 -> not ready
+
+>>> [13:27:45] starbeam set 102 98 102 GLASS
+[Starbeam] set GLASS at 102,98,102 -> not ready
+
+>>> [13:27:45] starbeam set 98 99 98 GLASS
+[Starbeam] set GLASS at 98,99,98 -> not ready
+
+>>> [13:27:45] starbeam set 98 99 99 GLASS
+[Starbeam] set GLASS at 98,99,99 -> not ready
+
+>>> [13:27:45] starbeam set 98 99 100 GLASS
+[Starbeam] set GLASS at 98,99,100 -> not ready
+
+>>> [13:27:45] starbeam set 98 99 101 GLASS
+[Starbeam] set GLASS at 98,99,101 -> not ready
+
+>>> [13:27:45] starbeam set 98 99 102 GLASS
+[Starbeam] set GLASS at 98,99,102 -> not ready
+
+>>> [13:27:45] starbeam set 99 99 98 GLASS
+[Starbeam] set GLASS at 99,99,98 -> not ready
+
+>>> [13:27:45] starbeam set 99 99 102 GLASS
+[Starbeam] set GLASS at 99,99,102 -> not ready
+
+>>> [13:27:45] starbeam set 100 99 98 GLASS
+[Starbeam] set GLASS at 100,99,98 -> not ready
+
+>>> [13:27:45] starbeam set 100 99 102 GLASS
+[Starbeam] set GLASS at 100,99,102 -> not ready
+
+>>> [13:27:45] starbeam set 101 99 98 GLASS
+[Starbeam] set GLASS at 101,99,98 -> not ready
+
+>>> [13:27:45] starbeam set 101 99 102 GLASS
+[Starbeam] set GLASS at 101,99,102 -> not ready
+
+>>> [13:27:45] starbeam set 102 99 98 GLASS
+[Starbeam] set GLASS at 102,99,98 -> not ready
+
+>>> [13:27:45] starbeam set 102 99 99 GLASS
+[Starbeam] set GLASS at 102,99,99 -> not ready
+
+>>> [13:27:45] starbeam set 102 99 100 GLASS
+[Starbeam] set GLASS at 102,99,100 -> not ready
+
+>>> [13:27:45] starbeam set 102 99 101 GLASS
+[Starbeam] set GLASS at 102,99,101 -> not ready
+
+>>> [13:27:45] starbeam set 102 99 102 GLASS
+[Starbeam] set GLASS at 102,99,102 -> not ready
+
+>>> [13:27:45] starbeam set 98 100 98 GLASS
+[Starbeam] set GLASS at 98,100,98 -> not ready
+
+>>> [13:27:45] starbeam set 98 100 99 GLASS
+[Starbeam] set GLASS at 98,100,99 -> not ready
+
+>>> [13:27:45] starbeam set 98 100 100 GLASS
+[Starbeam] set GLASS at 98,100,100 -> not ready
+
+>>> [13:27:45] starbeam set 98 100 101 GLASS
+[Starbeam] set GLASS at 98,100,101 -> not ready
+
+>>> [13:27:45] starbeam set 98 100 102 GLASS
+[Starbeam] set GLASS at 98,100,102 -> not ready
+
+>>> [13:27:45] starbeam set 99 100 98 GLASS
+[Starbeam] set GLASS at 99,100,98 -> not ready
+
+>>> [13:27:45] starbeam set 99 100 102 GLASS
+[Starbeam] set GLASS at 99,100,102 -> not ready
+
+>>> [13:27:45] starbeam set 100 100 98 GLASS
+[Starbeam] set GLASS at 100,100,98 -> not ready
+
+>>> [13:27:45] starbeam set 100 100 102 GLASS
+[Starbeam] set GLASS at 100,100,102 -> not ready
+
+>>> [13:27:45] starbeam set 101 100 98 GLASS
+[Starbeam] set GLASS at 101,100,98 -> not ready
+
+>>> [13:27:45] starbeam set 101 100 102 GLASS
+[Starbeam] set GLASS at 101,100,102 -> not ready
+
+>>> [13:27:45] starbeam set 102 100 98 GLASS
+[Starbeam] set GLASS at 102,100,98 -> not ready
+
+>>> [13:27:45] starbeam set 102 100 99 GLASS
+[Starbeam] set GLASS at 102,100,99 -> not ready
+
+>>> [13:27:45] starbeam set 102 100 100 GLASS
+[Starbeam] set GLASS at 102,100,100 -> not ready
+
+>>> [13:27:45] starbeam set 102 100 101 GLASS
+[Starbeam] set GLASS at 102,100,101 -> not ready
+
+>>> [13:27:45] starbeam set 102 100 102 GLASS
+[Starbeam] set GLASS at 102,100,102 -> not ready
+
+>>> [13:27:45] starbeam set 98 101 98 GLASS
+[Starbeam] set GLASS at 98,101,98 -> not ready
+
+>>> [13:27:45] starbeam set 98 101 99 GLASS
+[Starbeam] set GLASS at 98,101,99 -> not ready
+
+>>> [13:27:45] starbeam set 98 101 100 GLASS
+[Starbeam] set GLASS at 98,101,100 -> not ready
+
+>>> [13:27:45] starbeam set 98 101 101 GLASS
+[Starbeam] set GLASS at 98,101,101 -> not ready
+
+>>> [13:27:45] starbeam set 98 101 102 GLASS
+[Starbeam] set GLASS at 98,101,102 -> not ready
+
+>>> [13:27:45] starbeam set 99 101 98 GLASS
+[Starbeam] set GLASS at 99,101,98 -> not ready
+
+>>> [13:27:45] starbeam set 99 101 102 GLASS
+[Starbeam] set GLASS at 99,101,102 -> not ready
+
+>>> [13:27:45] starbeam set 100 101 98 GLASS
+[Starbeam] set GLASS at 100,101,98 -> not ready
+
+>>> [13:27:45] starbeam set 100 101 102 GLASS
+[Starbeam] set GLASS at 100,101,102 -> not ready
+
+>>> [13:27:45] starbeam set 101 101 98 GLASS
+[Starbeam] set GLASS at 101,101,98 -> not ready
+
+>>> [13:27:45] starbeam set 101 101 102 GLASS
+[Starbeam] set GLASS at 101,101,102 -> not ready
+
+>>> [13:27:45] starbeam set 102 101 98 GLASS
+[Starbeam] set GLASS at 102,101,98 -> not ready
+
+>>> [13:27:45] starbeam set 102 101 99 GLASS
+[Starbeam] set GLASS at 102,101,99 -> not ready
+
+>>> [13:27:45] starbeam set 102 101 100 GLASS
+[Starbeam] set GLASS at 102,101,100 -> not ready
+
+>>> [13:27:45] starbeam set 102 101 101 GLASS
+[Starbeam] set GLASS at 102,101,101 -> not ready
+
+>>> [13:27:45] starbeam set 102 101 102 GLASS
+[Starbeam] set GLASS at 102,101,102 -> not ready
+
+>>> [13:27:45] starbeam set 98 102 98 GLASS
+[Starbeam] set GLASS at 98,102,98 -> not ready
+
+>>> [13:27:45] starbeam set 98 102 99 GLASS
+[Starbeam] set GLASS at 98,102,99 -> not ready
+
+>>> [13:27:45] starbeam set 98 102 100 GLASS
+[Starbeam] set GLASS at 98,102,100 -> not ready
+
+>>> [13:27:45] starbeam set 98 102 101 GLASS
+[Starbeam] set GLASS at 98,102,101 -> not ready
+
+>>> [13:27:45] starbeam set 98 102 102 GLASS
+[Starbeam] set GLASS at 98,102,102 -> not ready
+
+>>> [13:27:45] starbeam set 99 102 98 GLASS
+[Starbeam] set GLASS at 99,102,98 -> not ready
+
+>>> [13:27:45] starbeam set 99 102 99 GLASS
+[Starbeam] set GLASS at 99,102,99 -> not ready
+
+>>> [13:27:45] starbeam set 99 102 100 GLASS
+[Starbeam] set GLASS at 99,102,100 -> not ready
+
+>>> [13:27:45] starbeam set 99 102 101 GLASS
+[Starbeam] set GLASS at 99,102,101 -> not ready
+
+>>> [13:27:45] starbeam set 99 102 102 GLASS
+[Starbeam] set GLASS at 99,102,102 -> not ready
+
+>>> [13:27:45] starbeam set 100 102 98 GLASS
+[Starbeam] set GLASS at 100,102,98 -> not ready
+
+>>> [13:27:45] starbeam set 100 102 99 GLASS
+[Starbeam] set GLASS at 100,102,99 -> not ready
+
+>>> [13:27:45] starbeam set 100 102 100 GLASS
+[Starbeam] set GLASS at 100,102,100 -> not ready
+
+>>> [13:27:45] starbeam set 100 102 101 GLASS
+[Starbeam] set GLASS at 100,102,101 -> not ready
+
+>>> [13:27:45] starbeam set 100 102 102 GLASS
+[Starbeam] set GLASS at 100,102,102 -> not ready
+
+>>> [13:27:45] starbeam set 101 102 98 GLASS
+[Starbeam] set GLASS at 101,102,98 -> not ready
+
+>>> [13:27:45] starbeam set 101 102 99 GLASS
+[Starbeam] set GLASS at 101,102,99 -> not ready
+
+>>> [13:27:45] starbeam set 101 102 100 GLASS
+[Starbeam] set GLASS at 101,102,100 -> not ready
+
+>>> [13:27:45] starbeam set 101 102 101 GLASS
+[Starbeam] set GLASS at 101,102,101 -> not ready
+
+>>> [13:27:45] starbeam set 101 102 102 GLASS
+[Starbeam] set GLASS at 101,102,102 -> not ready
+
+>>> [13:27:45] starbeam set 102 102 98 GLASS
+[Starbeam] set GLASS at 102,102,98 -> not ready
+
+>>> [13:27:45] starbeam set 102 102 99 GLASS
+[Starbeam] set GLASS at 102,102,99 -> not ready
+
+>>> [13:27:45] starbeam set 102 102 100 GLASS
+[Starbeam] set GLASS at 102,102,100 -> not ready
+
+>>> [13:27:45] starbeam set 102 102 101 GLASS
+[Starbeam] set GLASS at 102,102,101 -> not ready
+
+>>> [13:27:45] starbeam set 102 102 102 GLASS
+[Starbeam] set GLASS at 102,102,102 -> not ready
+
+>>> [13:27:45] forceload add 96 96 112 112
+No chunks were marked for force loading
+
+>>> [13:27:45] starbeam groups
+[Starbeam] region=bench
+[Starbeam] not running: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=6 applied=5 queue=0/1024 batches=5 overloads=0 resyncs=0 lastApplyMs=0.111
+
+>>> [13:27:45] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=6 applied=5 queue=0/1024 batches=5 overloads=0 resyncs=0 lastApplyMs=0.111] partitionVsBfsOracle=DIFF
+
+>>> [13:29:46] stop
+Stopping the server
+
+>>> [13:30:27] starbeam build clear
+[Starbeam] error: java.lang.IllegalStateException: batch not accepted: REJECTED APPLY_FAILED: java.lang.ArrayIndexOutOfBoundsException: Index 4010 out of bounds for length 3920 (rev=1 runtime status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000)
+
+>>> [13:30:27] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000] partitionVsBfsOracle=DIFF
+
+>>> [13:30:27] starbeam set 98 98 98 GLASS
+[Starbeam] set GLASS at 98,98,98 -> not ready
+
+>>> [13:30:27] starbeam set 98 98 99 GLASS
+[Starbeam] set GLASS at 98,98,99 -> not ready
+
+>>> [13:30:27] starbeam set 98 98 100 GLASS
+[Starbeam] set GLASS at 98,98,100 -> not ready
+
+>>> [13:30:27] starbeam set 98 98 101 GLASS
+[Starbeam] set GLASS at 98,98,101 -> not ready
+
+>>> [13:30:27] starbeam set 98 98 102 GLASS
+[Starbeam] set GLASS at 98,98,102 -> not ready
+
+>>> [13:30:27] starbeam set 99 98 98 GLASS
+[Starbeam] set GLASS at 99,98,98 -> not ready
+
+>>> [13:30:27] starbeam set 99 98 99 GLASS
+[Starbeam] set GLASS at 99,98,99 -> not ready
+
+>>> [13:30:27] starbeam set 99 98 100 GLASS
+[Starbeam] set GLASS at 99,98,100 -> not ready
+
+>>> [13:30:27] starbeam set 99 98 101 GLASS
+[Starbeam] set GLASS at 99,98,101 -> not ready
+
+>>> [13:30:27] starbeam set 99 98 102 GLASS
+[Starbeam] set GLASS at 99,98,102 -> not ready
+
+>>> [13:30:27] starbeam set 100 98 98 GLASS
+[Starbeam] set GLASS at 100,98,98 -> not ready
+
+>>> [13:30:27] starbeam set 100 98 99 GLASS
+[Starbeam] set GLASS at 100,98,99 -> not ready
+
+>>> [13:30:27] starbeam set 100 98 100 GLASS
+[Starbeam] set GLASS at 100,98,100 -> not ready
+
+>>> [13:30:27] starbeam set 100 98 101 GLASS
+[Starbeam] set GLASS at 100,98,101 -> not ready
+
+>>> [13:30:27] starbeam set 100 98 102 GLASS
+[Starbeam] set GLASS at 100,98,102 -> not ready
+
+>>> [13:30:27] starbeam set 101 98 98 GLASS
+[Starbeam] set GLASS at 101,98,98 -> not ready
+
+>>> [13:30:27] starbeam set 101 98 99 GLASS
+[Starbeam] set GLASS at 101,98,99 -> not ready
+
+>>> [13:30:27] starbeam set 101 98 100 GLASS
+[Starbeam] set GLASS at 101,98,100 -> not ready
+
+>>> [13:30:27] starbeam set 101 98 101 GLASS
+[Starbeam] set GLASS at 101,98,101 -> not ready
+
+>>> [13:30:27] starbeam set 101 98 102 GLASS
+[Starbeam] set GLASS at 101,98,102 -> not ready
+
+>>> [13:30:27] starbeam set 102 98 98 GLASS
+[Starbeam] set GLASS at 102,98,98 -> not ready
+
+>>> [13:30:27] starbeam set 102 98 99 GLASS
+[Starbeam] set GLASS at 102,98,99 -> not ready
+
+>>> [13:30:27] starbeam set 102 98 100 GLASS
+[Starbeam] set GLASS at 102,98,100 -> not ready
+
+>>> [13:30:27] starbeam set 102 98 101 GLASS
+[Starbeam] set GLASS at 102,98,101 -> not ready
+
+>>> [13:30:27] starbeam set 102 98 102 GLASS
+[Starbeam] set GLASS at 102,98,102 -> not ready
+
+>>> [13:30:27] starbeam set 98 99 98 GLASS
+[Starbeam] set GLASS at 98,99,98 -> not ready
+
+>>> [13:30:27] starbeam set 98 99 99 GLASS
+[Starbeam] set GLASS at 98,99,99 -> not ready
+
+>>> [13:30:27] starbeam set 98 99 100 GLASS
+[Starbeam] set GLASS at 98,99,100 -> not ready
+
+>>> [13:30:27] starbeam set 98 99 101 GLASS
+[Starbeam] set GLASS at 98,99,101 -> not ready
+
+>>> [13:30:27] starbeam set 98 99 102 GLASS
+[Starbeam] set GLASS at 98,99,102 -> not ready
+
+>>> [13:30:27] starbeam set 99 99 98 GLASS
+[Starbeam] set GLASS at 99,99,98 -> not ready
+
+>>> [13:30:27] starbeam set 99 99 102 GLASS
+[Starbeam] set GLASS at 99,99,102 -> not ready
+
+>>> [13:30:27] starbeam set 100 99 98 GLASS
+[Starbeam] set GLASS at 100,99,98 -> not ready
+
+>>> [13:30:27] starbeam set 100 99 102 GLASS
+[Starbeam] set GLASS at 100,99,102 -> not ready
+
+>>> [13:30:27] starbeam set 101 99 98 GLASS
+[Starbeam] set GLASS at 101,99,98 -> not ready
+
+>>> [13:30:27] starbeam set 101 99 102 GLASS
+[Starbeam] set GLASS at 101,99,102 -> not ready
+
+>>> [13:30:27] starbeam set 102 99 98 GLASS
+[Starbeam] set GLASS at 102,99,98 -> not ready
+
+>>> [13:30:27] starbeam set 102 99 99 GLASS
+[Starbeam] set GLASS at 102,99,99 -> not ready
+
+>>> [13:30:27] starbeam set 102 99 100 GLASS
+[Starbeam] set GLASS at 102,99,100 -> not ready
+
+>>> [13:30:27] starbeam set 102 99 101 GLASS
+[Starbeam] set GLASS at 102,99,101 -> not ready
+
+>>> [13:30:27] starbeam set 102 99 102 GLASS
+[Starbeam] set GLASS at 102,99,102 -> not ready
+
+>>> [13:30:27] starbeam set 98 100 98 GLASS
+[Starbeam] set GLASS at 98,100,98 -> not ready
+
+>>> [13:30:27] starbeam set 98 100 99 GLASS
+[Starbeam] set GLASS at 98,100,99 -> not ready
+
+>>> [13:30:27] starbeam set 98 100 100 GLASS
+[Starbeam] set GLASS at 98,100,100 -> not ready
+
+>>> [13:30:27] starbeam set 98 100 101 GLASS
+[Starbeam] set GLASS at 98,100,101 -> not ready
+
+>>> [13:30:27] starbeam set 98 100 102 GLASS
+[Starbeam] set GLASS at 98,100,102 -> not ready
+
+>>> [13:30:27] starbeam set 99 100 98 GLASS
+[Starbeam] set GLASS at 99,100,98 -> not ready
+
+>>> [13:30:27] starbeam set 99 100 102 GLASS
+[Starbeam] set GLASS at 99,100,102 -> not ready
+
+>>> [13:30:27] starbeam set 100 100 98 GLASS
+[Starbeam] set GLASS at 100,100,98 -> not ready
+
+>>> [13:30:27] starbeam set 100 100 102 GLASS
+[Starbeam] set GLASS at 100,100,102 -> not ready
+
+>>> [13:30:27] starbeam set 101 100 98 GLASS
+[Starbeam] set GLASS at 101,100,98 -> not ready
+
+>>> [13:30:27] starbeam set 101 100 102 GLASS
+[Starbeam] set GLASS at 101,100,102 -> not ready
+
+>>> [13:30:27] starbeam set 102 100 98 GLASS
+[Starbeam] set GLASS at 102,100,98 -> not ready
+
+>>> [13:30:27] starbeam set 102 100 99 GLASS
+[Starbeam] set GLASS at 102,100,99 -> not ready
+
+>>> [13:30:27] starbeam set 102 100 100 GLASS
+[Starbeam] set GLASS at 102,100,100 -> not ready
+
+>>> [13:30:27] starbeam set 102 100 101 GLASS
+[Starbeam] set GLASS at 102,100,101 -> not ready
+
+>>> [13:30:27] starbeam set 102 100 102 GLASS
+[Starbeam] set GLASS at 102,100,102 -> not ready
+
+>>> [13:30:27] starbeam set 98 101 98 GLASS
+[Starbeam] set GLASS at 98,101,98 -> not ready
+
+>>> [13:30:27] starbeam set 98 101 99 GLASS
+[Starbeam] set GLASS at 98,101,99 -> not ready
+
+>>> [13:30:27] starbeam set 98 101 100 GLASS
+[Starbeam] set GLASS at 98,101,100 -> not ready
+
+>>> [13:30:27] starbeam set 98 101 101 GLASS
+[Starbeam] set GLASS at 98,101,101 -> not ready
+
+>>> [13:30:27] starbeam set 98 101 102 GLASS
+[Starbeam] set GLASS at 98,101,102 -> not ready
+
+>>> [13:30:27] starbeam set 99 101 98 GLASS
+[Starbeam] set GLASS at 99,101,98 -> not ready
+
+>>> [13:30:27] starbeam set 99 101 102 GLASS
+[Starbeam] set GLASS at 99,101,102 -> not ready
+
+>>> [13:30:27] starbeam set 100 101 98 GLASS
+[Starbeam] set GLASS at 100,101,98 -> not ready
+
+>>> [13:30:27] starbeam set 100 101 102 GLASS
+[Starbeam] set GLASS at 100,101,102 -> not ready
+
+>>> [13:30:27] starbeam set 101 101 98 GLASS
+[Starbeam] set GLASS at 101,101,98 -> not ready
+
+>>> [13:30:27] starbeam set 101 101 102 GLASS
+[Starbeam] set GLASS at 101,101,102 -> not ready
+
+>>> [13:30:27] starbeam set 102 101 98 GLASS
+[Starbeam] set GLASS at 102,101,98 -> not ready
+
+>>> [13:30:27] starbeam set 102 101 99 GLASS
+[Starbeam] set GLASS at 102,101,99 -> not ready
+
+>>> [13:30:27] starbeam set 102 101 100 GLASS
+[Starbeam] set GLASS at 102,101,100 -> not ready
+
+>>> [13:30:27] starbeam set 102 101 101 GLASS
+[Starbeam] set GLASS at 102,101,101 -> not ready
+
+>>> [13:30:27] starbeam set 102 101 102 GLASS
+[Starbeam] set GLASS at 102,101,102 -> not ready
+
+>>> [13:30:27] starbeam set 98 102 98 GLASS
+[Starbeam] set GLASS at 98,102,98 -> not ready
+
+>>> [13:30:27] starbeam set 98 102 99 GLASS
+[Starbeam] set GLASS at 98,102,99 -> not ready
+
+>>> [13:30:27] starbeam set 98 102 100 GLASS
+[Starbeam] set GLASS at 98,102,100 -> not ready
+
+>>> [13:30:27] starbeam set 98 102 101 GLASS
+[Starbeam] set GLASS at 98,102,101 -> not ready
+
+>>> [13:30:27] starbeam set 98 102 102 GLASS
+[Starbeam] set GLASS at 98,102,102 -> not ready
+
+>>> [13:30:27] starbeam set 99 102 98 GLASS
+[Starbeam] set GLASS at 99,102,98 -> not ready
+
+>>> [13:30:27] starbeam set 99 102 99 GLASS
+[Starbeam] set GLASS at 99,102,99 -> not ready
+
+>>> [13:30:27] starbeam set 99 102 100 GLASS
+[Starbeam] set GLASS at 99,102,100 -> not ready
+
+>>> [13:30:27] starbeam set 99 102 101 GLASS
+[Starbeam] set GLASS at 99,102,101 -> not ready
+
+>>> [13:30:27] starbeam set 99 102 102 GLASS
+[Starbeam] set GLASS at 99,102,102 -> not ready
+
+>>> [13:30:27] starbeam set 100 102 98 GLASS
+[Starbeam] set GLASS at 100,102,98 -> not ready
+
+>>> [13:30:27] starbeam set 100 102 99 GLASS
+[Starbeam] set GLASS at 100,102,99 -> not ready
+
+>>> [13:30:27] starbeam set 100 102 100 GLASS
+[Starbeam] set GLASS at 100,102,100 -> not ready
+
+>>> [13:30:27] starbeam set 100 102 101 GLASS
+[Starbeam] set GLASS at 100,102,101 -> not ready
+
+>>> [13:30:27] starbeam set 100 102 102 GLASS
+[Starbeam] set GLASS at 100,102,102 -> not ready
+
+>>> [13:30:27] starbeam set 101 102 98 GLASS
+[Starbeam] set GLASS at 101,102,98 -> not ready
+
+>>> [13:30:27] starbeam set 101 102 99 GLASS
+[Starbeam] set GLASS at 101,102,99 -> not ready
+
+>>> [13:30:27] starbeam set 101 102 100 GLASS
+[Starbeam] set GLASS at 101,102,100 -> not ready
+
+>>> [13:30:27] starbeam set 101 102 101 GLASS
+[Starbeam] set GLASS at 101,102,101 -> not ready
+
+>>> [13:30:27] starbeam set 101 102 102 GLASS
+[Starbeam] set GLASS at 101,102,102 -> not ready
+
+>>> [13:30:27] starbeam set 102 102 98 GLASS
+[Starbeam] set GLASS at 102,102,98 -> not ready
+
+>>> [13:30:27] starbeam set 102 102 99 GLASS
+[Starbeam] set GLASS at 102,102,99 -> not ready
+
+>>> [13:30:27] starbeam set 102 102 100 GLASS
+[Starbeam] set GLASS at 102,102,100 -> not ready
+
+>>> [13:30:27] starbeam set 102 102 101 GLASS
+[Starbeam] set GLASS at 102,102,101 -> not ready
+
+>>> [13:30:27] starbeam set 102 102 102 GLASS
+[Starbeam] set GLASS at 102,102,102 -> not ready
+
+>>> [13:30:27] forceload add 96 96 112 112
+No chunks were marked for force loading
+
+>>> [13:30:27] starbeam groups
+[Starbeam] region=bench
+[Starbeam] not running: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+
+>>> [13:30:27] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=1 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000] partitionVsBfsOracle=DIFF
+
+>>> [13:30:47] stop
+Stopping the server
+
+>>> [13:31:33] forceload add 96 96 112 112
+Marked [6, 6] chunks in minecraft:overworld from [6, 6] to [7, 7] to be force loaded
+
+>>> [13:31:33] starbeam set 98 98 98 GLASS
+[Starbeam] set GLASS at 98,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=4.462
+
+>>> [13:31:33] starbeam set 98 98 99 GLASS
+[Starbeam] set GLASS at 98,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.129
+
+>>> [13:31:33] starbeam set 98 98 100 GLASS
+[Starbeam] set GLASS at 98,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.099
+
+>>> [13:31:33] starbeam set 98 98 101 GLASS
+[Starbeam] set GLASS at 98,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.123
+
+>>> [13:31:33] starbeam set 98 98 102 GLASS
+[Starbeam] set GLASS at 98,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.072
+
+>>> [13:31:33] starbeam set 99 98 98 GLASS
+[Starbeam] set GLASS at 99,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.129
+
+>>> [13:31:33] starbeam set 99 98 99 GLASS
+[Starbeam] set GLASS at 99,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.124
+
+>>> [13:31:33] starbeam set 99 98 100 GLASS
+[Starbeam] set GLASS at 99,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.120
+
+>>> [13:31:33] starbeam set 99 98 101 GLASS
+[Starbeam] set GLASS at 99,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.089
+
+>>> [13:31:33] starbeam set 99 98 102 GLASS
+[Starbeam] set GLASS at 99,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.064
+
+>>> [13:31:33] starbeam set 100 98 98 GLASS
+[Starbeam] set GLASS at 100,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.113
+
+>>> [13:31:33] starbeam set 100 98 99 GLASS
+[Starbeam] set GLASS at 100,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.082
+
+>>> [13:31:33] starbeam set 100 98 100 GLASS
+[Starbeam] set GLASS at 100,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.078
+
+>>> [13:31:33] starbeam set 100 98 101 GLASS
+[Starbeam] set GLASS at 100,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.118
+
+>>> [13:31:33] starbeam set 100 98 102 GLASS
+[Starbeam] set GLASS at 100,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.087
+
+>>> [13:31:33] starbeam set 101 98 98 GLASS
+[Starbeam] set GLASS at 101,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.094
+
+>>> [13:31:33] starbeam set 101 98 99 GLASS
+[Starbeam] set GLASS at 101,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.157
+
+>>> [13:31:33] starbeam set 101 98 100 GLASS
+[Starbeam] set GLASS at 101,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.102
+
+>>> [13:31:33] starbeam set 101 98 101 GLASS
+[Starbeam] set GLASS at 101,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.117
+
+>>> [13:31:33] starbeam set 101 98 102 GLASS
+[Starbeam] set GLASS at 101,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.277
+
+>>> [13:31:33] starbeam set 102 98 98 GLASS
+[Starbeam] set GLASS at 102,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:31:33] starbeam set 102 98 99 GLASS
+[Starbeam] set GLASS at 102,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.075
+
+>>> [13:31:33] starbeam set 102 98 100 GLASS
+[Starbeam] set GLASS at 102,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.071
+
+>>> [13:31:33] starbeam set 102 98 101 GLASS
+[Starbeam] set GLASS at 102,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.065
+
+>>> [13:31:33] starbeam set 102 98 102 GLASS
+[Starbeam] set GLASS at 102,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.047
+
+>>> [13:31:33] starbeam set 98 99 98 GLASS
+[Starbeam] set GLASS at 98,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.109
+
+>>> [13:31:33] starbeam set 98 99 99 GLASS
+[Starbeam] set GLASS at 98,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.100
+
+>>> [13:31:33] starbeam set 98 99 100 GLASS
+[Starbeam] set GLASS at 98,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.101
+
+>>> [13:31:33] starbeam set 98 99 101 GLASS
+[Starbeam] set GLASS at 98,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.060
+
+>>> [13:31:33] starbeam set 98 99 102 GLASS
+[Starbeam] set GLASS at 98,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.098
+
+>>> [13:31:33] starbeam set 99 99 98 GLASS
+[Starbeam] set GLASS at 99,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.100
+
+>>> [13:31:33] starbeam set 99 99 102 GLASS
+[Starbeam] set GLASS at 99,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.166
+
+>>> [13:31:33] starbeam set 100 99 98 GLASS
+[Starbeam] set GLASS at 100,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.087
+
+>>> [13:31:33] starbeam set 100 99 102 GLASS
+[Starbeam] set GLASS at 100,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.097
+
+>>> [13:31:33] starbeam set 101 99 98 GLASS
+[Starbeam] set GLASS at 101,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.062
+
+>>> [13:31:33] starbeam set 101 99 102 GLASS
+[Starbeam] set GLASS at 101,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.126
+
+>>> [13:31:33] starbeam set 102 99 98 GLASS
+[Starbeam] set GLASS at 102,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.167
+
+>>> [13:31:33] starbeam set 102 99 99 GLASS
+[Starbeam] set GLASS at 102,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.159
+
+>>> [13:31:33] starbeam set 102 99 100 GLASS
+[Starbeam] set GLASS at 102,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.325
+
+>>> [13:31:33] starbeam set 102 99 101 GLASS
+[Starbeam] set GLASS at 102,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.098
+
+>>> [13:31:33] starbeam set 102 99 102 GLASS
+[Starbeam] set GLASS at 102,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.046
+
+>>> [13:31:33] starbeam set 98 100 98 GLASS
+[Starbeam] set GLASS at 98,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.045
+
+>>> [13:31:33] starbeam set 98 100 99 GLASS
+[Starbeam] set GLASS at 98,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:31:33] starbeam set 98 100 100 GLASS
+[Starbeam] set GLASS at 98,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.069
+
+>>> [13:31:33] starbeam set 98 100 101 GLASS
+[Starbeam] set GLASS at 98,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.046
+
+>>> [13:31:33] starbeam set 98 100 102 GLASS
+[Starbeam] set GLASS at 98,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:31:33] starbeam set 99 100 98 GLASS
+[Starbeam] set GLASS at 99,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.058
+
+>>> [13:31:33] starbeam set 99 100 102 GLASS
+[Starbeam] set GLASS at 99,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.063
+
+>>> [13:31:33] starbeam set 100 100 98 GLASS
+[Starbeam] set GLASS at 100,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.055
+
+>>> [13:31:33] starbeam set 100 100 102 GLASS
+[Starbeam] set GLASS at 100,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:31:33] starbeam set 101 100 98 GLASS
+[Starbeam] set GLASS at 101,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.081
+
+>>> [13:31:33] starbeam set 101 100 102 GLASS
+[Starbeam] set GLASS at 101,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.102
+
+>>> [13:31:33] starbeam set 102 100 98 GLASS
+[Starbeam] set GLASS at 102,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.051
+
+>>> [13:31:33] starbeam set 102 100 99 GLASS
+[Starbeam] set GLASS at 102,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.064
+
+>>> [13:31:33] starbeam set 102 100 100 GLASS
+[Starbeam] set GLASS at 102,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.055
+
+>>> [13:31:33] starbeam set 102 100 101 GLASS
+[Starbeam] set GLASS at 102,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.069
+
+>>> [13:31:33] starbeam set 102 100 102 GLASS
+[Starbeam] set GLASS at 102,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.051
+
+>>> [13:31:33] starbeam set 98 101 98 GLASS
+[Starbeam] set GLASS at 98,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.111
+
+>>> [13:31:33] starbeam set 98 101 99 GLASS
+[Starbeam] set GLASS at 98,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.249
+
+>>> [13:31:33] starbeam set 98 101 100 GLASS
+[Starbeam] set GLASS at 98,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.073
+
+>>> [13:31:33] starbeam set 98 101 101 GLASS
+[Starbeam] set GLASS at 98,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:31:33] starbeam set 98 101 102 GLASS
+[Starbeam] set GLASS at 98,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.102
+
+>>> [13:31:33] starbeam set 99 101 98 GLASS
+[Starbeam] set GLASS at 99,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.118
+
+>>> [13:31:33] starbeam set 99 101 102 GLASS
+[Starbeam] set GLASS at 99,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.069
+
+>>> [13:31:33] starbeam set 100 101 98 GLASS
+[Starbeam] set GLASS at 100,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.052
+
+>>> [13:31:33] starbeam set 100 101 102 GLASS
+[Starbeam] set GLASS at 100,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.111
+
+>>> [13:31:33] starbeam set 101 101 98 GLASS
+[Starbeam] set GLASS at 101,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.082
+
+>>> [13:31:33] starbeam set 101 101 102 GLASS
+[Starbeam] set GLASS at 101,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.110
+
+>>> [13:31:33] starbeam set 102 101 98 GLASS
+[Starbeam] set GLASS at 102,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.086
+
+>>> [13:31:33] starbeam set 102 101 99 GLASS
+[Starbeam] set GLASS at 102,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.129
+
+>>> [13:31:33] starbeam set 102 101 100 GLASS
+[Starbeam] set GLASS at 102,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.089
+
+>>> [13:31:33] starbeam set 102 101 101 GLASS
+[Starbeam] set GLASS at 102,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.207
+
+>>> [13:31:33] starbeam set 102 101 102 GLASS
+[Starbeam] set GLASS at 102,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.061
+
+>>> [13:31:33] starbeam set 98 102 98 GLASS
+[Starbeam] set GLASS at 98,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.119
+
+>>> [13:31:33] starbeam set 98 102 99 GLASS
+[Starbeam] set GLASS at 98,102,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.075
+
+>>> [13:31:33] starbeam set 98 102 100 GLASS
+[Starbeam] set GLASS at 98,102,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.100
+
+>>> [13:31:33] starbeam set 98 102 101 GLASS
+[Starbeam] set GLASS at 98,102,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.101
+
+>>> [13:31:33] starbeam set 98 102 102 GLASS
+[Starbeam] set GLASS at 98,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.097
+
+>>> [13:31:33] starbeam set 99 102 98 GLASS
+[Starbeam] set GLASS at 99,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.090
+
+>>> [13:31:33] starbeam set 99 102 99 GLASS
+[Starbeam] set GLASS at 99,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=1 A=3 ms=0.387
+
+>>> [13:31:33] starbeam set 99 102 100 GLASS
+[Starbeam] set GLASS at 99,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=6 ms=0.208
+
+>>> [13:31:33] starbeam set 99 102 101 GLASS
+[Starbeam] set GLASS at 99,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=9 ms=0.200
+
+>>> [13:31:33] starbeam set 99 102 102 GLASS
+[Starbeam] set GLASS at 99,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.101
+
+>>> [13:31:33] starbeam set 100 102 98 GLASS
+[Starbeam] set GLASS at 100,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.092
+
+>>> [13:31:33] starbeam set 100 102 99 GLASS
+[Starbeam] set GLASS at 100,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=12 ms=0.164
+
+>>> [13:31:33] starbeam set 100 102 100 GLASS
+[Starbeam] set GLASS at 100,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=15 ms=0.145
+
+>>> [13:31:33] starbeam set 100 102 101 GLASS
+[Starbeam] set GLASS at 100,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=18 ms=0.246
+
+>>> [13:31:33] starbeam set 100 102 102 GLASS
+[Starbeam] set GLASS at 100,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.105
+
+>>> [13:31:33] starbeam set 101 102 98 GLASS
+[Starbeam] set GLASS at 101,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.096
+
+>>> [13:31:33] starbeam set 101 102 99 GLASS
+[Starbeam] set GLASS at 101,102,99 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=21 ms=0.264
+
+>>> [13:31:33] starbeam set 101 102 100 GLASS
+[Starbeam] set GLASS at 101,102,100 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=24 ms=0.286
+
+>>> [13:31:33] starbeam set 101 102 101 GLASS
+[Starbeam] set GLASS at 101,102,101 -> toggles=1 A+3 A-0 splitAttempts=0 splits=0 merges=1 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=2 fallbackFloods=0 groups=1 A=27 ms=0.388
+
+>>> [13:31:33] starbeam set 101 102 102 GLASS
+[Starbeam] set GLASS at 101,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.060
+
+>>> [13:31:33] starbeam set 102 102 98 GLASS
+[Starbeam] set GLASS at 102,102,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.066
+
+>>> [13:31:33] starbeam set 102 102 99 GLASS
+[Starbeam] set GLASS at 102,102,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.084
+
+>>> [13:31:33] starbeam set 102 102 100 GLASS
+[Starbeam] set GLASS at 102,102,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.057
+
+>>> [13:31:33] starbeam set 102 102 101 GLASS
+[Starbeam] set GLASS at 102,102,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.051
+
+>>> [13:31:33] starbeam set 102 102 102 GLASS
+[Starbeam] set GLASS at 102,102,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.049
+
+>>> [13:31:33] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=1 A=27
+[Starbeam] g0 SEALED size=27 sampleWorld=(99,99,99)
+
+>>> [13:31:33] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:31:33] starbeam at 100 100 100
+[Starbeam] query=Current(SEALED) rev=98 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=true columnHitMask=63 direc=+X,-X,+Y,-Y,+Z,-Z allSixHit=true
+[Starbeam] group=g0 SEALED size=27
+
+>>> [13:31:39] starbeam runtime pause
+[Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=98 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+
+>>> [13:31:39] setblock 102 100 100 minecraft:air
+Changed the block at 102, 100, 100
+
+>>> [13:31:39] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:31:40] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=99,applied=98,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=1 duplicates=0 flushes=1 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:31:40] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051 | engine: rev=99 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=2241, sparseLookups=1411, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=98 lastBatchMs=0.049 scanMs=3451 lastBatchAt=2026-12-21T05:31:33.548Z | sync: events=1 locations=1 sameClassIgnored=0 toggles=1 batches=1 deferredLocs=0 rejectedBatches=0 quiescent=false | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=1 enqueued=1 duplicates=0 flushes=1 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.049
+[Starbeam] lastBuild=-
+
+>>> [13:31:46] setblock 100 102 100 minecraft:air
+Changed the block at 100, 102, 100
+
+>>> [13:31:46] starbeam notify 100 102 100
+[Starbeam] notified (100,102,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:31:47] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=99,applied=98,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=5 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:31:51] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=99,applied=98,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=14 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:31:55] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=99,applied=98,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=22 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:32:00] setblock 100 102 100 minecraft:glass
+Changed the block at 100, 102, 100
+
+>>> [13:32:00] starbeam notify 100 102 100
+[Starbeam] notified (100,102,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:32:01] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=99,applied=98,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=1 flushes=1 deferredTicks=36 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:32:01] starbeam runtime resume
+[Starbeam] runtime resumed: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=0.051
+
+>>> [13:32:03] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=99 queue=0/1024 batches=99 overloads=0 resyncs=0 lastApplyMs=1.923
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=99,applied=99,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=2 duplicates=1 flushes=2 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15543.9 avgDeferMs=15543.9 backlog=false
+
+>>> [13:32:03] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=99 applied=99 queue=0/1024 batches=99 overloads=0 resyncs=0 lastApplyMs=1.923 | engine: rev=100 groups=1 A=24 AIndex[size=24, densePages=1, denseLookups=2368, sparseLookups=1411, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=97] batches=99 lastBatchMs=1.907 scanMs=3451 lastBatchAt=2026-12-21T05:31:33.548Z | sync: events=2 locations=2 sameClassIgnored=1 toggles=1 batches=1 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=1 enqueued=2 duplicates=1 flushes=2 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15543.9 avgDeferMs=15543.9 backlog=false
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.049
+[Starbeam] lastBuild=-
+
+>>> [13:32:03] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=1 A=24
+[Starbeam] g0 OPEN size=24 sampleWorld=(99,99,99)
+
+>>> [13:32:03] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:32:09] setblock 102 100 100 minecraft:glass
+Changed the block at 102, 100, 100
+
+>>> [13:32:09] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:32:10] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=100 applied=100 queue=0/1024 batches=100 overloads=0 resyncs=0 lastApplyMs=0.267
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=100,applied=100,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=3 duplicates=1 flushes=3 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15543.9 avgDeferMs=15543.9 backlog=false
+
+>>> [13:32:10] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=100 applied=100 queue=0/1024 batches=100 overloads=0 resyncs=0 lastApplyMs=0.267 | engine: rev=101 groups=1 A=27 AIndex[size=27, densePages=1, denseLookups=2856, sparseLookups=1411, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3919 mixed=1 barrierCells=98] batches=100 lastBatchMs=0.260 scanMs=3451 lastBatchAt=2026-12-21T05:31:33.548Z | sync: events=3 locations=3 sameClassIgnored=1 toggles=2 batches=2 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=1 enqueued=3 duplicates=1 flushes=3 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15543.9 avgDeferMs=15543.9 backlog=false
+[Starbeam] lastBatch toggles=1 A+=0 A-=0 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=0 ms=0.049
+[Starbeam] lastBuild=-
+
+>>> [13:32:10] starbeam at 100 100 100
+[Starbeam] query=Current(SEALED) rev=100 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=true columnHitMask=63 direc=+X,-X,+Y,-Y,+Z,-Z allSixHit=true
+[Starbeam] group=g0 SEALED size=27
+
+>>> [13:32:10] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:32:19] starbeam set 98 98 98 AIR
+[Starbeam] set AIR at 98,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.133
+
+>>> [13:32:19] starbeam set 98 98 99 AIR
+[Starbeam] set AIR at 98,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.065
+
+>>> [13:32:19] starbeam set 98 98 100 AIR
+[Starbeam] set AIR at 98,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.051
+
+>>> [13:32:19] starbeam set 98 98 101 AIR
+[Starbeam] set AIR at 98,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.059
+
+>>> [13:32:19] starbeam set 98 98 102 AIR
+[Starbeam] set AIR at 98,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.348
+
+>>> [13:32:19] starbeam set 99 98 98 AIR
+[Starbeam] set AIR at 99,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=27 ms=0.046
+
+>>> [13:32:19] starbeam set 99 98 99 AIR
+[Starbeam] set AIR at 99,98,99 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=24 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=24 ms=0.347
+
+>>> [13:32:19] starbeam set 99 98 100 AIR
+[Starbeam] set AIR at 99,98,100 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=21 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=21 ms=0.115
+
+>>> [13:32:19] starbeam set 99 98 101 AIR
+[Starbeam] set AIR at 99,98,101 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=18 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=18 ms=0.171
+
+>>> [13:32:19] starbeam set 99 98 102 AIR
+[Starbeam] set AIR at 99,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.431
+
+>>> [13:32:19] starbeam set 100 98 98 AIR
+[Starbeam] set AIR at 100,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=18 ms=0.098
+
+>>> [13:32:19] starbeam set 100 98 99 AIR
+[Starbeam] set AIR at 100,98,99 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=15 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=15 ms=0.196
+
+>>> [13:32:19] starbeam set 100 98 100 AIR
+[Starbeam] set AIR at 100,98,100 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=12 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=12 ms=0.188
+
+>>> [13:32:19] starbeam set 100 98 101 AIR
+[Starbeam] set AIR at 100,98,101 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=9 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=9 ms=0.157
+
+>>> [13:32:19] starbeam set 100 98 102 AIR
+[Starbeam] set AIR at 100,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.793
+
+>>> [13:32:19] starbeam set 101 98 98 AIR
+[Starbeam] set AIR at 101,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=1 A=9 ms=0.065
+
+>>> [13:32:19] starbeam set 101 98 99 AIR
+[Starbeam] set AIR at 101,98,99 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=6 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=6 ms=0.258
+
+>>> [13:32:19] starbeam set 101 98 100 AIR
+[Starbeam] set AIR at 101,98,100 -> toggles=1 A+0 A-3 splitAttempts=1 splits=0 merges=0 floodRuns=1 floodCells=3 floodPages=1 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=1 groups=1 A=3 ms=0.068
+
+>>> [13:32:19] starbeam set 101 98 101 AIR
+[Starbeam] set AIR at 101,98,101 -> toggles=1 A+0 A-3 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=0 A=0 ms=0.117
+
+>>> [13:32:19] starbeam set 101 98 102 AIR
+[Starbeam] set AIR at 101,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.210
+
+>>> [13:32:19] starbeam set 102 98 98 AIR
+[Starbeam] set AIR at 102,98,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.614
+
+>>> [13:32:19] starbeam set 102 98 99 AIR
+[Starbeam] set AIR at 102,98,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.462
+
+>>> [13:32:19] starbeam set 102 98 100 AIR
+[Starbeam] set AIR at 102,98,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.629
+
+>>> [13:32:19] starbeam set 102 98 101 AIR
+[Starbeam] set AIR at 102,98,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=3.167
+
+>>> [13:32:19] starbeam set 102 98 102 AIR
+[Starbeam] set AIR at 102,98,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.250
+
+>>> [13:32:19] starbeam set 98 99 98 AIR
+[Starbeam] set AIR at 98,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.067
+
+>>> [13:32:19] starbeam set 98 99 99 AIR
+[Starbeam] set AIR at 98,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.428
+
+>>> [13:32:19] starbeam set 98 99 100 AIR
+[Starbeam] set AIR at 98,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.099
+
+>>> [13:32:19] starbeam set 98 99 101 AIR
+[Starbeam] set AIR at 98,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.083
+
+>>> [13:32:19] starbeam set 98 99 102 AIR
+[Starbeam] set AIR at 98,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.132
+
+>>> [13:32:19] starbeam set 99 99 98 AIR
+[Starbeam] set AIR at 99,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.066
+
+>>> [13:32:19] starbeam set 99 99 102 AIR
+[Starbeam] set AIR at 99,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.246
+
+>>> [13:32:19] starbeam set 100 99 98 AIR
+[Starbeam] set AIR at 100,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.109
+
+>>> [13:32:19] starbeam set 100 99 102 AIR
+[Starbeam] set AIR at 100,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.431
+
+>>> [13:32:19] starbeam set 101 99 98 AIR
+[Starbeam] set AIR at 101,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.155
+
+>>> [13:32:19] starbeam set 101 99 102 AIR
+[Starbeam] set AIR at 101,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.964
+
+>>> [13:32:19] starbeam set 102 99 98 AIR
+[Starbeam] set AIR at 102,99,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.074
+
+>>> [13:32:19] starbeam set 102 99 99 AIR
+[Starbeam] set AIR at 102,99,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.081
+
+>>> [13:32:19] starbeam set 102 99 100 AIR
+[Starbeam] set AIR at 102,99,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.147
+
+>>> [13:32:19] starbeam set 102 99 101 AIR
+[Starbeam] set AIR at 102,99,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.090
+
+>>> [13:32:19] starbeam set 102 99 102 AIR
+[Starbeam] set AIR at 102,99,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.094
+
+>>> [13:32:19] starbeam set 98 100 98 AIR
+[Starbeam] set AIR at 98,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.164
+
+>>> [13:32:19] starbeam set 98 100 99 AIR
+[Starbeam] set AIR at 98,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.047
+
+>>> [13:32:19] starbeam set 98 100 100 AIR
+[Starbeam] set AIR at 98,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.042
+
+>>> [13:32:19] starbeam set 98 100 101 AIR
+[Starbeam] set AIR at 98,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.043
+
+>>> [13:32:19] starbeam set 98 100 102 AIR
+[Starbeam] set AIR at 98,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.102
+
+>>> [13:32:19] starbeam set 99 100 98 AIR
+[Starbeam] set AIR at 99,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.046
+
+>>> [13:32:19] starbeam set 99 100 102 AIR
+[Starbeam] set AIR at 99,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.101
+
+>>> [13:32:19] starbeam set 100 100 98 AIR
+[Starbeam] set AIR at 100,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.042
+
+>>> [13:32:19] starbeam set 100 100 102 AIR
+[Starbeam] set AIR at 100,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.198
+
+>>> [13:32:19] starbeam set 101 100 98 AIR
+[Starbeam] set AIR at 101,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.051
+
+>>> [13:32:19] starbeam set 101 100 102 AIR
+[Starbeam] set AIR at 101,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.101
+
+>>> [13:32:19] starbeam set 102 100 98 AIR
+[Starbeam] set AIR at 102,100,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.110
+
+>>> [13:32:19] starbeam set 102 100 99 AIR
+[Starbeam] set AIR at 102,100,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.118
+
+>>> [13:32:19] starbeam set 102 100 100 AIR
+[Starbeam] set AIR at 102,100,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.103
+
+>>> [13:32:19] starbeam set 102 100 101 AIR
+[Starbeam] set AIR at 102,100,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.057
+
+>>> [13:32:19] starbeam set 102 100 102 AIR
+[Starbeam] set AIR at 102,100,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.081
+
+>>> [13:32:19] starbeam set 98 101 98 AIR
+[Starbeam] set AIR at 98,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.035
+
+>>> [13:32:19] starbeam set 98 101 99 AIR
+[Starbeam] set AIR at 98,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.045
+
+>>> [13:32:19] starbeam set 98 101 100 AIR
+[Starbeam] set AIR at 98,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.040
+
+>>> [13:32:19] starbeam set 98 101 101 AIR
+[Starbeam] set AIR at 98,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.044
+
+>>> [13:32:19] starbeam set 98 101 102 AIR
+[Starbeam] set AIR at 98,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.101
+
+>>> [13:32:19] starbeam set 99 101 98 AIR
+[Starbeam] set AIR at 99,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.043
+
+>>> [13:32:19] starbeam set 99 101 102 AIR
+[Starbeam] set AIR at 99,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.108
+
+>>> [13:32:19] starbeam set 100 101 98 AIR
+[Starbeam] set AIR at 100,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.051
+
+>>> [13:32:19] starbeam set 100 101 102 AIR
+[Starbeam] set AIR at 100,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.119
+
+>>> [13:32:19] starbeam set 101 101 98 AIR
+[Starbeam] set AIR at 101,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.054
+
+>>> [13:32:19] starbeam set 101 101 102 AIR
+[Starbeam] set AIR at 101,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.140
+
+>>> [13:32:19] starbeam set 102 101 98 AIR
+[Starbeam] set AIR at 102,101,98 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.118
+
+>>> [13:32:19] starbeam set 102 101 99 AIR
+[Starbeam] set AIR at 102,101,99 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.120
+
+>>> [13:32:19] starbeam set 102 101 100 AIR
+[Starbeam] set AIR at 102,101,100 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.119
+
+>>> [13:32:19] starbeam set 102 101 101 AIR
+[Starbeam] set AIR at 102,101,101 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.085
+
+>>> [13:32:19] starbeam set 102 101 102 AIR
+[Starbeam] set AIR at 102,101,102 -> toggles=1 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.082
+
+>>> [13:32:19] starbeam set 98 102 98 AIR
+[Starbeam] error: java.lang.IllegalStateException: batch not accepted: REJECTED APPLY_FAILED: java.lang.ArrayIndexOutOfBoundsException: Index 4010 out of bounds for length 3920 (rev=174 runtime status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=174 applied=173 queue=0/1024 batches=173 overloads=0 resyncs=0 lastApplyMs=0.084)
+
+>>> [13:32:19] starbeam set 98 102 99 AIR
+[Starbeam] set AIR at 98,102,99 -> not ready
+
+>>> [13:32:19] starbeam set 98 102 100 AIR
+[Starbeam] set AIR at 98,102,100 -> not ready
+
+>>> [13:32:19] starbeam set 98 102 101 AIR
+[Starbeam] set AIR at 98,102,101 -> not ready
+
+>>> [13:32:19] starbeam set 98 102 102 AIR
+[Starbeam] set AIR at 98,102,102 -> not ready
+
+>>> [13:32:19] starbeam set 99 102 98 AIR
+[Starbeam] set AIR at 99,102,98 -> not ready
+
+>>> [13:32:19] starbeam set 99 102 99 AIR
+[Starbeam] set AIR at 99,102,99 -> not ready
+
+>>> [13:32:19] starbeam set 99 102 100 AIR
+[Starbeam] set AIR at 99,102,100 -> not ready
+
+>>> [13:32:19] starbeam set 99 102 101 AIR
+[Starbeam] set AIR at 99,102,101 -> not ready
+
+>>> [13:32:19] starbeam set 99 102 102 AIR
+[Starbeam] set AIR at 99,102,102 -> not ready
+
+>>> [13:32:19] starbeam set 100 102 98 AIR
+[Starbeam] set AIR at 100,102,98 -> not ready
+
+>>> [13:32:19] starbeam set 100 102 99 AIR
+[Starbeam] set AIR at 100,102,99 -> not ready
+
+>>> [13:32:19] starbeam set 100 102 100 AIR
+[Starbeam] set AIR at 100,102,100 -> not ready
+
+>>> [13:32:19] starbeam set 100 102 101 AIR
+[Starbeam] set AIR at 100,102,101 -> not ready
+
+>>> [13:32:19] starbeam set 100 102 102 AIR
+[Starbeam] set AIR at 100,102,102 -> not ready
+
+>>> [13:32:19] starbeam set 101 102 98 AIR
+[Starbeam] set AIR at 101,102,98 -> not ready
+
+>>> [13:32:19] starbeam set 101 102 99 AIR
+[Starbeam] set AIR at 101,102,99 -> not ready
+
+>>> [13:32:19] starbeam set 101 102 100 AIR
+[Starbeam] set AIR at 101,102,100 -> not ready
+
+>>> [13:32:19] starbeam set 101 102 101 AIR
+[Starbeam] set AIR at 101,102,101 -> not ready
+
+>>> [13:32:19] starbeam set 101 102 102 AIR
+[Starbeam] set AIR at 101,102,102 -> not ready
+
+>>> [13:32:19] starbeam set 102 102 98 AIR
+[Starbeam] set AIR at 102,102,98 -> not ready
+
+>>> [13:32:19] starbeam set 102 102 99 AIR
+[Starbeam] set AIR at 102,102,99 -> not ready
+
+>>> [13:32:19] starbeam set 102 102 100 AIR
+[Starbeam] set AIR at 102,102,100 -> not ready
+
+>>> [13:32:19] starbeam set 102 102 101 AIR
+[Starbeam] set AIR at 102,102,101 -> not ready
+
+>>> [13:32:19] starbeam set 102 102 102 AIR
+[Starbeam] set AIR at 102,102,102 -> not ready
+
+>>> [13:32:20] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=174 applied=173 queue=0/1024 batches=173 overloads=0 resyncs=0 lastApplyMs=0.084] partitionVsBfsOracle=DIFF
+
+>>> [13:32:20] starbeam groups
+[Starbeam] region=bench
+[Starbeam] not running: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=174 applied=173 queue=0/1024 batches=173 overloads=0 resyncs=0 lastApplyMs=0.084
+
+>>> [13:32:20] sbbench run box10
+SBBench started: box10
+
+>>> [13:33:20] starbeam auditdeep
+[Starbeam] auditDeep: verify=FAIL [not ready: status=FAILED epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=174 applied=173 queue=0/1024 batches=173 overloads=0 resyncs=0 lastApplyMs=0.084] partitionVsBfsOracle=DIFF
+
+>>> [13:33:48] stop
+Stopping the server
+
+>>> [13:41:26] starbeam selftest
+[Starbeam] Starbeam in-world self-test at 100,100,100 (baseline A=0 groups=0; test-area delta assertions)
+[Starbeam] -- clean
+[Starbeam]   PASS clean area has no test-area A/groups
+[Starbeam] -- room5
+[Starbeam]   PASS room5: A=27, one SEALED group
+[Starbeam] -- room5-break-wall
+[Starbeam]   PASS room5 break: A=24, OPEN, 3 PASSABLE boundary cells (shadow column)
+[Starbeam] -- room5-repair
+[Starbeam]   PASS room5 repair: A=27, SEALED again
+[Starbeam] -- two-rooms
+[Starbeam]   PASS two rooms: A=18, 2 SEALED groups
+[Starbeam] -- two-rooms-door
+[Starbeam]   PASS door: A=19 and the two rooms merge into one group
+[Starbeam] -- s1-open
+[Starbeam]   PASS S1: A=1, OPEN with six PASSABLE neighbours; Column=63 is not SEALED
+[Starbeam] -- cleanup
+[Starbeam]   PASS cleanup: A=0
+[Starbeam] SELFTEST PASS passed=8 failed=0
+
+>>> [13:41:26] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:41:26] starbeam build clear
+[Starbeam] build clear at 100,100,100 -> toggles=0 A+0 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=0 fallbackFloods=0 groups=0 A=0 ms=0.000
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:41:26] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:41:26] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:41:31] forceload add 96 96 112 112
+Marked [6, 6] chunks in minecraft:overworld from [6, 6] to [7, 7] to be force loaded
+
+>>> [13:41:31] starbeam build room5
+[Starbeam] build room5 at 100,100,100 -> toggles=98 A+27 A-0 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=1 A=27 ms=0.612
+[Starbeam] region=bench
+[Starbeam] groups=1 A=27
+[Starbeam] g0 SEALED size=27 sampleWorld=(99,101,100)
+
+>>> [13:41:31] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=1 A=27
+[Starbeam] g0 SEALED size=27 sampleWorld=(99,101,100)
+
+>>> [13:41:31] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:41:35] starbeam runtime pause
+[Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=8 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+
+>>> [13:41:35] setblock 102 100 100 minecraft:air
+Changed the block at 102, 100, 100
+
+>>> [13:41:35] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:41:36] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=9,applied=8,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=1 duplicates=0 flushes=1 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:41:41] setblock 100 102 100 minecraft:air
+Changed the block at 100, 102, 100
+
+>>> [13:41:41] starbeam notify 100 102 100
+[Starbeam] notified (100,102,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:41:42] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=9,applied=8,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=5 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:41:46] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=9,applied=8,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=14 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:41:50] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=9,applied=8,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=0 flushes=1 deferredTicks=22 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:41:55] setblock 100 102 100 minecraft:glass
+Changed the block at 100, 102, 100
+
+>>> [13:41:55] starbeam notify 100 102 100
+[Starbeam] notified (100,102,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:41:56] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=1 bench=busy[status=RUNNING,accepted=9,applied=8,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=1 peakPending=1 enqueued=2 duplicates=1 flushes=1 deferredTicks=36 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0 backlog=true
+
+>>> [13:41:56] starbeam runtime resume
+[Starbeam] runtime resumed: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=8 queue=0/1024 batches=8 overloads=0 resyncs=0 lastApplyMs=0.616
+
+>>> [13:41:58] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=9 applied=9 queue=0/1024 batches=9 overloads=0 resyncs=0 lastApplyMs=0.156
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=9,applied=9,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=2 duplicates=1 flushes=2 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15690.4 avgDeferMs=15690.4 backlog=false
+
+>>> [13:41:58] starbeam groups
+[Starbeam] region=bench
+[Starbeam] groups=1 A=24
+[Starbeam] g0 OPEN size=24 sampleWorld=(99,101,100)
+
+>>> [13:41:58] starbeam at 100 100 100
+[Starbeam] query=Current(OPEN,reason=NOT_STAR_CLOSED) rev=9 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=false columnHitMask=62 direc=-X,+Y,-Y,+Z,-Z allSixHit=false
+[Starbeam] groupsTouching g0 OPEN size=24
+
+>>> [13:41:58] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:41:58] setblock 102 100 100 minecraft:glass
+Changed the block at 102, 100, 100
+
+>>> [13:41:58] starbeam notify 102 100 100
+[Starbeam] notified (102,100,100) through event-sync path; oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000
+
+>>> [13:41:59] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=10 applied=10 queue=0/1024 batches=10 overloads=0 resyncs=0 lastApplyMs=0.181
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=10,applied=10,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=1 enqueued=3 duplicates=1 flushes=3 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15690.4 avgDeferMs=15690.4 backlog=false
+
+>>> [13:41:59] starbeam at 100 100 100
+[Starbeam] query=Current(SEALED) rev=10 epoch=1
+[Starbeam] world(100,100,100) local=(108,164,108) class=PASSABLE A=true columnHitMask=63 direc=+X,-X,+Y,-Y,+Z,-Z allSixHit=true
+[Starbeam] group=g0 SEALED size=27
+
+>>> [13:41:59] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:42:06] starbeam build clear
+[Starbeam] build clear at 100,100,100 -> toggles=98 A+0 A-27 splitAttempts=0 splits=0 merges=0 floodRuns=0 floodCells=0 floodPages=0 bulkComps=0 bulkPages=0 complexPages=0 pagesRebuilt=0 bDirtyGroups=1 fallbackFloods=0 groups=0 A=0 ms=8.366
+[Starbeam] region=bench
+[Starbeam] groups=0 A=0
+
+>>> [13:42:06] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:42:06] sbbench run box10
+SBBench started: box10
+
+>>> [13:42:08] starbeam status
+[Starbeam] mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=35 applied=35 queue=0/1024 batches=35 overloads=0 resyncs=0 lastApplyMs=26.163 | engine: rev=36 groups=0 A=0 AIndex[size=0, densePages=6, denseLookups=82276, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=1] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=35 lastBatchMs=26.155 scanMs=931 lastBatchAt=2026-12-21T05:42:06.284Z | sync: events=27 locations=1607 sameClassIgnored=1 toggles=1606 batches=26 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=728 enqueued=1607 duplicates=1 flushes=27 deferredTicks=37 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=15690.4 avgDeferMs=15690.4 backlog=false
+[Starbeam] lastBatch toggles=98 A+=0 A-=27 splits=0 merges=0 floodRuns=0 pagesRebuilt=0 bDirtyGroups=1 ms=8.366
+[Starbeam] lastBuild=clear
+
+>>> [13:42:08] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [13:42:16] stop
+Stopping the server
+

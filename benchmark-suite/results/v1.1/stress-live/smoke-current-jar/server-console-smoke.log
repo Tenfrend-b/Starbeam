@@ -1,0 +1,143 @@
+Starting org.bukkit.craftbukkit.Main
+System Info: Java 17 (Java HotSpot(TM) 64-Bit Server VM 17.0.9+11-LTS-201) Host: Windows 11 10.0 (amd64)
+Loading libraries, please wait...
+2026-12-21 18:31:34,019 ServerMain WARN Advanced terminal features are not available in this environment
+[18:31:43 INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[18:31:46 INFO]: Loaded 7 recipes
+[18:31:47 INFO]: Starting minecraft server version 1.20.1
+[18:31:47 INFO]: Loading properties
+[18:31:47 INFO]: This server is running Paper version git-Paper-196 (MC: 1.20.1) (Implementing API version 1.20.1-R0.1-SNAPSHOT) (Git: 773dd72)
+[18:31:47 INFO]: Server Ping Player Sample Count: 12
+[18:31:47 INFO]: Using 4 threads for Netty based IO
+[18:31:48 WARN]: [!] The timings profiler has been enabled but has been scheduled for removal from Paper in the future.
+    We recommend installing the spark profiler as a replacement: https://spark.lucko.me/
+    For more information please visit: https://github.com/PaperMC/Paper/issues/8948
+[18:31:48 INFO]: [ChunkTaskScheduler] Chunk system is using 1 I/O threads, 4 worker threads, and gen parallelism of 4 threads
+[18:31:48 INFO]: Default game type: SURVIVAL
+[18:31:48 INFO]: Generating keypair
+[18:31:48 INFO]: Starting Minecraft server on *:25580
+[18:31:48 INFO]: Using default channel type
+[18:31:48 INFO]: Paper: Using Java compression from Velocity.
+[18:31:48 INFO]: Paper: Using Java cipher from Velocity.
+[18:31:49 INFO]: [Starbeam] Loading server plugin Starbeam v1.1
+[18:31:49 INFO]: [SBStress] Loading server plugin SBStress v1.1.0
+[18:31:49 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[18:31:49 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:31:49 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[18:31:49 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:31:49 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[18:31:49 INFO]: Preparing level "world"
+[18:31:49 INFO]: Preparing start region for dimension minecraft:overworld
+[18:31:49 INFO]: Time elapsed: 238 ms
+[18:31:49 INFO]: Preparing start region for dimension minecraft:the_end
+[18:31:49 INFO]: Time elapsed: 14 ms
+[18:31:49 INFO]: [Starbeam] Enabling Starbeam v1.1
+[18:31:49 INFO]: [Starbeam] Language=en (keys=87; env STARBEAM_LANG overrides config 'language'; files: plugins/Starbeam/lang/)
+[18:31:49 INFO]: [Starbeam] Public API registered: dev.starbeam.paper.api.StarbeamAPI (Bukkit ServicesManager)
+[18:31:49 INFO]: [Starbeam] Starbeam config: language=en world=world origin=(-512,-64,288) scan=(0,80,800) r=96 y=[32,192] test=(100,100,100) policy.mode=barrier-list extraPassable=[] barrierList=[STONE, GLASS] runtime.queueCapacity=1024 runtime.coalesceWindowMs=250
+[18:31:50 INFO]: [Starbeam] CoreProtect not present; using Bukkit event bridge + commands
+[18:31:50 INFO]: [SBStress] Enabling SBStress v1.1.0
+[18:31:50 INFO]: [SBStress] SBStress enabled; api=true world=true dataDir=plugins\SBStress
+[18:31:50 INFO]: Starting remote control listener
+[18:31:50 INFO]: Thread RCON Listener started
+[18:31:50 INFO]: RCON running on 0.0.0.0:25579
+[18:31:50 INFO]: Running delayed init tasks
+[18:31:50 INFO]: Done (2.967s)! For help, type "help"
+[18:31:50 INFO]: Timings Reset
+[18:31:51 INFO]: [Starbeam] Multi-region mode=multi: bindings=1 preload=true preloadOwners=[] bench[unloaded]
+[18:31:52 INFO]: [Starbeam] Baseline ready: scannedBlocks=16056320 barrierCells=0 scanMs=1206 indexMs=21 rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000
+[18:31:52 INFO]: [Starbeam] Runtime started: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[18:31:52 INFO]: [Starbeam] Region bench loaded: [-8..215, -64..255, -8..215] 224x320x224 rev=1 A=0 groups=0 initMs=1268
+[18:31:52 INFO]: [Starbeam] Starbeam ready (attempt 1): mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=1206 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[18:32:12 INFO]: Thread RCON Client /127.0.0.1 started
+[18:32:12 INFO]: [SBStress] SBStress START: heavy shell128 10s k=512
+[18:32:12 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:32:28 INFO]: [SBStress] SBStress heavy done: shape=shell128 seconds=10 k=512 cycles=20 ops=40 openWaitMs[p50=171.6625 p95=447.2558 p99=640.0618 min=120.0694 max=640.0618] closeWaitMs[p50=124.2481 p95=143.9003 p99=166.4322 min=56.6557 max=166.4322] end: status=RUNNING accepted=41 applied=41 queue=0/1024 batches=41 overloads=0 resyncs=0 lastApplyMs=126.543 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=115736 duplicates=0 flushes=41 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[18:32:28 INFO]: [SBStress] SBStress DONE: heavy shell128 10s k=512 elapsedMs=15412
+[18:32:42 INFO]: Thread RCON Client /127.0.0.1 started
+[18:32:43 INFO]: Thread RCON Client /127.0.0.1 started
+[18:32:43 INFO]: [SBStress] SBStress START: flood shell128 15s k=512
+[18:32:43 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:32:44 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[18:32:47 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=170.3333 notifyMs=2.8873 waitMs=3495.1988 status=RUNNING accepted=42 applied=42 queue=0/1024 batches=42 overloads=0 resyncs=0 lastApplyMs=3450.149 A=0 groups=0 quiescent=true pending=0 peakPending=95256 enqueued=210992 duplicates=0 flushes=42 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[18:32:50 INFO]: [SBStress] SBStress flood baseline built: editMs=35.1287 notifyMs=2.4577 waitMs=2207.7682 ok=true
+[18:33:03 WARN]: Can't keep up! Is the server overloaded? Running 5896ms or 117 ticks behind
+[18:33:06 INFO]: [SBStress] SBStress flood done: mode=flood shape=shell128 seconds=15 k=512 startTick=1162 endTick=1401 baseline: editMs=35.1287 notifyMs=2.4577 waitMs=2207.7682 air=2000376 pre: status=RUNNING accepted=43 applied=43 queue=0/1024 batches=43 overloads=0 resyncs=0 lastApplyMs=2183.381 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=306248 duplicates=0 flushes=43 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false atStart: status=RUNNING accepted=43 applied=43 queue=0/1024 batches=43 overloads=0 resyncs=0 lastApplyMs=2183.381 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=306248 duplicates=0 flushes=43 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false loop: ops=226 edits=115712 loopMs=15042 drainMs=392 drained: status=RUNNING accepted=98 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=64.49 A=578088 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=421960 duplicates=0 flushes=98 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false final: status=RUNNING accepted=98 applied=98 queue=0/1024 batches=98 overloads=0 resyncs=0 lastApplyMs=64.49 A=578088 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=421960 duplicates=0 flushes=98 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false oracle: OK expectedA=578088 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=578088 observed: verdict=OPEN sealed=false a=true groupSize=578088 groups=1 
+[18:33:06 INFO]: [SBStress] SBStress DONE: flood shell128 15s k=512 elapsedMs=22808
+[18:33:06 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:33:23 INFO]: Thread RCON Client /127.0.0.1 started
+[18:33:23 INFO]: [SBStress] SBStress START: repair shell128
+[18:33:23 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:33:26 INFO]: [SBStress] SBStress repair: repair shape=shell128 holes=11288 topSkin=15876 editMs=8.7632 notifyMs=0.3789 waitMs=1572.6948 drained: status=RUNNING accepted=99 applied=99 queue=0/1024 batches=99 overloads=0 resyncs=0 lastApplyMs=1566.611 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=433248 duplicates=0 flushes=99 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false observed: verdict=SEALED srcSize=2000376 a=true groups=1 air=2000376 repairOk=true 
+[18:33:26 INFO]: [SBStress] SBStress DONE: repair shell128 elapsedMs=2775
+[18:33:27 INFO]: Thread RCON Client /127.0.0.1 started
+[18:33:28 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:33:29 INFO]: Thread RCON Client /127.0.0.1 started
+[18:33:30 INFO]: Thread RCON Client /127.0.0.1 started
+[18:33:30 INFO]: [SBStress] SBStress START: pauseflood shell128 12s k=256
+[18:33:30 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:33:31 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[18:33:34 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=98.0035 notifyMs=3.3288 waitMs=2955.4678 status=RUNNING accepted=100 applied=100 queue=0/1024 batches=100 overloads=0 resyncs=0 lastApplyMs=2925.891 A=0 groups=0 quiescent=true pending=0 peakPending=95256 enqueued=528504 duplicates=0 flushes=100 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false
+[18:33:36 INFO]: [SBStress] SBStress flood baseline built: editMs=33.5379 notifyMs=2.3863 waitMs=2295.7573 ok=true
+[18:33:36 INFO]: [Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=101 applied=101 queue=0/1024 batches=101 overloads=0 resyncs=0 lastApplyMs=2273.159
+[18:33:37 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 1280 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=102,applied=101,queue=0/1024] | windowMs=250 pending=1280 peakPending=95256 enqueued=625296 duplicates=0 flushes=102 deferredTicks=406 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=1865.1 avgDeferMs=280.4
+[18:33:50 INFO]: [Starbeam] runtime resumed: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=102 applied=101 queue=0/1024 batches=101 overloads=0 resyncs=0 lastApplyMs=2273.159
+[18:33:51 INFO]: [SBStress] SBStress pauseflood done: mode=pauseflood shape=shell128 seconds=12 k=256 startTick=2021 endTick=2310 baseline: editMs=33.5379 notifyMs=2.3863 waitMs=2295.7573 air=2000376 pre: status=RUNNING accepted=101 applied=101 queue=0/1024 batches=101 overloads=0 resyncs=0 lastApplyMs=2273.159 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=623760 duplicates=0 flushes=101 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false atStart: status=RUNNING accepted=101 applied=101 queue=0/1024 batches=101 overloads=0 resyncs=0 lastApplyMs=2273.159 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=623760 duplicates=0 flushes=101 deferredTicks=396 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=false loop: ops=240 edits=61440 loopMs=12050 pausedMid(pauseMidMs=1549): status=RUNNING accepted=102 applied=101 queue=0/1024 batches=101 overloads=0 resyncs=0 lastApplyMs=2273.159 A=2000376 groups=1 quiescent=false pending=15875 peakPending=95256 enqueued=639891 duplicates=45309 flushes=102 deferredTicks=878 coalescedSubmits=54 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=1865.1 avgDeferMs=280.4 backlog=true drainMs=599 drained: status=RUNNING accepted=103 applied=103 queue=0/1024 batches=103 overloads=0 resyncs=0 lastApplyMs=286.083 A=1740816 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=639891 duplicates=45309 flushes=103 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false final: status=RUNNING accepted=103 applied=103 queue=0/1024 batches=103 overloads=0 resyncs=0 lastApplyMs=286.083 A=1740816 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=639891 duplicates=45309 flushes=103 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false oracle: OK expectedA=1740816 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=1740816 observed: verdict=OPEN sealed=false a=true groupSize=1740816 groups=1 
+[18:33:51 INFO]: [SBStress] SBStress DONE: pauseflood shell128 12s k=256 elapsedMs=21465
+[18:33:52 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:00 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:00 INFO]: [SBStress] SBStress START: repair shell128
+[18:34:00 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:01 INFO]: [SBStress] SBStress repair: repair shape=shell128 holes=2060 topSkin=15876 editMs=1.3896 notifyMs=0.0527 waitMs=191.8244 drained: status=RUNNING accepted=104 applied=104 queue=0/1024 batches=104 overloads=0 resyncs=0 lastApplyMs=189.896 A=2000376 groups=1 quiescent=true pending=0 peakPending=95256 enqueued=641951 duplicates=45309 flushes=104 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false observed: verdict=SEALED srcSize=2000376 a=true groups=1 air=2000376 repairOk=true 
+[18:34:01 INFO]: [SBStress] SBStress DONE: repair shell128 elapsedMs=993
+[18:34:01 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:02 INFO]: [SBStress] SBStress START: clear
+[18:34:02 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:05 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=74.5047 notifyMs=1.8528 waitMs=2321.9100 status=RUNNING accepted=105 applied=105 queue=0/1024 batches=105 overloads=0 resyncs=0 lastApplyMs=2289.127 A=0 groups=0 quiescent=true pending=0 peakPending=95256 enqueued=737207 duplicates=45309 flushes=105 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false
+[18:34:05 INFO]: [SBStress] SBStress DONE: clear elapsedMs=2658
+[18:34:05 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:05 INFO]: [SBStress] SBStress START: step box16 axis=y mode=wait
+[18:34:05 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:06 INFO]: [SBStress] SBStress step box16 build complete ok=true elapsedMs=1151
+[18:34:08 INFO]: [SBStress] SBStress step box16 done ok elapsedMs=2298
+[18:34:08 INFO]: [SBStress] SBStress DONE: step box16 axis=y mode=wait elapsedMs=2342
+[18:34:16 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:16 INFO]: [SBStress] SBStress START: step dumbbell axis=auto mode=wait
+[18:34:16 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:18 INFO]: [SBStress] SBStress step dumbbell build complete ok=true elapsedMs=2000
+[18:34:20 INFO]: [SBStress] SBStress step dumbbell done ok elapsedMs=3997
+[18:34:20 INFO]: [SBStress] SBStress DONE: step dumbbell axis=auto mode=wait elapsedMs=4017
+[18:34:20 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:20 INFO]: [SBStress] SBStress START: step utube axis=auto mode=wait
+[18:34:20 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:22 INFO]: [SBStress] SBStress step utube build complete ok=true elapsedMs=1699
+[18:34:23 INFO]: [SBStress] SBStress step utube done ok elapsedMs=3401
+[18:34:23 INFO]: [SBStress] SBStress DONE: step utube axis=auto mode=wait elapsedMs=3434
+[18:34:24 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:24 INFO]: [SBStress] SBStress START: step net4 axis=auto mode=wait
+[18:34:24 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:26 INFO]: [SBStress] SBStress step net4 build complete ok=true elapsedMs=1998
+[18:34:28 INFO]: [SBStress] SBStress step net4 done ok elapsedMs=3998
+[18:34:28 INFO]: [SBStress] SBStress DONE: step net4 axis=auto mode=wait elapsedMs=4031
+[18:34:35 INFO]: Thread RCON Client /127.0.0.1 started
+[18:34:35 INFO]: [SBStress] SBStress START: wall w=32 host=box32 teardown=false
+[18:34:35 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:34:35 INFO]: [SBStress] SBStress wall: host=box32 W=32 height=32 wallX=11 cells=1024 left=16384 right=15360 srcExpected=16384 teardown=false
+[18:35:25 INFO]: [SBStress] SBStress wall progress 1000/1024 avgWaitMs=49.9977
+[18:35:26 INFO]: [SBStress] SBStress wall built: host=box32 wallW=32 height=32 wallX=11 wallCells=1024 teardown=false hostBaseline: editMs=5.2910 notifyMs=0.5074 waitMs=43.4589 wallBuild: totalMs=51199 p50=2.8117 p90=3.8826 p95=4.3107 p99=5.3529 p999=5.6310 max=5.6793 avg=49.9990 wallBuild.slow(>50ms)=0 >100ms=0 >250ms=0 final: status=RUNNING accepted=1364 applied=1364 queue=0/1024 batches=1364 overloads=0 resyncs=0 lastApplyMs=2.459 A=31744 groups=2 quiescent=true pending=0 peakPending=95256 enqueued=756085 duplicates=45309 flushes=1364 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false final: verdict=SEALED srcSize=16384 a=true obsGroupSizes=[15360, 16384] expGroupSizes=[15360, 16384] wallOk=true sizesOk=true 
+[18:35:26 INFO]: [SBStress] SBStress wall done elapsedMs=51552
+[18:35:26 INFO]: [SBStress] SBStress DONE: wall w=32 host=box32 teardown=false elapsedMs=51605
+[18:35:55 INFO]: Thread RCON Client /127.0.0.1 started
+[18:35:55 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:35:55 INFO]: Thread RCON Client /127.0.0.1 started
+[18:35:55 INFO]: [SBStress] SBStress START: clear
+[18:35:55 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:35:55 INFO]: [SBStress] SBStress clearAll: cells=7168 editMs=8.7193 notifyMs=0.6740 waitMs=54.9757 status=RUNNING accepted=1365 applied=1365 queue=0/1024 batches=1365 overloads=0 resyncs=0 lastApplyMs=49.664 A=0 groups=0 quiescent=true pending=0 peakPending=95256 enqueued=763253 duplicates=45309 flushes=1365 deferredTicks=879 coalescedSubmits=55 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=13616.2 avgDeferMs=522.8 backlog=false
+[18:35:55 INFO]: [SBStress] SBStress DONE: clear elapsedMs=361
+[18:35:56 INFO]: Thread RCON Client /127.0.0.1 started
+[18:35:56 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:36:05 INFO]: Thread RCON Client /127.0.0.1 started
+[18:36:06 INFO]: Thread RCON Client /127.0.0.1 started
+[18:36:06 INFO]: [SBStress] SBStress START: wall w=62 host=shell64 teardown=false
+[18:36:06 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[18:36:06 INFO]: [SBStress] SBStress wall: host=shell64 W=62 height=62 wallX=26 cells=3844 left=119164 right=115320 srcExpected=119164 teardown=false

@@ -1,0 +1,283 @@
+shape,phase,cycle,k,edit_ms,notify_ms,wait_ms,total_ms,rev_before,rev_after,verdict,sealed,groups_n,group_size,a,air_count,barrier_cells,interior_cells,top_glass_cols,note
+box5,baseline,0,0,3.1402,2.0235,10.0432,15.2069,7,8,SEALED,true,1,125,true,125,150,125,25,baseline ok=true expected(groups=1;A=125;srcSize=125) air=125 rgroups=1
+box5,toggle_open,1,1,0.3472,0.1630,4.3094,4.8196,8,9,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,1,1,0.1514,0.0988,4.5872,4.8374,9,10,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,toggle_open,2,1,0.2027,0.1080,2.0511,2.3618,10,11,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,2,1,0.0793,0.1455,2.7212,2.9460,11,12,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,toggle_open,3,1,0.1466,0.0932,3.9407,4.1805,12,13,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,3,1,0.0617,0.1088,2.1686,2.3391,13,14,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,toggle_open,4,1,0.1408,0.0917,2.0639,2.2964,14,15,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,4,1,0.0573,0.0893,3.1966,3.3432,15,16,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,toggle_open,5,1,0.0581,0.0913,2.6919,2.8413,16,17,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,5,1,0.0644,0.0987,3.2337,3.3968,17,18,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,toggle_open,6,1,0.0788,0.1356,3.0588,3.2732,18,19,OPEN,false,1,0,false,120,150,125,-1,open ok=true
+box5,toggle_close,6,1,0.0781,0.1129,5.2075,5.3985,19,20,SEALED,true,1,125,true,125,150,125,-1,close ok=true
+box5,batch_open,1,25,0.3478,0.1326,4.8178,5.2982,20,21,OPEN,false,0,0,false,0,150,125,-1,batch open K=25 ok=true
+box5,batch_restore,1,25,0.1985,0.1256,2.9463,3.2704,21,22,SEALED,true,1,125,true,125,150,125,-1,batch restore K=25 ok=true
+box5,clear,0,0,1.3347,0.3605,4.6420,6.3372,22,23,OPEN,false,0,0,false,0,150,125,-1,clear ok=true tracked=0
+box8,baseline,0,0,4.5818,0.8486,9.1710,14.6014,23,24,SEALED,true,1,512,true,512,384,512,64,baseline ok=true expected(groups=1;A=512;srcSize=512) air=512 rgroups=1
+box8,toggle_open,1,1,0.1321,0.1289,3.0633,3.3243,24,25,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,1,1,0.0688,0.1007,3.4296,3.5991,25,26,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,toggle_open,2,1,0.1216,0.2093,3.4006,3.7315,26,27,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,2,1,0.0859,0.1233,2.2260,2.4352,27,28,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,toggle_open,3,1,0.0929,0.1309,2.7954,3.0192,28,29,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,3,1,0.0694,0.1276,2.1065,2.3035,29,30,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,toggle_open,4,1,0.0889,0.1352,3.1905,3.4146,30,31,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,4,1,0.0789,0.0997,2.6003,2.7789,31,32,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,toggle_open,5,1,0.0776,0.1148,3.0593,3.2517,32,33,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,5,1,0.0692,0.1237,2.1584,2.3513,33,34,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,toggle_open,6,1,0.0656,0.1175,2.2193,2.4024,34,35,OPEN,false,1,0,false,504,384,512,-1,open ok=true
+box8,toggle_close,6,1,0.0638,0.1126,2.4610,2.6374,35,36,SEALED,true,1,512,true,512,384,512,-1,close ok=true
+box8,batch_open,1,64,0.5128,0.1814,2.3910,3.0852,36,37,OPEN,false,0,0,false,0,384,512,-1,batch open K=64 ok=true
+box8,batch_restore,1,64,0.4461,0.1891,4.1873,4.8225,37,38,SEALED,true,1,512,true,512,384,512,-1,batch restore K=64 ok=true
+box8,clear,0,0,2.5396,0.6101,6.5921,9.7418,38,39,OPEN,false,0,0,false,0,384,512,-1,clear ok=true tracked=0
+box10,baseline,0,0,5.2035,0.9520,7.2900,13.4455,39,40,SEALED,true,1,1000,true,1000,600,1000,100,baseline ok=true expected(groups=1;A=1000;srcSize=1000) air=1000 rgroups=1
+box10,toggle_open,1,1,0.0644,0.1009,3.1885,3.3538,40,41,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,1,1,0.0667,0.1308,2.4005,2.5980,41,42,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,toggle_open,2,1,0.0738,0.1117,2.8702,3.0557,42,43,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,2,1,0.0801,0.1173,2.9698,3.1672,43,44,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,toggle_open,3,1,0.0803,0.1177,2.3709,2.5689,44,45,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,3,1,0.0781,0.1334,2.2540,2.4655,45,46,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,toggle_open,4,1,0.0642,0.1194,3.2376,3.4212,46,47,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,4,1,0.0728,0.1234,3.7820,3.9782,47,48,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,toggle_open,5,1,0.0826,0.1233,3.0766,3.2825,48,49,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,5,1,0.0781,0.1336,2.1061,2.3178,49,50,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,toggle_open,6,1,0.0742,0.2188,3.1276,3.4206,50,51,OPEN,false,1,0,false,990,600,1000,-1,open ok=true
+box10,toggle_close,6,1,0.0780,0.1197,3.2791,3.4768,51,52,SEALED,true,1,1000,true,1000,600,1000,-1,close ok=true
+box10,batch_open,1,100,0.8967,0.3081,5.6800,6.8848,52,53,OPEN,false,0,0,false,0,600,1000,-1,batch open K=100 ok=true
+box10,batch_restore,1,100,0.8304,0.2462,5.0864,6.1630,53,54,SEALED,true,1,1000,true,1000,600,1000,-1,batch restore K=100 ok=true
+box10,clear,0,0,3.3332,0.8213,9.3169,13.4714,54,55,OPEN,false,0,0,false,0,600,1000,-1,clear ok=true tracked=0
+box12,baseline,0,0,6.1467,1.2511,5.5091,12.9069,55,56,SEALED,true,1,1728,true,1728,864,1728,144,baseline ok=true expected(groups=1;A=1728;srcSize=1728) air=1728 rgroups=1
+box12,toggle_open,1,1,0.1189,0.1089,3.2777,3.5055,56,57,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,1,1,0.0957,0.0813,3.6025,3.7795,57,58,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,toggle_open,2,1,0.0626,0.1075,2.5796,2.7497,58,59,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,2,1,0.0467,0.0904,2.5593,2.6964,59,60,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,toggle_open,3,1,0.0577,0.0990,4.1326,4.2893,60,61,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,3,1,0.0639,0.1209,3.5640,3.7488,61,62,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,toggle_open,4,1,0.0517,0.0914,3.1903,3.3334,62,63,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,4,1,0.0493,0.0965,3.7533,3.8991,63,64,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,toggle_open,5,1,0.0479,0.0906,2.6047,2.7432,64,65,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,5,1,0.0550,0.1034,2.5979,2.7563,65,66,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,toggle_open,6,1,0.0664,0.1088,2.8572,3.0324,66,67,OPEN,false,1,0,false,1716,864,1728,-1,open ok=true
+box12,toggle_close,6,1,0.0559,0.1921,2.1535,2.4015,67,68,SEALED,true,1,1728,true,1728,864,1728,-1,close ok=true
+box12,batch_open,1,144,0.9833,0.3319,3.4478,4.7630,68,69,OPEN,false,0,0,false,0,864,1728,-1,batch open K=144 ok=true
+box12,batch_restore,1,144,0.7829,0.2550,4.4685,5.5064,69,70,SEALED,true,1,1728,true,1728,864,1728,-1,batch restore K=144 ok=true
+box12,clear,0,0,4.2899,0.9718,10.7202,15.9819,70,71,OPEN,false,0,0,false,0,864,1728,-1,clear ok=true tracked=0
+box16,baseline,0,0,2.3370,0.3572,11.5392,14.2334,71,72,SEALED,true,1,4096,true,4096,1536,4096,256,baseline ok=true expected(groups=1;A=4096;srcSize=4096) air=4096 rgroups=1
+box16,toggle_open,1,1,0.1015,0.0842,4.9191,5.1048,72,73,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,1,1,0.1143,0.0854,2.6587,2.8584,73,74,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,toggle_open,2,1,0.1882,0.0935,2.3264,2.6081,74,75,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,2,1,0.1815,0.0966,3.0288,3.3069,75,76,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,toggle_open,3,1,0.1123,0.0974,2.0658,2.2755,76,77,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,3,1,0.0422,0.1299,3.2701,3.4422,77,78,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,toggle_open,4,1,0.0526,0.1039,3.7501,3.9066,78,79,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,4,1,0.0432,0.0897,3.7978,3.9307,79,80,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,toggle_open,5,1,0.0440,0.0899,2.2350,2.3689,80,81,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,5,1,0.0393,0.0865,2.0841,2.2099,81,82,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,toggle_open,6,1,0.0399,0.0819,2.8171,2.9389,82,83,OPEN,false,1,0,false,4080,1536,4096,-1,open ok=true
+box16,toggle_close,6,1,0.0505,0.1067,2.2964,2.4536,83,84,SEALED,true,1,4096,true,4096,1536,4096,-1,close ok=true
+box16,batch_open,1,256,1.2492,0.5181,5.2422,7.0095,84,85,OPEN,false,0,0,false,0,1536,4096,-1,batch open K=256 ok=true
+box16,batch_restore,1,256,0.6423,0.5155,4.5394,5.6972,85,86,SEALED,true,1,4096,true,4096,1536,4096,-1,batch restore K=256 ok=true
+box16,clear,0,0,4.1192,2.3538,16.8955,23.3685,86,87,OPEN,false,0,0,false,0,1536,4096,-1,clear ok=true tracked=0
+box18,baseline,0,0,6.5229,3.2251,15.6814,25.4294,87,88,SEALED,true,1,5832,true,5832,1944,5832,324,baseline ok=true expected(groups=1;A=5832;srcSize=5832) air=5832 rgroups=1
+box18,toggle_open,1,1,0.0591,0.1024,3.3731,3.5346,88,89,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,1,1,0.0502,0.1310,4.2534,4.4346,89,90,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,toggle_open,2,1,0.0592,0.1071,5.3764,5.5427,90,91,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,2,1,0.0517,0.1076,2.8420,3.0013,91,92,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,toggle_open,3,1,0.0480,0.0983,2.2254,2.3717,92,93,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,3,1,0.1314,0.1757,4.5554,4.8625,93,94,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,toggle_open,4,1,0.0597,0.1096,2.6379,2.8072,94,95,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,4,1,0.0606,0.1394,2.9586,3.1586,95,96,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,toggle_open,5,1,0.0446,0.0815,3.3532,3.4793,96,97,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,5,1,0.0463,0.0785,3.1865,3.3113,97,98,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,toggle_open,6,1,0.0508,0.0850,3.2543,3.3901,98,99,OPEN,false,1,0,false,5814,1944,5832,-1,open ok=true
+box18,toggle_close,6,1,0.0466,0.0896,3.1348,3.2710,99,100,SEALED,true,1,5832,true,5832,1944,5832,-1,close ok=true
+box18,batch_open,1,256,1.2402,0.3147,7.6541,9.2090,100,101,OPEN,false,4,0,false,1224,1944,5832,-1,batch open K=256 ok=true
+box18,batch_restore,1,256,0.4526,0.3016,5.4232,6.1774,101,102,SEALED,true,1,5832,true,5832,1944,5832,-1,batch restore K=256 ok=true
+box18,clear,0,0,5.8117,1.7857,15.3875,22.9849,102,103,OPEN,false,0,0,false,0,1944,5832,-1,clear ok=true tracked=0
+box32,baseline,0,0,10.4040,5.4320,50.6164,66.4524,103,104,SEALED,true,1,32768,true,32768,6144,32768,1024,baseline ok=true expected(groups=1;A=32768;srcSize=32768) air=32768 rgroups=1
+box32,toggle_open,1,1,0.0447,0.0844,3.7470,3.8761,104,105,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,1,1,0.0518,0.1116,2.6009,2.7643,105,106,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,toggle_open,2,1,0.0500,0.1056,2.9672,3.1228,106,107,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,2,1,0.0392,0.0810,4.9390,5.0592,107,108,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,toggle_open,3,1,0.0426,0.0792,2.0967,2.2185,108,109,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,3,1,0.0573,0.1185,2.2029,2.3787,109,110,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,toggle_open,4,1,0.0828,0.1532,6.0092,6.2452,110,111,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,4,1,0.0638,0.0986,2.3697,2.5321,111,112,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,toggle_open,5,1,0.0526,0.0988,5.1755,5.3269,112,113,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,5,1,0.0948,0.1873,3.3656,3.6477,113,114,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,toggle_open,6,1,0.0569,0.1322,2.0674,2.2565,114,115,OPEN,false,1,0,false,32736,6144,32768,-1,open ok=true
+box32,toggle_close,6,1,0.0400,0.0788,3.8300,3.9488,115,116,SEALED,true,1,32768,true,32768,6144,32768,-1,close ok=true
+box32,batch_open,1,256,1.7223,0.3399,17.3620,19.4242,116,117,OPEN,false,1,0,false,24576,6144,32768,-1,batch open K=256 ok=true
+box32,batch_restore,1,256,0.8701,0.5171,7.3582,8.7454,117,118,SEALED,true,1,32768,true,32768,6144,32768,-1,batch restore K=256 ok=true
+box32,clear,0,0,15.3213,7.5800,39.7987,62.7000,118,119,OPEN,false,0,0,false,0,6144,32768,-1,clear ok=true tracked=0
+hall_x,baseline,0,0,2.5840,0.5306,7.8852,10.9998,119,120,SEALED,true,1,3087,true,3087,1862,3087,441,baseline ok=true expected(groups=1;A=3087;srcSize=3087) air=3087 rgroups=1
+hall_x,toggle_open,1,1,0.1407,0.0923,2.6355,2.8685,120,121,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,1,1,0.0275,0.0650,2.4240,2.5165,121,122,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,toggle_open,2,1,0.0366,0.0702,3.1336,3.2404,122,123,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,2,1,0.0320,0.0662,2.8179,2.9161,123,124,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,toggle_open,3,1,0.0407,0.0776,2.3308,2.4491,124,125,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,3,1,0.0425,0.0856,2.2589,2.3870,125,126,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,toggle_open,4,1,0.0320,0.1070,2.1796,2.3186,126,127,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,4,1,0.0320,0.1035,2.1700,2.3055,127,128,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,toggle_open,5,1,0.0395,0.1477,4.0983,4.2855,128,129,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,5,1,0.0356,0.0574,3.3181,3.4111,129,130,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,toggle_open,6,1,0.0379,0.0675,2.3900,2.4954,130,131,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_x,toggle_close,6,1,0.0339,0.0582,2.9290,3.0211,131,132,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_x,batch_open,1,256,0.6158,0.1076,2.5252,3.2486,132,133,OPEN,false,2,0,false,1295,1862,3087,-1,batch open K=256 ok=true
+hall_x,batch_restore,1,256,0.4065,0.1498,5.3887,5.9450,133,134,SEALED,true,1,3087,true,3087,1862,3087,-1,batch restore K=256 ok=true
+hall_x,clear,0,0,2.5843,0.5847,23.8873,27.0563,134,135,OPEN,false,0,0,false,0,1862,3087,-1,clear ok=true tracked=0
+hall_y,baseline,0,0,2.9475,0.3725,5.3621,8.6821,135,136,SEALED,true,1,3087,true,3087,1862,3087,49,baseline ok=true expected(groups=1;A=3087;srcSize=3087) air=3087 rgroups=1
+hall_y,toggle_open,1,1,0.0482,0.1060,3.7516,3.9058,136,137,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,1,1,0.0311,0.0688,2.4763,2.5762,137,138,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,toggle_open,2,1,0.0613,0.0689,2.2873,2.4175,138,139,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,2,1,0.0179,0.0337,2.0396,2.0912,139,140,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,toggle_open,3,1,0.0650,0.0831,2.8365,2.9846,140,141,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,3,1,0.0284,0.0515,3.5848,3.6647,141,142,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,toggle_open,4,1,0.0691,0.0829,2.0661,2.2181,142,143,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,4,1,0.0269,0.0520,3.8142,3.8931,143,144,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,toggle_open,5,1,0.0653,0.0845,2.0943,2.2441,144,145,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,5,1,0.0430,0.0609,3.8102,3.9141,145,146,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,toggle_open,6,1,0.0510,0.0590,2.7529,2.8629,146,147,OPEN,false,1,0,false,3024,1862,3087,-1,open ok=true
+hall_y,toggle_close,6,1,0.0619,0.3019,3.6402,4.0040,147,148,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_y,batch_open,1,49,0.8069,0.0378,2.4679,3.3126,148,149,OPEN,false,0,0,false,0,1862,3087,-1,batch open K=49 ok=true
+hall_y,batch_restore,1,49,0.0475,0.0406,2.7927,2.8808,149,150,SEALED,true,1,3087,true,3087,1862,3087,-1,batch restore K=49 ok=true
+hall_y,clear,0,0,3.1532,1.1848,13.7982,18.1362,150,151,OPEN,false,0,0,false,0,1862,3087,-1,clear ok=true tracked=0
+hall_z,baseline,0,0,3.3733,0.4384,6.8929,10.7046,151,152,SEALED,true,1,3087,true,3087,1862,3087,441,baseline ok=true expected(groups=1;A=3087;srcSize=3087) air=3087 rgroups=1
+hall_z,toggle_open,1,1,0.0475,0.0516,2.6730,2.7721,152,153,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,1,1,0.1018,0.0565,3.0959,3.2542,153,154,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,toggle_open,2,1,0.0529,0.0617,3.6930,3.8076,154,155,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,2,1,0.0933,0.0602,2.0471,2.2006,155,156,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,toggle_open,3,1,0.0420,0.0518,4.5479,4.6417,156,157,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,3,1,0.0396,0.0410,2.3063,2.3869,157,158,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,toggle_open,4,1,0.0583,0.0561,2.8644,2.9788,158,159,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,4,1,0.0378,0.0515,3.7386,3.8279,159,160,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,toggle_open,5,1,0.0504,0.0502,3.9602,4.0608,160,161,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,5,1,0.0392,0.0508,2.4276,2.5176,161,162,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,toggle_open,6,1,0.0322,0.0377,2.1578,2.2277,162,163,OPEN,false,1,0,false,3080,1862,3087,-1,open ok=true
+hall_z,toggle_close,6,1,0.0436,0.0445,2.9077,2.9958,163,164,SEALED,true,1,3087,true,3087,1862,3087,-1,close ok=true
+hall_z,batch_open,1,256,0.5992,0.0890,4.6526,5.3408,164,165,OPEN,false,2,0,false,1295,1862,3087,-1,batch open K=256 ok=true
+hall_z,batch_restore,1,256,0.5764,0.1326,2.3939,3.1029,165,166,SEALED,true,1,3087,true,3087,1862,3087,-1,batch restore K=256 ok=true
+hall_z,clear,0,0,2.8257,0.3876,11.2238,14.4371,166,167,OPEN,false,0,0,false,0,1862,3087,-1,clear ok=true tracked=0
+sphere9,baseline,0,0,1.3648,0.2200,5.8799,7.4647,167,168,SEALED,true,1,3071,true,3071,918,3071,253,baseline ok=true expected(groups=1;A=3071;srcSize=3071) air=3071 rgroups=1
+sphere9,toggle_open,1,1,0.0360,0.0471,2.9308,3.0139,168,169,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,1,1,0.0204,0.0285,2.1598,2.2087,169,170,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,toggle_open,2,1,0.0351,0.0426,2.1824,2.2601,170,171,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,2,1,0.0355,0.0473,2.3723,2.4551,171,172,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,toggle_open,3,1,0.0501,0.0639,2.1125,2.2265,172,173,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,3,1,0.0529,0.0514,2.3389,2.4432,173,174,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,toggle_open,4,1,0.0217,0.0266,3.4150,3.4633,174,175,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,4,1,0.0371,0.0542,2.8742,2.9655,175,176,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,toggle_open,5,1,0.0431,0.0558,2.2119,2.3108,176,177,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,5,1,0.0365,0.0461,2.5413,2.6239,177,178,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,toggle_open,6,1,0.0486,0.1077,2.8497,3.0060,178,179,OPEN,false,1,0,false,3052,918,3071,-1,open ok=true
+sphere9,toggle_close,6,1,0.0389,0.0522,3.8997,3.9908,179,180,SEALED,true,1,3071,true,3071,918,3071,-1,close ok=true
+sphere9,batch_open,1,253,0.7756,0.0901,5.1740,6.0397,180,181,OPEN,false,28,0,false,228,918,3071,-1,batch open K=253 ok=true
+sphere9,batch_restore,1,253,0.3149,0.0968,5.4890,5.9007,181,182,SEALED,true,1,3071,true,3071,918,3071,-1,batch restore K=253 ok=true
+sphere9,clear,0,0,1.8351,0.1956,10.3235,12.3542,182,183,OPEN,false,0,0,false,0,918,3071,-1,clear ok=true tracked=0
+utube,baseline,0,0,1.3010,0.2085,3.9216,5.4311,183,184,SEALED,true,1,675,true,675,912,675,153,baseline ok=true expected(groups=1;A=675;srcSize=675) air=675 rgroups=1
+utube,toggle_open,1,1,0.0215,0.0214,5.5400,5.5829,184,185,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,1,1,0.0331,0.0405,3.7582,3.8318,185,186,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,toggle_open,2,1,0.0319,0.0356,2.9323,2.9998,186,187,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,2,1,0.0309,0.0418,2.0798,2.1525,187,188,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,toggle_open,3,1,0.0354,0.0422,2.2710,2.3486,188,189,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,3,1,0.0360,0.0450,2.8626,2.9436,189,190,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,toggle_open,4,1,0.0324,0.0698,3.7690,3.8712,190,191,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,4,1,0.0312,0.0326,2.7189,2.7827,191,192,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,toggle_open,5,1,0.0304,0.0365,2.7547,2.8216,192,193,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,5,1,0.0323,0.0363,2.7522,2.8208,193,194,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,toggle_open,6,1,0.0214,0.0252,2.9121,2.9587,194,195,OPEN,false,1,0,false,648,912,675,-1,open ok=true
+utube,toggle_close,6,1,0.0327,0.0392,3.2672,3.3391,195,196,SEALED,true,1,675,true,675,912,675,-1,close ok=true
+utube,batch_open,1,153,0.3467,0.0802,2.9183,3.3452,196,197,OPEN,false,1,0,false,216,912,675,-1,batch open K=153 ok=true
+utube,batch_restore,1,153,0.2148,0.1374,2.3696,2.7218,197,198,SEALED,true,1,675,true,675,912,675,-1,batch restore K=153 ok=true
+utube,clear,0,0,2.2758,0.2644,7.8196,10.3598,198,199,OPEN,false,0,0,false,0,912,675,-1,clear ok=true tracked=0
+net4,baseline,0,0,0.7680,0.1490,4.9914,5.9084,199,200,SEALED,true,1,2808,true,2808,2208,2808,504,baseline ok=true expected(groups=1;A=2808;srcSize=2808) air=2808 rgroups=1
+net4,toggle_open,1,1,0.0282,0.0452,3.7304,3.8038,200,201,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,1,1,0.0312,0.0535,3.3540,3.4387,201,202,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,toggle_open,2,1,0.0289,0.0314,2.2852,2.3455,202,203,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,2,1,0.0420,0.0359,3.4767,3.5546,203,204,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,toggle_open,3,1,0.0315,0.0342,2.4094,2.4751,204,205,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,3,1,0.0316,0.0366,2.2440,2.3122,205,206,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,toggle_open,4,1,0.0442,0.0447,2.0901,2.1790,206,207,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,4,1,0.0274,0.0435,2.2966,2.3675,207,208,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,toggle_open,5,1,0.0285,0.0307,2.2206,2.2798,208,209,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,5,1,0.0189,0.0208,3.4875,3.5272,209,210,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,toggle_open,6,1,0.0303,0.0369,2.7159,2.7831,210,211,OPEN,false,1,0,false,2801,2208,2808,-1,open ok=true
+net4,toggle_close,6,1,0.0425,0.0436,2.4325,2.5186,211,212,SEALED,true,1,2808,true,2808,2208,2808,-1,close ok=true
+net4,batch_open,1,256,0.5740,0.0812,5.4000,6.0552,212,213,OPEN,false,5,0,false,1456,2208,2808,-1,batch open K=256 ok=true
+net4,batch_restore,1,256,0.3685,0.0926,5.3240,5.7851,213,214,SEALED,true,1,2808,true,2808,2208,2808,-1,batch restore K=256 ok=true
+net4,clear,0,0,2.7709,0.4599,16.6347,19.8655,214,215,OPEN,false,0,0,false,0,2208,2808,-1,clear ok=true tracked=0
+dumbbell,baseline,0,0,1.7098,0.2846,4.8760,6.8704,215,216,SEALED,true,2,892,true,1784,1199,1793,275,baseline ok=true expected(groups=2;A=1784;srcSize=892) air=1784 rgroups=2
+dumbbell,toggle_open,1,1,0.0327,0.0399,2.2811,2.3537,216,217,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,1,1,0.0396,0.0392,2.2302,2.3090,217,218,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,toggle_open,2,1,0.0372,0.0404,3.8555,3.9331,218,219,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,2,1,0.0326,0.0343,5.2046,5.2715,219,220,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,toggle_open,3,1,0.0457,0.0438,2.7353,2.8248,220,221,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,3,1,0.0383,0.0418,3.8316,3.9117,221,222,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,toggle_open,4,1,0.0339,0.0449,2.7379,2.8167,222,223,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,4,1,0.0425,0.0441,3.2019,3.2885,223,224,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,toggle_open,5,1,0.0401,0.0442,3.3820,3.4663,224,225,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,5,1,0.0420,0.0428,2.4333,2.5181,225,226,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,toggle_open,6,1,0.0418,0.0423,4.3901,4.4742,226,227,OPEN,false,2,0,false,1777,1199,1793,-1,open ok=true
+dumbbell,toggle_close,6,1,0.0405,0.0442,3.5154,3.6001,227,228,SEALED,true,2,892,true,1784,1199,1793,-1,close ok=true
+dumbbell,batch_open,1,256,0.6567,0.0926,5.5755,6.3248,228,229,OPEN,false,3,0,false,157,1199,1793,-1,batch open K=256 ok=true
+dumbbell,batch_restore,1,256,0.1103,0.0299,2.3410,2.4812,229,230,SEALED,true,2,892,true,1784,1199,1793,-1,batch restore K=256 ok=true
+dumbbell,plug_open,1,9,0.0497,0.0446,2.3210,2.4153,230,231,SEALED,true,1,1793,true,1793,1199,1793,-1,plug merged groups=1 ok=true
+dumbbell,plug_close,1,9,0.0421,0.0364,2.2721,2.3506,231,232,SEALED,true,2,892,true,1784,1199,1793,-1,plug split groups=2 ok=true
+dumbbell,plug_open,2,9,0.0425,0.0346,2.3313,2.4084,232,233,SEALED,true,1,1793,true,1793,1199,1793,-1,plug merged groups=1 ok=true
+dumbbell,plug_close,2,9,0.0442,0.0433,2.2657,2.3532,233,234,SEALED,true,2,892,true,1784,1199,1793,-1,plug split groups=2 ok=true
+dumbbell,plug_open,3,9,0.0219,0.0200,2.1972,2.2391,234,235,SEALED,true,1,1793,true,1793,1199,1793,-1,plug merged groups=1 ok=true
+dumbbell,plug_close,3,9,0.0462,0.0404,2.2934,2.3800,235,236,SEALED,true,2,892,true,1784,1199,1793,-1,plug split groups=2 ok=true
+dumbbell,plug_open,4,9,0.0464,0.0441,2.5965,2.6870,236,237,SEALED,true,1,1793,true,1793,1199,1793,-1,plug merged groups=1 ok=true
+dumbbell,plug_close,4,9,0.0579,0.0438,2.0493,2.1510,237,238,SEALED,true,2,892,true,1784,1199,1793,-1,plug split groups=2 ok=true
+dumbbell,plug_open,5,9,0.0458,0.0469,2.8516,2.9443,238,239,SEALED,true,1,1793,true,1793,1199,1793,-1,plug merged groups=1 ok=true
+dumbbell,plug_close,5,9,0.0429,0.0407,2.7164,2.8000,239,240,SEALED,true,2,892,true,1784,1199,1793,-1,plug split groups=2 ok=true
+dumbbell,clear,0,0,1.7311,0.2555,15.7258,17.7124,240,241,OPEN,false,0,0,false,0,1199,1793,-1,clear ok=true tracked=0
+shell64,baseline,0,0,33.9600,4.5547,434.7228,473.2375,241,242,SEALED,true,1,238328,true,238328,23064,238328,3844,baseline ok=true expected(groups=1;A=238328;srcSize=238328) air=238328 rgroups=1
+shell64,toggle_open,1,1,0.0431,0.0182,2.9478,3.0091,242,243,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,1,1,0.0320,0.0342,2.3151,2.3813,243,244,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,toggle_open,2,1,0.0722,0.0238,4.7684,4.8644,244,245,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,2,1,0.0282,0.0304,5.7890,5.8476,245,246,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,toggle_open,3,1,0.0470,0.0417,2.5068,2.5955,246,247,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,3,1,0.0370,0.0427,2.3225,2.4022,247,248,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,toggle_open,4,1,0.0442,0.0329,2.0327,2.1098,248,249,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,4,1,0.0406,0.0420,2.9288,3.0114,249,250,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,toggle_open,5,1,0.0509,0.0458,2.2785,2.3752,250,251,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,5,1,0.0669,0.0709,2.1185,2.2563,251,252,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,toggle_open,6,1,0.0443,0.0405,2.1628,2.2476,252,253,OPEN,false,1,0,false,238266,23064,238328,-1,open ok=true
+shell64,toggle_close,6,1,0.0332,0.0364,2.2240,2.2936,253,254,SEALED,true,1,238328,true,238328,23064,238328,-1,close ok=true
+shell64,batch_open,1,256,2.0995,0.0862,10.2055,12.3912,254,255,OPEN,false,1,0,false,222456,23064,238328,-1,batch open K=256 ok=true
+shell64,batch_restore,1,256,0.5175,0.1089,7.7646,8.3910,255,256,SEALED,true,1,238328,true,238328,23064,238328,-1,batch restore K=256 ok=true
+shell64,clear,0,0,54.5614,7.9482,614.9910,677.5006,256,257,OPEN,false,0,0,false,0,23064,238328,-1,clear ok=true tracked=0
+shell128,baseline,0,0,115.3835,25.3290,4957.6378,5098.3503,257,258,SEALED,true,1,2000376,true,2000376,95256,2000376,15876,baseline ok=true expected(groups=1;A=2000376;srcSize=2000376) air=2000376 rgroups=1
+shell128,toggle_open,1,1,0.0428,0.0129,2.4073,2.4630,258,259,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,1,1,0.0661,0.0261,3.3514,3.4436,259,260,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,toggle_open,2,1,0.0311,0.0180,3.8843,3.9334,260,261,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,2,1,0.0163,0.0159,3.8814,3.9136,261,262,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,toggle_open,3,1,0.0212,0.0179,3.9281,3.9672,262,263,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,3,1,0.0222,0.0280,2.8533,2.9035,263,264,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,toggle_open,4,1,0.0344,0.0222,2.8194,2.8760,264,265,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,4,1,0.0261,0.0284,2.1271,2.1816,265,266,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,toggle_open,5,1,0.0228,0.0132,2.7040,2.7400,266,267,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,5,1,0.0341,0.0346,2.7340,2.8027,267,268,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,toggle_open,6,1,0.0342,0.0210,3.3783,3.4335,268,269,OPEN,false,1,0,false,2000250,95256,2000376,-1,open ok=true
+shell128,toggle_close,6,1,0.0234,0.0224,2.8218,2.8676,269,270,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,close ok=true
+shell128,batch_open,1,256,3.4664,0.1956,19.2953,22.9573,270,271,OPEN,false,1,0,false,1968120,95256,2000376,-1,batch open K=256 ok=true
+shell128,batch_restore,1,256,0.3642,0.1393,16.7293,17.2328,271,272,SEALED,true,1,2000376,true,2000376,95256,2000376,-1,batch restore K=256 ok=true
+shell128,clear,0,0,253.0962,6.5375,5858.2417,6117.8754,272,273,OPEN,false,0,0,false,0,95256,2000376,-1,clear ok=true tracked=0
+shell200,baseline,0,0,352.8514,21.9549,19667.4474,20042.2537,273,274,SEALED,true,1,7762392,true,7762392,235224,7762392,39204,baseline ok=true expected(groups=1;A=7762392;srcSize=7762392) air=7762392 rgroups=1
+shell200,toggle_open,1,1,0.0437,0.0519,4.9325,5.0281,274,275,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,1,1,0.0239,0.0287,2.2792,2.3318,275,276,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,toggle_open,2,1,0.0207,0.0133,2.9596,2.9936,276,277,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,2,1,0.0228,0.0285,2.4115,2.4628,277,278,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,toggle_open,3,1,0.0240,0.0233,3.5868,3.6341,278,279,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,3,1,0.0242,0.0270,2.9810,3.0322,279,280,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,toggle_open,4,1,0.0331,0.0130,3.8927,3.9388,280,281,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,4,1,0.0183,0.0135,2.6593,2.6911,281,282,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,toggle_open,5,1,0.0635,0.0305,11.7929,11.8869,282,283,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,5,1,0.0141,0.0162,2.0404,2.0707,283,284,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,toggle_open,6,1,0.0516,0.0380,5.4009,5.4905,284,285,OPEN,false,1,0,false,7762194,235224,7762392,-1,open ok=true
+shell200,toggle_close,6,1,0.0133,0.0107,2.9560,2.9800,285,286,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,close ok=true
+shell200,batch_open,1,256,8.5033,0.0772,24.3464,32.9269,286,287,OPEN,false,1,0,false,7711704,235224,7762392,-1,batch open K=256 ok=true
+shell200,batch_restore,1,256,1.2748,0.0482,29.8039,31.1269,287,288,SEALED,true,1,7762392,true,7762392,235224,7762392,-1,batch restore K=256 ok=true
+shell200,clear,0,0,912.5037,23.9000,22989.1671,23925.5708,288,289,OPEN,false,0,0,false,0,235224,7762392,-1,clear ok=true tracked=0

@@ -1,0 +1,43 @@
+>>> [2026-12-21 19:18:43.290] sbstress flood shell200 120 512
+
+
+>>> [2026-12-21 19:21:30.620] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [2026-12-21 19:21:30.622] starbeam groups 10
+[Starbeam] region=bench
+[Starbeam] groups=1 A=2573208
+[Starbeam] g38 OPEN size=2573208 sampleWorld=(70,-61,33)
+
+>>> [2026-12-21 19:21:30.623] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3347 applied=3347 queue=0/1024 batches=3347 overloads=0 resyncs=0 lastApplyMs=11410.868
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=3347,applied=3347,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=5375400 duplicates=879266 flushes=3340 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false
+
+>>> [2026-12-21 19:21:30.631] sbstress repair shell200
+
+
+>>> [2026-12-21 19:22:04.900] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [2026-12-21 19:22:04.901] starbeam groups 10
+[Starbeam] region=bench
+[Starbeam] groups=1 A=7762392
+[Starbeam] g38 SEALED size=7762392 sampleWorld=(72,-61,40)
+
+>>> [2026-12-21 19:22:04.905] sbstress clear
+
+
+>>> [2026-12-21 19:22:30.068] starbeam auditdeep
+[Starbeam] auditDeep: verify=OK partitionVsBfsOracle=MATCH
+
+>>> [2026-12-21 19:22:30.069] starbeam runtime
+[Starbeam] runtime: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=3349 applied=3349 queue=0/1024 batches=3349 overloads=0 resyncs=0 lastApplyMs=23092.864
+[Starbeam] status=RUNNING
+[Starbeam] syncRegions: busyRegions=0 bench=quiescent[status=RUNNING,accepted=3349,applied=3349,queue=0/1024]
+[Starbeam] coalesce: windowMs=250 pending=0 peakPending=235224 enqueued=5636832 duplicates=879266 flushes=3342 deferredTicks=7344 coalescedSubmits=774 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=46863.3 avgDeferMs=453.3 backlog=false
+
+>>> [2026-12-21 19:22:30.073] sbstress heavy shell200 60 1024
+
+

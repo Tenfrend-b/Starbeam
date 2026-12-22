@@ -1,3 +1,5 @@
+[简体中文](CONTRIBUTING.zh-CN.md) | **English**
+
 # Contributing to Starbeam
 
 Thanks for taking a look. Starbeam 1.0 is a working release; issues, reproducible reports, documentation fixes and code changes are welcome.
@@ -6,9 +8,9 @@ Thanks for taking a look. Starbeam 1.0 is a working release; issues, reproducibl
 
 Read, in this order:
 
-1. [MAINTAINING.md](MAINTAINING.md) — five invariants, module map, where each kind of change belongs, release process.
-2. [IMPLEMENTATION.md](IMPLEMENTATION.md) — algorithm/perf history and why current thresholds/fast paths exist.
-3. [GUIDE.md](GUIDE.md) — user/admin/developer-facing behavior that must stay consistent.
+1. [MAINTAINING.md](MAINTAINING.en.md) — five invariants, module map, where each kind of change belongs, release process.
+2. [IMPLEMENTATION.md](IMPLEMENTATION.en.md) — algorithm/perf history and why current thresholds/fast paths exist.
+3. [GUIDE.md](GUIDE.en.md) — user/admin/developer-facing behavior that must stay consistent.
 
 Key invariants (do not break):
 
@@ -36,7 +38,7 @@ java -Xmx3G -cp 'starbeam-engine/target/classes;starbeam-core/target/classes' de
 
 ## Scope of discussions
 
-The [README](README.md) lists measured performance, difficult structural cases and current limitations ([English](README.en.md)). Issues and pull requests about bugs, reproducibility, documentation and code changes are welcome; small, well-explained changes are easier to review than large rewrites.
+The [README](README.en.md) lists measured performance, difficult structural cases and current limitations ([English](README.en.md)). Issues and pull requests about bugs, reproducibility, documentation and code changes are welcome; small, well-explained changes are easier to review than large rewrites.
 
 If you change public API, `.sbm` format, policy identity or region layout rules, please open an issue/discussion first and update `CHANGELOG.md` + `GUIDE.md` + `MAINTAINING.md`.
 

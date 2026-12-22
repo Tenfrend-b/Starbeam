@@ -1,0 +1,251 @@
+Starting org.bukkit.craftbukkit.Main
+System Info: Java 17 (Java HotSpot(TM) 64-Bit Server VM 17.0.9+11-LTS-201) Host: Windows 11 10.0 (amd64)
+Loading libraries, please wait...
+2026-12-21 19:32:33,168 ServerMain WARN Advanced terminal features are not available in this environment
+[19:32:46 INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[19:32:47 INFO]: Found new data pack file/bukkit, loading it automatically
+[19:32:49 ERROR]: No key layers in MapLike[{}]
+[19:32:51 INFO]: Loaded 7 recipes
+[19:32:53 INFO]: Starting minecraft server version 1.20.1
+[19:32:53 INFO]: Loading properties
+[19:32:53 INFO]: This server is running Paper version git-Paper-196 (MC: 1.20.1) (Implementing API version 1.20.1-R0.1-SNAPSHOT) (Git: 773dd72)
+[19:32:54 INFO]: Using 4 threads for Netty based IO
+[19:32:54 INFO]: Server Ping Player Sample Count: 12
+[19:32:55 WARN]: [!] The timings profiler has been enabled but has been scheduled for removal from Paper in the future.
+    We recommend installing the spark profiler as a replacement: https://spark.lucko.me/
+    For more information please visit: https://github.com/PaperMC/Paper/issues/8948
+[19:32:55 INFO]: [ChunkTaskScheduler] Chunk system is using 1 I/O threads, 4 worker threads, and gen parallelism of 4 threads
+[19:32:55 INFO]: Default game type: SURVIVAL
+[19:32:55 INFO]: Generating keypair
+[19:32:55 INFO]: Starting Minecraft server on *:25580
+[19:32:56 INFO]: Using default channel type
+[19:32:56 INFO]: Paper: Using Java compression from Velocity.
+[19:32:56 INFO]: Paper: Using Java cipher from Velocity.
+[19:32:57 INFO]: [Starbeam] Loading server plugin Starbeam v1.1
+[19:32:57 INFO]: [SBStress] Loading server plugin SBStress v1.1.0
+[19:32:57 INFO]: Server permissions file permissions.yml is empty, ignoring it
+[19:32:57 WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[19:32:57 WARN]: The server will make no attempt to authenticate usernames. Beware.
+[19:32:57 WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[19:32:57 WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[19:32:57 INFO]: Preparing level "world"
+[19:32:57 ERROR]: No key layers in MapLike[{}]
+[19:32:59 ERROR]: No key layers in MapLike[{}]
+[19:33:01 INFO]: Preparing start region for dimension minecraft:overworld
+[19:33:01 INFO]: Time elapsed: 57 ms
+[19:33:01 INFO]: Preparing start region for dimension minecraft:the_end
+[19:33:01 INFO]: Time elapsed: 26 ms
+[19:33:01 INFO]: [Starbeam] Enabling Starbeam v1.1
+[19:33:01 INFO]: [Starbeam] Language=en (keys=87; env STARBEAM_LANG overrides config 'language'; files: plugins/Starbeam/lang/)
+[19:33:01 INFO]: [Starbeam] Public API registered: dev.starbeam.paper.api.StarbeamAPI (Bukkit ServicesManager)
+[19:33:01 INFO]: [Starbeam] Starbeam config: language=en world=world origin=(-512,-64,288) scan=(0,80,800) r=96 y=[32,192] test=(100,100,100) policy.mode=barrier-list extraPassable=[] barrierList=[STONE, GLASS] runtime.queueCapacity=1024 runtime.coalesceWindowMs=250
+[19:33:01 INFO]: [Starbeam] CoreProtect not present; using Bukkit event bridge + commands
+[19:33:01 INFO]: [SBStress] Enabling SBStress v1.1.0
+[19:33:01 INFO]: [SBStress] SBStress enabled; api=true world=true dataDir=plugins\SBStress
+[19:33:02 INFO]: Starting remote control listener
+[19:33:02 INFO]: Thread RCON Listener started
+[19:33:02 INFO]: RCON running on 0.0.0.0:25579
+[19:33:02 INFO]: Running delayed init tasks
+[19:33:02 INFO]: Done (8.918s)! For help, type "help"
+[19:33:02 INFO]: Timings Reset
+[19:33:02 INFO]: [Starbeam] Multi-region mode=multi: bindings=1 preload=true preloadOwners=[] bench[unloaded]
+[19:33:08 INFO]: [Starbeam] Baseline ready: scannedBlocks=16056320 barrierCells=0 scanMs=5621 indexMs=47 rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000
+[19:33:08 INFO]: [Starbeam] Runtime started: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000
+[19:33:08 INFO]: [Starbeam] Region bench loaded: [-8..215, -64..255, -8..215] 224x320x224 rev=1 A=0 groups=0 initMs=5691
+[19:33:08 INFO]: [Starbeam] Starbeam ready (attempt 1): mode=multi regions=1 loaded=1 | region=bench world=world origin=(-8,-64,-8) domain=224x320x224 epoch=1 status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=0 applied=0 queue=0/1024 batches=0 overloads=0 resyncs=0 lastApplyMs=0.000 | engine: rev=1 groups=0 A=0 AIndex[size=0, densePages=0, denseLookups=0, sparseLookups=0, sparseSize=0] owners[blocks=0,blockHigh=0,adjDirty=0] topo[built=0,single=0,multi=0,complex=0,dirty=0] map[pages=3920 allBarrier=0 allPassable=3920 mixed=0 barrierCells=0] batches=0 lastBatchMs=0.000 scanMs=5621 lastBatchAt=1970-01-01T00:00:00Z | sync: events=0 locations=0 sameClassIgnored=0 toggles=0 batches=0 deferredLocs=0 rejectedBatches=0 quiescent=true | oracle=off calls=0 deferred=0 errors=0 oracleMs=0.000 | coalesce: windowMs=250 pending=0 peakPending=0 enqueued=0 duplicates=0 flushes=0 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:33:08 WARN]: Can't keep up! Is the server overloaded? Running 5726ms or 114 ticks behind
+[19:33:16 INFO]: Thread RCON Client /127.0.0.1 started
+[19:33:16 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:33:22 INFO]: Thread RCON Client /127.0.0.1 started
+[19:33:23 INFO]: Thread RCON Client /127.0.0.1 started
+[19:33:23 INFO]: [SBStress] SBStress START: bench [box5, box8, box10, box12, box16, box18, box32, hall_x, hall_y, hall_z, sphere9, utube, net4, dumbbell, shell64, shell128, shell200] cycles=6 batchK=256
+[19:33:23 INFO]: [SBStress] SBStress bench start: box5 interior=125 barrier=150 topSkin=25
+[19:33:24 INFO]: [SBStress] SBStress bench shape done: box5
+[19:33:24 INFO]: [SBStress] SBStress bench start: box8 interior=512 barrier=384 topSkin=64
+[19:33:25 INFO]: [SBStress] SBStress bench shape done: box8
+[19:33:25 INFO]: [SBStress] SBStress bench start: box10 interior=1000 barrier=600 topSkin=100
+[19:33:26 INFO]: [SBStress] SBStress bench shape done: box10
+[19:33:26 INFO]: [SBStress] SBStress bench start: box12 interior=1728 barrier=864 topSkin=144
+[19:33:27 INFO]: [SBStress] SBStress bench shape done: box12
+[19:33:27 INFO]: [SBStress] SBStress bench start: box16 interior=4096 barrier=1536 topSkin=256
+[19:33:28 INFO]: [SBStress] SBStress bench shape done: box16
+[19:33:28 INFO]: [SBStress] SBStress bench start: box18 interior=5832 barrier=1944 topSkin=324
+[19:33:30 INFO]: [SBStress] SBStress bench shape done: box18
+[19:33:30 INFO]: [SBStress] SBStress bench start: box32 interior=32768 barrier=6144 topSkin=1024
+[19:33:31 INFO]: [SBStress] SBStress bench shape done: box32
+[19:33:31 INFO]: [SBStress] SBStress bench start: hall_x interior=3087 barrier=1862 topSkin=441
+[19:33:32 INFO]: [SBStress] SBStress bench shape done: hall_x
+[19:33:32 INFO]: [SBStress] SBStress bench start: hall_y interior=3087 barrier=1862 topSkin=49
+[19:33:33 INFO]: [SBStress] SBStress bench shape done: hall_y
+[19:33:33 INFO]: [SBStress] SBStress bench start: hall_z interior=3087 barrier=1862 topSkin=441
+[19:33:34 INFO]: [SBStress] SBStress bench shape done: hall_z
+[19:33:34 INFO]: [SBStress] SBStress bench start: sphere9 interior=3071 barrier=918 topSkin=253
+[19:33:35 INFO]: [SBStress] SBStress bench shape done: sphere9
+[19:33:35 INFO]: [SBStress] SBStress bench start: utube interior=675 barrier=912 topSkin=153
+[19:33:36 INFO]: [SBStress] SBStress bench shape done: utube
+[19:33:36 INFO]: [SBStress] SBStress bench start: net4 interior=2808 barrier=2208 topSkin=504
+[19:33:37 INFO]: [SBStress] SBStress bench shape done: net4
+[19:33:37 INFO]: [SBStress] SBStress bench start: dumbbell interior=1793 barrier=1199 topSkin=275
+[19:33:39 INFO]: [SBStress] SBStress bench shape done: dumbbell
+[19:33:39 INFO]: [SBStress] SBStress bench start: shell64 interior=238328 barrier=23064 topSkin=3844
+[19:33:41 INFO]: [SBStress] SBStress bench shape done: shell64
+[19:33:43 INFO]: [SBStress] SBStress bench start: shell128 interior=2000376 barrier=95256 topSkin=15876
+[19:33:56 INFO]: [SBStress] SBStress bench shape done: shell128
+[19:34:05 INFO]: [SBStress] SBStress bench start: shell200 interior=7762392 barrier=235224 topSkin=39204
+[19:34:53 INFO]: [SBStress] SBStress bench shape done: shell200
+[19:34:53 INFO]: [SBStress] SBStress bench done: shapes=17/17 failed=[] elapsedMs=90047 status=RUNNING accepted=289 applied=289 queue=0/1024 batches=289 overloads=0 resyncs=0 lastApplyMs=19175.983 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=758968 duplicates=0 flushes=282 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:34:53 INFO]: [SBStress] SBStress DONE: bench [box5, box8, box10, box12, box16, box18, box32, hall_x, hall_y, hall_z, sphere9, utube, net4, dumbbell, shell64, shell128, shell200] cycles=6 batchK=256 elapsedMs=90099
+[19:34:53 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:34:54 INFO]: [SBStress] SBStress START: step box5 axis=auto mode=wait
+[19:34:54 INFO]: [SBStress] SBStress step box5 build complete ok=true elapsedMs=605
+[19:34:55 INFO]: [SBStress] SBStress step box5 done ok elapsedMs=1145
+[19:34:55 INFO]: [SBStress] SBStress DONE: step box5 axis=auto mode=wait elapsedMs=1196
+[19:34:55 INFO]: [SBStress] SBStress START: step box8 axis=auto mode=wait
+[19:34:56 INFO]: [SBStress] SBStress step box8 build complete ok=true elapsedMs=795
+[19:34:57 INFO]: [SBStress] SBStress step box8 done ok elapsedMs=1499
+[19:34:57 INFO]: [SBStress] SBStress DONE: step box8 axis=auto mode=wait elapsedMs=1533
+[19:34:57 INFO]: [SBStress] SBStress START: step box10 axis=auto mode=wait
+[19:34:58 INFO]: [SBStress] SBStress step box10 build complete ok=true elapsedMs=857
+[19:34:59 INFO]: [SBStress] SBStress step box10 done ok elapsedMs=1705
+[19:34:59 INFO]: [SBStress] SBStress DONE: step box10 axis=auto mode=wait elapsedMs=1717
+[19:34:59 INFO]: [SBStress] SBStress START: step box12 axis=auto mode=wait
+[19:35:00 INFO]: [SBStress] SBStress step box12 build complete ok=true elapsedMs=949
+[19:35:01 INFO]: [SBStress] SBStress step box12 done ok elapsedMs=1904
+[19:35:01 INFO]: [SBStress] SBStress DONE: step box12 axis=auto mode=wait elapsedMs=1943
+[19:35:02 INFO]: [SBStress] SBStress START: step box16 axis=auto mode=wait
+[19:35:03 INFO]: [SBStress] SBStress step box16 build complete ok=true elapsedMs=1143
+[19:35:04 INFO]: [SBStress] SBStress step box16 done ok elapsedMs=2252
+[19:35:04 INFO]: [SBStress] SBStress DONE: step box16 axis=auto mode=wait elapsedMs=2281
+[19:35:04 INFO]: [SBStress] SBStress START: step box18 axis=auto mode=wait
+[19:35:06 INFO]: [SBStress] SBStress step box18 build complete ok=true elapsedMs=1197
+[19:35:07 INFO]: [SBStress] SBStress step box18 done ok elapsedMs=2398
+[19:35:07 INFO]: [SBStress] SBStress DONE: step box18 axis=auto mode=wait elapsedMs=2444
+[19:35:07 INFO]: [SBStress] SBStress START: step box32 axis=auto mode=wait
+[19:35:09 INFO]: [SBStress] SBStress step box32 build complete ok=true elapsedMs=1940
+[19:35:11 INFO]: [SBStress] SBStress step box32 done ok elapsedMs=3888
+[19:35:11 INFO]: [SBStress] SBStress DONE: step box32 axis=auto mode=wait elapsedMs=3962
+[19:35:12 INFO]: [SBStress] SBStress START: step hall_x axis=auto mode=wait
+[19:35:15 INFO]: [SBStress] SBStress step hall_x build complete ok=true elapsedMs=3446
+[19:35:19 INFO]: [SBStress] SBStress step hall_x done ok elapsedMs=6941
+[19:35:19 INFO]: [SBStress] SBStress DONE: step hall_x axis=auto mode=wait elapsedMs=6977
+[19:35:19 INFO]: [SBStress] SBStress START: step hall_y axis=auto mode=wait
+[19:35:23 INFO]: [SBStress] SBStress step hall_y build complete ok=true elapsedMs=3512
+[19:35:26 INFO]: [SBStress] SBStress step hall_y done ok elapsedMs=7049
+[19:35:26 INFO]: [SBStress] SBStress DONE: step hall_y axis=auto mode=wait elapsedMs=7097
+[19:35:27 INFO]: [SBStress] SBStress START: step hall_z axis=auto mode=wait
+[19:35:30 INFO]: [SBStress] SBStress step hall_z build complete ok=true elapsedMs=3499
+[19:35:34 INFO]: [SBStress] SBStress step hall_z done ok elapsedMs=6999
+[19:35:34 INFO]: [SBStress] SBStress DONE: step hall_z axis=auto mode=wait elapsedMs=7015
+[19:35:34 INFO]: [SBStress] SBStress START: step sphere9 axis=auto mode=wait
+[19:35:35 INFO]: [SBStress] SBStress step sphere9 build complete ok=true elapsedMs=1349
+[19:35:37 INFO]: [SBStress] SBStress step sphere9 done ok elapsedMs=2700
+[19:35:37 INFO]: [SBStress] SBStress DONE: step sphere9 axis=auto mode=wait elapsedMs=2738
+[19:35:37 INFO]: [SBStress] SBStress START: step utube axis=auto mode=wait
+[19:35:39 INFO]: [SBStress] SBStress step utube build complete ok=true elapsedMs=1701
+[19:35:40 INFO]: [SBStress] SBStress step utube done ok elapsedMs=3448
+[19:35:40 INFO]: [SBStress] SBStress DONE: step utube axis=auto mode=wait elapsedMs=3469
+[19:35:41 INFO]: [SBStress] SBStress START: step net4 axis=auto mode=wait
+[19:35:43 INFO]: [SBStress] SBStress step net4 build complete ok=true elapsedMs=1998
+[19:35:45 INFO]: [SBStress] SBStress step net4 done ok elapsedMs=3998
+[19:35:45 INFO]: [SBStress] SBStress DONE: step net4 axis=auto mode=wait elapsedMs=4050
+[19:35:45 INFO]: [SBStress] SBStress START: step dumbbell axis=auto mode=wait
+[19:35:47 INFO]: [SBStress] SBStress step dumbbell build complete ok=true elapsedMs=1998
+[19:35:49 INFO]: [SBStress] SBStress step dumbbell done ok elapsedMs=3998
+[19:35:49 INFO]: [SBStress] SBStress DONE: step dumbbell axis=auto mode=wait elapsedMs=4029
+[19:35:50 INFO]: [SBStress] SBStress START: step shell64 axis=auto mode=wait
+[19:35:54 INFO]: [SBStress] SBStress step shell64 build complete ok=true elapsedMs=3648
+[19:35:57 INFO]: [SBStress] SBStress step shell64 done ok elapsedMs=7152
+[19:35:57 INFO]: [SBStress] SBStress DONE: step shell64 axis=auto mode=wait elapsedMs=7216
+[19:35:57 INFO]: [SBStress] SBStress START: step shell128 axis=auto mode=wait
+[19:36:07 INFO]: [SBStress] SBStress step shell128 build complete ok=true elapsedMs=9294
+[19:36:16 INFO]: [SBStress] SBStress step shell128 done ok elapsedMs=18093
+[19:36:16 INFO]: [SBStress] SBStress DONE: step shell128 axis=auto mode=wait elapsedMs=18632
+[19:36:17 INFO]: [SBStress] SBStress START: step shell200 axis=auto mode=wait
+[19:36:43 INFO]: [SBStress] SBStress step shell200 build complete ok=true elapsedMs=22528
+[19:37:01 INFO]: [SBStress] SBStress step shell200 done ok elapsedMs=40427
+[19:37:01 INFO]: [SBStress] SBStress DONE: step shell200 axis=auto mode=wait elapsedMs=43954
+[19:37:01 INFO]: [SBStress] SBStress START: kbatch shell128 ks=[256, 512, 1024, 2048]
+[19:37:05 INFO]: [SBStress] SBStress kbatch shell128 K=256 openWait=60.6227 closeWait=18.1054
+[19:37:05 INFO]: [SBStress] SBStress kbatch shell128 K=512 openWait=31.2483 closeWait=40.6797
+[19:37:06 INFO]: [SBStress] SBStress kbatch shell128 K=1024 openWait=81.6981 closeWait=96.0485
+[19:37:06 INFO]: [SBStress] SBStress kbatch shell128 K=2048 openWait=174.3480 closeWait=232.3369
+[19:37:07 INFO]: [SBStress] SBStress kbatch done shell128 status=RUNNING accepted=1942 applied=1942 queue=0/1024 batches=1942 overloads=0 resyncs=0 lastApplyMs=230.755 A=2000376 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=1613882 duplicates=0 flushes=1935 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:37:07 INFO]: [SBStress] SBStress DONE: kbatch shell128 ks=[256, 512, 1024, 2048] elapsedMs=5722
+[19:37:07 INFO]: Thread RCON Client /127.0.0.1 started
+[19:37:08 INFO]: [SBStress] SBStress START: kbatch shell200 ks=[256, 512, 1024, 2048]
+[19:37:11 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[19:37:14 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=88.0075 notifyMs=2.3273 waitMs=2824.3244 status=RUNNING accepted=1943 applied=1943 queue=0/1024 batches=1943 overloads=0 resyncs=0 lastApplyMs=2801.757 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=1709138 duplicates=0 flushes=1936 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:37:27 INFO]: [SBStress] SBStress kbatch shell200 K=256 openWait=153.7295 closeWait=33.9037
+[19:37:28 INFO]: [SBStress] SBStress kbatch shell200 K=512 openWait=71.2998 closeWait=78.2840
+[19:37:28 INFO]: [SBStress] SBStress kbatch shell200 K=1024 openWait=147.9110 closeWait=179.1957
+[19:37:29 INFO]: [SBStress] SBStress kbatch shell200 K=2048 openWait=329.4942 closeWait=484.1105
+[19:37:29 INFO]: [SBStress] SBStress kbatch done shell200 status=RUNNING accepted=1952 applied=1952 queue=0/1024 batches=1952 overloads=0 resyncs=0 lastApplyMs=481.669 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=1952042 duplicates=0 flushes=1945 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:37:29 INFO]: [SBStress] SBStress DONE: kbatch shell200 ks=[256, 512, 1024, 2048] elapsedMs=21892
+[19:37:30 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:37:30 INFO]: Thread RCON Client /127.0.0.1 started
+[19:37:30 INFO]: [SBStress] SBStress START: heavy shell128 90s k=512
+[19:37:31 INFO]: [SBStress] SBStress ensureEmpty: clearing 235224 glass, 0 stone
+[19:37:43 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=359.8505 notifyMs=7.7259 waitMs=11137.7462 status=RUNNING accepted=1953 applied=1953 queue=0/1024 batches=1953 overloads=0 resyncs=0 lastApplyMs=11052.372 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=2187266 duplicates=0 flushes=1946 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:39:16 INFO]: [SBStress] SBStress heavy done: shape=shell128 seconds=90 k=512 cycles=301 ops=602 openWaitMs[p50=66.1284 p95=89.4652 p99=108.6552 min=32.8838 max=126.5828] closeWaitMs[p50=52.2975 p95=72.6534 p99=98.7312 min=35.5896 max=102.9310] end: status=RUNNING accepted=2556 applied=2556 queue=0/1024 batches=2556 overloads=0 resyncs=0 lastApplyMs=61.445 A=2000376 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=2590746 duplicates=0 flushes=2549 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[19:39:16 INFO]: [SBStress] SBStress DONE: heavy shell128 90s k=512 elapsedMs=105817
+[19:39:17 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:39:17 INFO]: Thread RCON Client /127.0.0.1 started
+[19:39:17 INFO]: [SBStress] SBStress START: heavy shell200 90s k=1024
+[19:39:20 INFO]: [SBStress] SBStress ensureEmpty: clearing 95256 glass, 0 stone
+[19:39:24 INFO]: [SBStress] SBStress clearAll: cells=95256 editMs=84.7826 notifyMs=2.6957 waitMs=3113.7786 status=RUNNING accepted=2557 applied=2557 queue=0/1024 batches=2557 overloads=0 resyncs=0 lastApplyMs=3089.13 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=2686002 duplicates=0 flushes=2550 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:41:07 INFO]: [SBStress] SBStress heavy done: shape=shell200 seconds=90 k=1024 cycles=102 ops=204 openWaitMs[p50=275.1601 p95=655.4517 p99=682.2686 min=123.8028 max=722.3480] closeWaitMs[p50=267.1736 p95=594.9463 p99=635.8216 min=156.1961 max=637.7307] end: status=RUNNING accepted=2762 applied=2762 queue=0/1024 batches=2762 overloads=0 resyncs=0 lastApplyMs=611.89 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3130122 duplicates=0 flushes=2755 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false 
+[19:41:07 INFO]: [SBStress] SBStress DONE: heavy shell200 90s k=1024 elapsedMs=110075
+[19:41:08 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:41:08 INFO]: Thread RCON Client /127.0.0.1 started
+[19:41:09 INFO]: [SBStress] SBStress START: flood shell200 180s k=512
+[19:41:17 INFO]: [SBStress] SBStress ensureEmpty: clearing 235224 glass, 0 stone
+[19:41:42 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=843.1105 notifyMs=18.4692 waitMs=23987.7736 status=RUNNING accepted=2763 applied=2763 queue=0/1024 batches=2763 overloads=0 resyncs=0 lastApplyMs=23759.597 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=3365346 duplicates=0 flushes=2756 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false
+[19:42:09 INFO]: [SBStress] SBStress flood baseline built: editMs=282.3620 notifyMs=46.0676 waitMs=25492.1015 ok=true
+[19:42:09 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 9216 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2765,applied=2764,queue=0/1024] | windowMs=250 pending=9216 peakPending=235224 enqueued=3610298 duplicates=0 flushes=2758 deferredTicks=36 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=1 maxDeferMs=0.0 avgDeferMs=0.0
+[19:42:10 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2766,applied=2765,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3616954 duplicates=0 flushes=2759 deferredTicks=61 coalescedSubmits=1 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=2 maxDeferMs=482.5 avgDeferMs=482.5
+[19:42:15 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2767,applied=2766,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=3656669 duplicates=11485 flushes=2760 deferredTicks=260 coalescedSubmits=2 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=3 maxDeferMs=4980.1 avgDeferMs=2731.3
+[19:42:30 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2769,applied=2768,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3697920 duplicates=129466 flushes=2762 deferredTicks=880 coalescedSubmits=4 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=4 maxDeferMs=15323.4 avgDeferMs=5254.4
+[19:42:31 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2770,applied=2769,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3710208 duplicates=129466 flushes=2763 deferredTicks=927 coalescedSubmits=5 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=5 maxDeferMs=15323.4 avgDeferMs=4445.0
+[19:42:39 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2771,applied=2770,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3749411 duplicates=171671 flushes=2764 deferredTicks=1244 coalescedSubmits=6 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=6 maxDeferMs=15323.4 avgDeferMs=5032.6
+[19:42:41 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2772,applied=2771,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3763235 duplicates=171671 flushes=2765 deferredTicks=1297 coalescedSubmits=7 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=7 maxDeferMs=15323.4 avgDeferMs=4503.3
+[19:42:46 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2773,applied=2772,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3802438 duplicates=186228 flushes=2766 deferredTicks=1506 coalescedSubmits=8 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=8 maxDeferMs=15323.4 avgDeferMs=4597.5
+[19:43:00 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2774,applied=2773,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3841641 duplicates=291409 flushes=2767 deferredTicks=2069 coalescedSubmits=9 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=9 maxDeferMs=15323.4 avgDeferMs=5651.4
+[19:43:05 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2775,applied=2774,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3880844 duplicates=304430 flushes=2768 deferredTicks=2272 coalescedSubmits=10 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=10 maxDeferMs=15323.4 avgDeferMs=5598.3
+[19:43:19 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2776,applied=2775,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=3920559 duplicates=409099 flushes=2769 deferredTicks=2835 coalescedSubmits=11 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=11 maxDeferMs=15323.4 avgDeferMs=6366.4
+[19:43:27 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2777,applied=2776,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3959250 duplicates=449768 flushes=2770 deferredTicks=3144 coalescedSubmits=12 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=12 maxDeferMs=15323.4 avgDeferMs=6483.4
+[19:43:28 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 2560 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2778,applied=2777,queue=0/1024] | windowMs=250 pending=2560 peakPending=235224 enqueued=3965906 duplicates=449768 flushes=2771 deferredTicks=3169 coalescedSubmits=13 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=13 maxDeferMs=15323.4 avgDeferMs=6036.6
+[19:43:31 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2779,applied=2778,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=3997138 duplicates=449768 flushes=2772 deferredTicks=3290 coalescedSubmits=14 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=14 maxDeferMs=15323.4 avgDeferMs=5821.3
+[19:43:47 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2780,applied=2779,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4036341 duplicates=577477 flushes=2773 deferredTicks=3941 coalescedSubmits=15 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=15 maxDeferMs=16281.3 avgDeferMs=6518.6
+[19:43:53 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2781,applied=2780,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4075544 duplicates=598690 flushes=2774 deferredTicks=4176 coalescedSubmits=16 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=16 maxDeferMs=16281.3 avgDeferMs=6480.4
+[19:44:00 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2782,applied=2781,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4114747 duplicates=628095 flushes=2775 deferredTicks=4443 coalescedSubmits=17 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=17 maxDeferMs=16281.3 avgDeferMs=6493.1
+[19:44:03 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2783,applied=2782,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4150587 duplicates=628095 flushes=2776 deferredTicks=4582 coalescedSubmits=18 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=18 maxDeferMs=16281.3 avgDeferMs=6326.9
+[19:44:23 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2784,applied=2783,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=4190302 duplicates=787036 flushes=2777 deferredTicks=5357 coalescedSubmits=19 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=19 maxDeferMs=19344.8 avgDeferMs=7012.1
+[19:44:36 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2785,applied=2784,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4228993 duplicates=888633 flushes=2778 deferredTicks=5904 coalescedSubmits=20 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=20 maxDeferMs=19344.8 avgDeferMs=7347.3
+[19:44:45 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3072 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2786,applied=2785,queue=0/1024] | windowMs=250 pending=3072 peakPending=235224 enqueued=4268196 duplicates=941078 flushes=2779 deferredTicks=6261 coalescedSubmits=21 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=21 maxDeferMs=19344.8 avgDeferMs=7423.7
+[19:44:51 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2787,applied=2786,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=4307911 duplicates=958707 flushes=2780 deferredTicks=6484 coalescedSubmits=22 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=22 maxDeferMs=19344.8 avgDeferMs=7339.8
+[19:45:04 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 3584 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2788,applied=2787,queue=0/1024] | windowMs=250 pending=3584 peakPending=235224 enqueued=4347114 duplicates=1050064 flushes=2781 deferredTicks=6993 coalescedSubmits=23 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7573.8
+[19:45:27 INFO]: [SBStress] SBStress flood done: mode=flood shape=shell200 seconds=180 k=512 startTick=10817 endTick=14806 baseline: editMs=282.3620 notifyMs=46.0676 waitMs=25492.1015 air=7762392 pre: status=RUNNING accepted=2764 applied=2764 queue=0/1024 batches=2764 overloads=0 resyncs=0 lastApplyMs=25227.995 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3600570 duplicates=0 flushes=2757 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false atStart: status=RUNNING accepted=2764 applied=2764 queue=0/1024 batches=2764 overloads=0 resyncs=0 lastApplyMs=25227.995 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=3600570 duplicates=0 flushes=2757 deferredTicks=0 coalescedSubmits=0 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=0 maxDeferMs=0.0 avgDeferMs=0.0 backlog=false loop: ops=3617 edits=1851904 loopMs=180032 drainMs=18353 drained: status=RUNNING accepted=2789 applied=2789 queue=0/1024 batches=2789 overloads=0 resyncs=0 lastApplyMs=8153.781 A=1854072 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4382733 duplicates=1069741 flushes=2782 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false final: status=RUNNING accepted=2789 applied=2789 queue=0/1024 batches=2789 overloads=0 resyncs=0 lastApplyMs=8153.781 A=1854072 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4382733 duplicates=1069741 flushes=2782 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false oracle: OK expectedA=1854072 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=1854072 observed: verdict=OPEN sealed=false a=true groupSize=1854072 groups=1 
+[19:45:27 INFO]: [SBStress] SBStress DONE: flood shell200 180s k=512 elapsedMs=258849
+[19:45:28 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:45:28 INFO]: [SBStress] SBStress START: repair shell200
+[19:45:54 INFO]: [SBStress] SBStress repair: repair shape=shell200 holes=29840 topSkin=39204 editMs=45.2440 notifyMs=3.1256 waitMs=16105.9697 drained: status=RUNNING accepted=2790 applied=2790 queue=0/1024 batches=2790 overloads=0 resyncs=0 lastApplyMs=16064.246 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4412573 duplicates=1069741 flushes=2783 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true 
+[19:45:54 INFO]: [SBStress] SBStress DONE: repair shell200 elapsedMs=26075
+[19:45:54 INFO]: [SBStress] SBStress START: clear
+[19:46:18 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=868.4630 notifyMs=20.0907 waitMs=22796.7124 status=RUNNING accepted=2791 applied=2791 queue=0/1024 batches=2791 overloads=0 resyncs=0 lastApplyMs=21402.896 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=4647797 duplicates=1069741 flushes=2784 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false
+[19:46:18 INFO]: [SBStress] SBStress DONE: clear elapsedMs=24007
+[19:46:19 INFO]: Thread RCON Client /127.0.0.1 started
+[19:46:19 INFO]: [SBStress] SBStress START: pauseflood shell200 45s k=256
+[19:46:55 INFO]: [SBStress] SBStress flood baseline built: editMs=249.0711 notifyMs=19.2760 waitMs=26080.9473 ok=true
+[19:46:55 INFO]: [Starbeam] runtime paused: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=2792 applied=2792 queue=0/1024 batches=2792 overloads=0 resyncs=0 lastApplyMs=25856.164
+[19:46:55 WARN]: [Starbeam] event bridge coalescing window (250ms) exceeded: still deferring 2816 pending position(s); the world diff will be taken only after the region is quiescent (RUNNING, accepted==applied), never against a stale map | busyRegions=1 bench=busy[status=RUNNING,accepted=2793,applied=2792,queue=0/1024] | windowMs=250 pending=2816 peakPending=235224 enqueued=4886093 duplicates=1069741 flushes=2786 deferredTicks=7251 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=19344.8 avgDeferMs=7906.3
+[19:47:41 INFO]: [Starbeam] runtime resumed: status=RUNNING epoch=1 policy=barrier-list-v1[GLASS,STONE,] accepted=2793 applied=2792 queue=0/1024 batches=2792 overloads=0 resyncs=0 lastApplyMs=25856.164
+[19:47:44 INFO]: [SBStress] SBStress pauseflood done: mode=pauseflood shape=shell200 seconds=45 k=256 startTick=16545 endTick=17537 baseline: editMs=249.0711 notifyMs=19.2760 waitMs=26080.9473 air=7762392 pre: status=RUNNING accepted=2792 applied=2792 queue=0/1024 batches=2792 overloads=0 resyncs=0 lastApplyMs=25856.164 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4883021 duplicates=1069741 flushes=2785 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false atStart: status=RUNNING accepted=2792 applied=2792 queue=0/1024 batches=2792 overloads=0 resyncs=0 lastApplyMs=25856.164 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4883021 duplicates=1069741 flushes=2785 deferredTicks=7229 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=23 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=false loop: ops=907 edits=232192 loopMs=45017 pausedMid(pauseMidMs=1502): status=RUNNING accepted=2793 applied=2792 queue=0/1024 batches=2792 overloads=0 resyncs=0 lastApplyMs=25856.164 A=-1 groups=-1 quiescent=false pending=39203 peakPending=235224 enqueued=4922480 duplicates=1262474 flushes=2786 deferredTicks=9045 coalescedSubmits=24 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=19344.8 avgDeferMs=7906.3 backlog=true drainMs=2499 drained: status=RUNNING accepted=2794 applied=2794 queue=0/1024 batches=2794 overloads=0 resyncs=0 lastApplyMs=1362.473 A=7163244 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4922480 duplicates=1262474 flushes=2787 deferredTicks=9049 coalescedSubmits=25 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=47438.1 avgDeferMs=9487.6 backlog=false final: status=RUNNING accepted=2794 applied=2794 queue=0/1024 batches=2794 overloads=0 resyncs=0 lastApplyMs=1362.473 A=7163244 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4922480 duplicates=1262474 flushes=2787 deferredTicks=9049 coalescedSubmits=25 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=47438.1 avgDeferMs=9487.6 backlog=false oracle: OK expectedA=7163244 sealedGroups=0 openGroups=1 srcVerdict=OPEN srcSize=7163244 observed: verdict=OPEN sealed=false a=true groupSize=7163244 groups=1 
+[19:47:44 INFO]: [SBStress] SBStress DONE: pauseflood shell200 45s k=256 elapsedMs=84740
+[19:47:44 INFO]: Thread RCON Client /127.0.0.1 shutting down
+[19:47:44 INFO]: [SBStress] SBStress START: repair shell200
+[19:47:58 INFO]: [SBStress] SBStress repair: repair shape=shell200 holes=3026 topSkin=39204 editMs=6.2371 notifyMs=0.1923 waitMs=5602.5280 drained: status=RUNNING accepted=2795 applied=2795 queue=0/1024 batches=2795 overloads=0 resyncs=0 lastApplyMs=1460.708 A=7762392 groups=1 quiescent=true pending=0 peakPending=235224 enqueued=4925506 duplicates=1262474 flushes=2788 deferredTicks=9049 coalescedSubmits=25 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=47438.1 avgDeferMs=9487.6 backlog=false observed: verdict=SEALED srcSize=7762392 a=true groups=1 air=7762392 repairOk=true 
+[19:47:58 INFO]: [SBStress] SBStress DONE: repair shell200 elapsedMs=14010
+[19:47:59 INFO]: [SBStress] SBStress START: clear
+[19:48:32 INFO]: [SBStress] SBStress clearAll: cells=235224 editMs=929.2568 notifyMs=18.4085 waitMs=31659.7095 status=RUNNING accepted=2796 applied=2796 queue=0/1024 batches=2796 overloads=0 resyncs=0 lastApplyMs=20605.408 A=0 groups=0 quiescent=true pending=0 peakPending=235224 enqueued=5160730 duplicates=1262474 flushes=2789 deferredTicks=9049 coalescedSubmits=25 rejectedAttempts=0 retriedKeys=0 discarded=0 slowEpisodes=24 maxDeferMs=47438.1 avgDeferMs=9487.6 backlog=false
+[19:48:32 INFO]: [SBStress] SBStress DONE: clear elapsedMs=33013
+[19:48:32 INFO]: Thread RCON Client /127.0.0.1 shutting down
