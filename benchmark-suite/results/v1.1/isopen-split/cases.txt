@@ -1,0 +1,19 @@
+# Final IsOpenSplitBench manifest (stems: raw/<stem>.csv, summary/<stem>.csv, logs/<stem>.log)
+# Short cases use the quiet sequential recheck (-Tag clean); raw untagged parallel-campaign
+# copies remain alongside as *_parallel.* summary snapshots. wall_perblock_destroy was run once,
+# largely alone after the other JVMs ended (~20 min), so its untagged run is the final one.
+# shell200 single-cell cycles (README rows 1-6)
+shell200_interior_cycle__clean
+shell200_shadow_cycle__clean
+shell200_door_cycle__clean
+# shell200 per-block wall build/destroy (README rows 7-8)
+shell200_wall_perblock_build__clean
+shell200_wall_perblock_destroy
+# README random-placement rows 9-10
+box32_random_place__clean
+shell64_random_place__clean
+# README shell64 per-block shell build/destroy rows 11-12
+shell64_shell_perblock_build__clean
+shell64_shell_perblock_destroy__clean
+# shell200 whole-wall batch build/break (current summary bullet)
+shell200_wall_batch_cycle__clean
