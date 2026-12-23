@@ -1,0 +1,25 @@
+n=1000 supplement for the six shell200 microbenchmark rows in README.md
+Run date: 2026-12-23 (Asia/Shanghai), local machine (Windows 11, 13th Gen Intel Core i5-1340P, 16 logical CPUs)
+Engine: SealEngine.java SHA256 31E585687CEB82BD69CDE2E840C839E3CF665F5AB06F458DFB472CE5CC91D206 (same as reported final engine)
+Runtime: OpenJDK 21.0.4 (Zulu), -Xmx3G -XX:+UseSerialGC
+Geometry: official shell200 (208x208x208, A=7,762,392, wall=39,204, door=center, shadow=198)
+Shape definitions: Round2Bench.buildGeoms()/fromGeom() (same as the original probe)
+
+Method:
+- Round2Bench.warmup() first (same quick warmup as the original run).
+- Extra unrecorded warmup: 300 cycles for each operation group, then a fresh baseline engine for measurement.
+- Formal samples: exactly 1000 per operation. Timing is System.nanoTime() around SealEngine.applyChanges(changes) only, same scope as Round2Bench.op() (no isOpen/query, no verify/oracle in the timed interval).
+- Interior A-1: baseline -> barrier on interiorCell (record) -> restore passable, repeated 1000x.
+- Interior A+1: baseline -> barrier -> passable (record), repeated 1000x.
+- Shadow break: baseline -> passable on breakCell (record) -> restore barrier, repeated 1000x.
+- Shadow repair: baseline -> passable -> barrier (record), repeated 1000x.
+- Door open/close: fresh baseline -> build full partition wall in one batch -> 1000 cycles of (passable door, record) then (barrier door, record).
+- Final door state verified with SealEngine.verify(): ok.
+- Percentiles use the same nearest-rank rule as Round2Bench: sorted[idx], idx = ceil(q*n)-1. Total is the sum of the recorded 1000 samples.
+
+Source files:
+- n1000_samples.csv: one row per recorded sample (all six series, 1000 rows) with ns and ms columns.
+- run5-log.txt: console log of the selected run.
+- Additional warmup/no-warmup runs were executed for sanity checks; the selected run is the one with 300-cycle warmup (run5).
+
+README update: the six table rows and the single-cell summary line use the n and p50/p95/p99/total from this run, rounded for presentation.

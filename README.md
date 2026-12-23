@@ -134,7 +134,7 @@ Starbeam 最理想的环境是**星图大部分为空**的世界：区域里绝�
 
 ## 性能速览
 
-> 完整数据与口径：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)、[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)。能力边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。数据可靠性审计（数值核对、口径与来源，2026-12-22）：[PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md)。
+> 完整数据与口径：[ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.md)、[ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.md)、[SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.md)。能力边界：[DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.md)。数据可靠性审计（数值核对、口径与来源，2026-12-22）：[PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.md)。单格操作 n=1000 补充样本与协议：[n1000_samples.csv](benchmark-suite/results/v1.1/round2_n1000_supplement/n1000_samples.csv)、[protocol.txt](benchmark-suite/results/v1.1/round2_n1000_supplement/protocol.txt)。
 
 一个边长 200 格的正立方体空壳拥有 7,762,392 个 A 格。Starbeam 用 2,197 个 16³ 页与 2,197 个 ownership block 来维护它
 
@@ -155,7 +155,7 @@ Starbeam 最理想的环境是**星图大部分为空**的世界：区域里绝�
 | 逐块外壳搭 `shell64`，23,064 步 | 23,064 | **0.0032 / 0.0232 / 0.0343 ms** | 135.8 ms |
 | 逐块外壳拆 `shell64`，23,064 步 | 23,064 | **0.0016 / 0.2267 / 0.3340 ms** | 748.4 ms |
 
-- **单格操作**进入亚毫秒：室内放/拆一格 p50 0.043 / 0.011 ms；门洞关闭引发 `shell200` 大群分裂 p50 2.85 ms（n=9）。
+- **单格操作**进入亚毫秒：室内放/拆一格 p50 0.0086 / 0.0017 ms；门洞关闭引发 `shell200` 大群分裂 p50 0.585 ms（n=1000）。
 - **整批操作**：整面隔墙（39,204 格）一批砌 p50 1,227 ms、一批拆 p50 68.4 ms；单管 3×3 截面整批切断 p50 0.116 ms（压力 ×40）。
 - **生命周期**（`shell200`，A=7,762,392）：一次性建索引 p50 662 ms；逐格创建 235,224 格共 5.59 s；整批拆除 22.1 s；逐格拆除 111.9 s（重尾来自 flood 与页重建）。
 - **Paper 实机**（1.20.1 / JDK 17 / 2 GB heap）：180 秒每 tick 高频编辑共 3,617 次操作、1,851,904 次改动，pending 峰值 39,203，0 watchdog、oracle 全部通过；详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)。

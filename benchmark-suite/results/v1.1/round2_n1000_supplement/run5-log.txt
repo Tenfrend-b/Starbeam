@@ -1,0 +1,14 @@
+Round2Bench.warmup 493.4ms; extraWarm=true N=1000
+shape shell200 A0=7762392 interior=4434246 break=4434146 shadowLen=198 wall=39204 door=4434246
+extra warmup cycles done (300 each group)
+after interior/shadow A=7762392 groups=1
+wall build 573.40ms groups=2
+door final A=7723188 groups=2 verify=true
+GC during measured sections: count=45 time=414ms
+interior_a_minus_1 n=1000 total=10.5960ms mean=0.010596ms min=0.007100ms p50=0.008600ms p95=0.016200ms p99=0.040000ms max=0.184600ms
+interior_a_plus_1 n=1000 total=2.1358ms mean=0.002136ms min=0.001300ms p50=0.001700ms p95=0.003300ms p99=0.008800ms max=0.110800ms
+shadow_break n=1000 total=1416.9366ms mean=1.416937ms min=1.031500ms p50=1.216200ms p95=2.247400ms p99=3.345300ms max=14.555000ms
+shadow_repair n=1000 total=169.2279ms mean=0.169228ms min=0.103000ms p50=0.149600ms p95=0.298400ms p99=0.458400ms max=0.795300ms
+door_close n=1000 total=695.0305ms mean=0.695031ms min=0.475600ms p50=0.584700ms p95=1.287300ms p99=1.835400ms max=12.020600ms
+door_open n=1000 total=21.7499ms mean=0.021750ms min=0.012000ms p50=0.017800ms p95=0.038500ms p99=0.077300ms max=0.234600ms
+raw CSV: n1000_samples.csv
