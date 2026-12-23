@@ -13,7 +13,7 @@
 
 Starbeam is an airtightness verdict engine for the Minecraft ecosystem, with Paper as its primary platform. It continuously maintains an index of sealed air across a world region, answers **which sealed group the air at any coordinate belongs to and whether it is airtight**, and provides other plugins with query, region management, takeover classification, visualisation and audit capabilities.
 
-Every time a player places or removes a block, the engine performs only local incremental updates: interior single-cell operations have a p50 of 0.043 / 0.011 ms, and closing a doorway to split a large group has a p50 of 2.85 ms. Large-span structures stay resident in memory — a cube-shaped shell with an edge length of 200 blocks has 7,762,392 cells of sealed air and is maintained using only 2,197 16³ pages. Queries carry revision freshness: when behind, they return `PENDING`, which is never treated as `SEALED`.
+Every time a player places or removes a block, the engine performs only local incremental updates: interior single-cell operations have a p50 of 0.0086 / 0.0017 ms, and closing a doorway to split a large group has a p50 of 0.585 ms. Large-span structures stay resident in memory — a cube-shaped shell with an edge length of 200 blocks has 7,762,392 cells of sealed air and is maintained using only 2,197 16³ pages. Queries carry revision freshness: when behind, they return `PENDING`, which is never treated as `SEALED`.
 
 Starbeam's core idea is to first locate regions that can become airtight structures (**star-closed air A cells**: passable cells that encounter a barrier in all six directions; A cells connected through six neighbours form **groups**), then verify and maintain them over time, spreading the cost of a verdict across every modification. For the principles and implementation see [docs/10](docs/10-v1.1-architecture.en.md), [docs/12](docs/12-round2-algorithms.en.md), [ADR-010](docs/adr/ADR-010-tree-free-flood-v1.1.en.md).
 
@@ -134,7 +134,7 @@ If the vast majority of blocks are classified as `BARRIER` (for example, if the 
 
 ## Performance at a glance
 
-> Full data and definitions: [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.en.md), [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.en.md), [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.en.md). Capability boundaries: [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.en.md). Data reliability audit (value checks, definitions and provenance, 2026-12-22): [PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.en.md).
+> Full data and definitions: [ROUND2_PERF_SUMMARY.md](benchmark-suite/results/v1.1/ROUND2_PERF_SUMMARY.en.md), [ROUND2_BENCH.md](benchmark-suite/results/v1.1/ROUND2_BENCH.en.md), [SCENARIOS.md](benchmark-suite/results/v1.1/SCENARIOS.en.md). Capability boundaries: [DEGRADATION.md](benchmark-suite/results/v1.1/DEGRADATION.en.md). Data reliability audit (value checks, definitions and provenance, 2026-12-22): [PERF_DATA_AUDIT.md](benchmark-suite/results/v1.1/PERF_DATA_AUDIT.en.md). Single-cell operation n=1000 supplementary samples and protocol: [n1000_samples.csv](benchmark-suite/results/v1.1/round2_n1000_supplement/n1000_samples.csv), [protocol.txt](benchmark-suite/results/v1.1/round2_n1000_supplement/protocol.txt).
 
 A cube-shaped shell with an edge length of 200 blocks has 7,762,392 A cells. Starbeam maintains it with 2,197 16³ pages and 2,197 ownership blocks.
 
@@ -142,12 +142,12 @@ The following are pure engine probe times, excluding tick scheduling, the event 
 
 | Operation | n | Single-operation p50 / p95 / p99 | Total |
 |---|---:|---|---:|
-| Place one block inside the room, A−1 | 3 | **0.043 / 0.085 / 0.085 ms** | 0.146 ms |
-| Remove one block inside the room, A+1 | 3 | **0.011 / 0.028 / 0.028 ms** | 0.042 ms |
-| Break one block in the outer shell | 3 | **1.61 / 2.45 / 2.45 ms** | 5.55 ms |
-| Put the removed block back | 3 | **0.198 / 0.214 / 0.214 ms** | 0.60 ms |
-| Close a doorway, one A− causing a large-group split | 9 | **2.85 / 3.57 / 3.57 ms** | 23.88 ms |
-| Open a doorway, one A+ causing two large groups to merge | 9 | **0.108 / 1.09 / 1.09 ms** | 1.97 ms |
+| Place one block inside the room, A−1 | 1000 | **0.0086 / 0.0162 / 0.0400 ms** | 10.60 ms |
+| Remove one block inside the room, A+1 | 1000 | **0.0017 / 0.0033 / 0.0088 ms** | 2.14 ms |
+| Break one block in the outer shell | 1000 | **1.22 / 2.25 / 3.35 ms** | 1,417 ms |
+| Put the removed block back | 1000 | **0.150 / 0.298 / 0.458 ms** | 169.2 ms |
+| Close a doorway, one A− causing a large-group split | 1000 | **0.585 / 1.29 / 1.84 ms** | 695.0 ms |
+| Open a doorway, one A+ causing two large groups to merge | 1000 | **0.0178 / 0.0385 / 0.0773 ms** | 21.75 ms |
 | Build a whole partition wall block by block, 39,204 steps | 39,204 | **0.0259 / 0.0524 / 0.1112 ms** | 1,579 ms |
 | Dismantle a whole partition wall block by block, 39,204 steps | 39,204 | **0.0079 / 0.0144 / 0.0527 ms** | 526.6 ms |
 | Place blocks at random inside the group: 32³ box, 1,500 steps | 1,500 | **0.0036 / 0.0124 / 0.0207 ms** | 7.28 ms |
@@ -155,7 +155,7 @@ The following are pure engine probe times, excluding tick scheduling, the event 
 | Build a shell block by block `shell64`, 23,064 steps | 23,064 | **0.0032 / 0.0232 / 0.0343 ms** | 135.8 ms |
 | Dismantle a shell block by block `shell64`, 23,064 steps | 23,064 | **0.0016 / 0.2267 / 0.3340 ms** | 748.4 ms |
 
-- **Single-cell operations** enter the sub-millisecond range: interior placement/removal p50 0.043 / 0.011 ms; a doorway close causing a `shell200` large-group split p50 2.85 ms (n=9).
+- **Single-cell operations** enter the sub-millisecond range: interior placement/removal p50 0.0086 / 0.0017 ms; a doorway close causing a `shell200` large-group split p50 0.585 ms (n=1000).
 - **Whole-batch operations**: a whole partition wall (39,204 cells) in one batch: build p50 1,227 ms, dismantle p50 68.4 ms; a single-pipe 3×3 cross-section batch cut p50 0.116 ms (stress ×40).
 - **Lifecycle** (`shell200`, A=7,762,392): one-shot index build p50 662 ms; block-by-block creation of 235,224 cells totals 5.59 s; batch teardown 22.1 s; block-by-block teardown 111.9 s (the heavy tail comes from flood and page rebuilds).
 - **Paper live** (1.20.1 / JDK 17 / 2 GB heap): 180 seconds of every-tick high-frequency edits produced 3,617 operations and 1,851,904 edits; pending peaked at 39,203; there were 0 watchdog events and every oracle check passed. See [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md).
