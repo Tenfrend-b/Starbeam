@@ -1,5 +1,7 @@
 package dev.starbeam.platform;
 
+import java.nio.file.Path;
+
 /**
  * Immutable configuration for one {@link PlatformHost}. Build with {@link #builder()}; every field
  * has a safe default, so {@code PlatformConfig.defaults()} is enough for a first integration. The
@@ -16,6 +18,8 @@ public final class PlatformConfig {
     private final long flushTimeoutMillis;
     private final String policyVersion;
     private final boolean autoResyncOnOverload;
+    private final Path fastSnapshotFile;
+    private final String islandId;
 
     private PlatformConfig(Builder b) {
         if (b.queueCapacity < 1) {
@@ -42,6 +46,8 @@ public final class PlatformConfig {
         this.flushTimeoutMillis = b.flushTimeoutMillis;
         this.policyVersion = b.policyVersion;
         this.autoResyncOnOverload = b.autoResyncOnOverload;
+        this.fastSnapshotFile = b.fastSnapshotFile;
+        this.islandId = b.islandId;
     }
 
     /** All defaults: region/world name from the world, origin (0,0,0), queue 64, flush timeout 5s. */
@@ -111,6 +117,25 @@ public final class PlatformConfig {
         return autoResyncOnOverload;
     }
 
+    /**
+     * Optional fast snapshot file ({@code .sbsnap}) tried by {@link PlatformHost#start()} before the
+     * world/oracle baseline scan. Null (the default) disables fast cold-load. The file is validated
+     * against this config (world, origin, domain, policy, island) and ignored on any mismatch/error,
+     * falling back to the normal baseline scan. It is never written by {@code start()}.
+     */
+    public Path fastSnapshotFile() {
+        return fastSnapshotFile;
+    }
+
+    /**
+     * Optional island identity written into fast snapshot metadata and validated on load. Null and
+     * {@code "-"} are equivalent ("no island"). The platform region layer fills this from
+     * {@link RegionSpec#islandId()}.
+     */
+    public String islandId() {
+        return islandId;
+    }
+
     public static final class Builder {
         private String regionId;
         private String worldName;
@@ -121,6 +146,8 @@ public final class PlatformConfig {
         private long flushTimeoutMillis = 5000L;
         private String policyVersion = "platform-v1";
         private boolean autoResyncOnOverload = true;
+        private Path fastSnapshotFile;
+        private String islandId;
 
         private Builder() {
         }
@@ -160,6 +187,18 @@ public final class PlatformConfig {
 
         public Builder autoResyncOnOverload(boolean autoResyncOnOverload) {
             this.autoResyncOnOverload = autoResyncOnOverload;
+            return this;
+        }
+
+        /** Optional {@code .sbsnap} cold-load candidate; null/absent falls back to a world scan. */
+        public Builder fastSnapshotFile(Path fastSnapshotFile) {
+            this.fastSnapshotFile = fastSnapshotFile;
+            return this;
+        }
+
+        /** Optional island identity stored in fast snapshot metadata (null and "-" mean none). */
+        public Builder islandId(String islandId) {
+            this.islandId = islandId;
             return this;
         }
 

@@ -43,9 +43,12 @@ import java.util.function.Consumer;
  * <h2>Model</h2>
  * <ul>
  *   <li>A <b>region</b> ({@link PlatformRegion}) is one {@link RegionSpec} binding (host world + box).
- *       Bindings exist while unloaded; loading creates the embedded {@link PlatformHost} (scan,
- *       engine, runtime worker), unloading saves archives and releases it. All bindings of a world
- *       must be disjoint; {@link #addRegion}/{@link #createRegion} reject overlaps.</li>
+ *       Bindings exist while unloaded; loading creates the embedded {@link PlatformHost} (fast
+ *       snapshot cold load, else world/oracle scan + engine + runtime worker). Saving and unloading
+ *       are separate: {@link #saveRegion(String)}/{@link #saveAllRegions()} write a fast snapshot
+ *       without releasing the region; {@link #unloadRegion(String)} is a pure unload that writes
+ *       nothing; {@link #saveAndUnloadRegion(String)} keeps the old save-then-unload behaviour. All
+ *       bindings of a world must be disjoint; {@link #addRegion}/{@link #createRegion} reject overlaps.</li>
  *   <li>All public service coordinates are <b>host world coordinates plus a world name</b>
  *       ({@link #query(String, int, int, int)}, {@link #notifyBlockChanged(String, int, int, int)}, ...).
  *       The service routes to the covering region and converts to region-local coordinates.
@@ -61,8 +64,10 @@ import java.util.function.Consumer;
  *   <li>Takeover oracles are manager-level: {@link #registerBlockStateOracle} applies to every loaded
  *       region (each rescans on its next tick; queries PENDING until then) and to future regions at
  *       load time. Unregister/clear re-scans with the remaining oracles/world defaults.</li>
- *   <li>Archives live under {@code <dataDirectory>/regions/<id>/}: group archive v2
- *       ({@code latest.tsv} + {@code groups-rev<rev>.tsv}) and {@code starmap/domain.sbm} (.sbm v2).</li>
+ *   <li>Persistence lives under {@code <dataDirectory>/regions/<id>/}: the fast cold-load snapshot
+ *       {@code starmap/domain.sbsnap} (map + A/group/block layout, written non-destructively by
+ *       {@code saveRegion}/{@code saveFastSnapshot} and tried first by every load), the group archive
+ *       v2 ({@code latest.tsv} + {@code groups-rev<rev>.tsv}) and {@code starmap/domain.sbm} (.sbm v2).</li>
  *   <li>{@link #commands()} is the shared admin command model ({@code status/groups/at/set/break/build/
  *       selftest/audit/auditdeep/save/archivecheck/archiveload/sbm-save/sbm-verify/sbm-load/sbm-info/
  *       regions/region/oracle/perf/glass/viz/api/runtime/bench/reload/help}); adapters
@@ -323,7 +328,12 @@ public final class PlatformService implements AutoCloseable {
         return PlatformMessages.tr("region.load.done", r.id(), ms, r.statusLine());
     }
 
-    /** Unloads a region (saves archives when enabled, closes the runtime, releases a factory world). */
+    /**
+     * Pure unload: closes the runtime and releases the engine/map/worker and a factory-owned world
+     * <b>without</b> saving archives or a fast snapshot. Use {@link #saveRegion(String)} (which keeps
+     * the region loaded) before this call if the current state should be persisted, or
+     * {@link #saveAndUnloadRegion(String)} for the old save-then-unload behaviour.
+     */
     public String unloadRegion(String id) {
         PlatformRegion r;
         PlatformWorld oldWorld = null;
@@ -336,6 +346,111 @@ public final class PlatformService implements AutoCloseable {
             if (!r.isLoaded()) {
                 return PlatformMessages.tr("region.unload.not_loaded", r.id());
             }
+            oldWorld = r.world();
+            fromFactory = r.hasFactoryWorld();
+            r.unloadInternal(false);
+        }
+        if (fromFactory && oldWorld != null) {
+            PlatformWorldFactory f = worldFactory;
+            if (f != null) {
+                try {
+                    f.release(oldWorld);
+                } catch (Throwable t) {
+                    log("World factory release warning for region " + r.id() + ": " + t);
+                }
+            }
+        }
+        wakeSyncBridge();
+        log.accept("Region " + r.id() + " unloaded (pure unload, no archive/snapshot written; map/engine/runtime released)");
+        return PlatformMessages.tr("region.unload.done", r.id(), "");
+    }
+
+    /**
+     * Save-only API (player logout / graceful handoff): writes the region's fast snapshot from the
+     * current published engine without unloading it. The runtime is paused only while the snapshot
+     * is written; the region stays loaded and queries/edits continue afterwards. Nothing is flushed
+     * implicitly: call {@link #flushNow(long)} first when pending notifications should be included.
+     *
+     * @return the fast snapshot diagnostic line, or a message when the region is unknown/not loaded
+     * @throws IOException when the snapshot write fails (the region remains loaded and usable)
+     */
+    public String saveRegion(String id) throws IOException {
+        PlatformRegion r = region(id);
+        if (r == null) {
+            return PlatformMessages.tr("region.load.no_such", id);
+        }
+        if (!r.isLoaded()) {
+            return PlatformMessages.tr("region.not_loaded_id", r.id());
+        }
+        return "[" + r.id() + "] " + r.saveFastSnapshot();
+    }
+
+    /**
+     * Saves every loaded region's fast snapshot without unloading any of them. Each region is
+     * attempted; failures are collected and rethrown as one {@link IOException} after all regions
+     * have been tried (the regions stay loaded and their previously saved snapshots stay intact).
+     */
+    public String saveAllRegions() throws IOException {
+        List<PlatformRegion> all = regionsSnapshot();
+        List<PlatformRegion> targets = new ArrayList<>();
+        for (PlatformRegion r : all) {
+            if (r.isLoaded()) {
+                targets.add(r);
+            }
+        }
+        if (targets.isEmpty()) {
+            return PlatformMessages.tr("region.save.no_loaded");
+        }
+        StringBuilder sb = new StringBuilder();
+        IOException first = null;
+        for (PlatformRegion r : targets) {
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            try {
+                sb.append('[').append(r.id()).append("] ").append(r.saveFastSnapshot());
+            } catch (IOException e) {
+                if (first == null) {
+                    first = e;
+                }
+                sb.append('[').append(r.id()).append("] FAILED: ").append(e);
+                log("Region " + r.id() + " fast snapshot save failed: " + e);
+            }
+        }
+        if (first != null) {
+            throw new IOException(sb.toString(), first);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Legacy-compatible save+unload: first writes the fast snapshot (best effort), then saves the
+     * {@code .sbm} and group archive when {@code archiveEnabled}, closes the runtime and releases a
+     * factory-owned world. Prefer {@link #saveRegion(String)} followed by a pure
+     * {@link #unloadRegion(String)} when the caller wants explicit control of each phase.
+     */
+    public String saveAndUnloadRegion(String id) {
+        PlatformRegion r;
+        PlatformWorld oldWorld = null;
+        boolean fromFactory;
+        String fastNote;
+        synchronized (this) {
+            r = regionByIdLocked(id);
+            if (r == null) {
+                return PlatformMessages.tr("region.remove.no_such", id);
+            }
+            if (!r.isLoaded()) {
+                return PlatformMessages.tr("region.unload.not_loaded", r.id());
+            }
+        }
+        try {
+            fastNote = r.saveFastSnapshot();
+        } catch (Throwable t) {
+            fastNote = "fast snapshot save warning: " + t;
+            r.markLastError(fastNote);
+            log("Region " + r.id() + " " + fastNote);
+        }
+        synchronized (this) {
             oldWorld = r.world();
             fromFactory = r.hasFactoryWorld();
             r.unloadInternal(cfg.archiveEnabled());
@@ -351,8 +466,8 @@ public final class PlatformService implements AutoCloseable {
             }
         }
         wakeSyncBridge();
-        log.accept("Region " + r.id() + " unloaded (map/engine/runtime released)");
-        return PlatformMessages.tr("region.unload.done", r.id(), "");
+        log.accept("Region " + r.id() + " saved and unloaded (" + fastNote + ")");
+        return PlatformMessages.tr("region.unload.done", r.id(), " (saved)");
     }
 
     /**
@@ -372,6 +487,7 @@ public final class PlatformService implements AutoCloseable {
         }
         boolean ok = r.host().resyncNow();
         if (ok) {
+            r.setLastBuild(r.host().lastBuild());
             wakeSyncBridge();
             return PlatformMessages.tr("region.reload.done", r.id(), r.statusLine());
         }
@@ -388,6 +504,7 @@ public final class PlatformService implements AutoCloseable {
                 continue;
             }
             if (r.host().resyncNow()) {
+                r.setLastBuild(r.host().lastBuild());
                 ok++;
             } else {
                 failed++;
@@ -1610,6 +1727,16 @@ public final class PlatformService implements AutoCloseable {
                 .resolve("starmap").resolve("domain.sbm");
     }
 
+    /**
+     * Path of a region's fast cold-load snapshot ({@code
+     * <dataDir>/regions/<id>/starmap/domain.sbsnap}), next to the {@code .sbm} archive and unique per
+     * region id.
+     */
+    public Path fastSnapshotFile(String regionId) {
+        return cfg.dataDirectory().resolve("regions").resolve(RegionSpec.sanitizeId(regionId))
+                .resolve("starmap").resolve("domain.sbsnap");
+    }
+
     /** Resolves the target regions of an archive operation and an error line when none apply. */
     private List<PlatformRegion> archiveTargets(String regionId, String[] errorOut) {
         List<PlatformRegion> targets = new ArrayList<>();
@@ -2095,9 +2222,12 @@ public final class PlatformService implements AutoCloseable {
     }
 
     /**
-     * Closes the service: saves archives for loaded regions when enabled, closes every runtime
-     * worker, releases factory worlds, flushes perf diagnostics. Idempotent. Further ticks are
-     * no-ops; region queries return UNLOADED.
+     * Closes the service: when {@code archiveEnabled}, saves a fast snapshot and legacy archives for
+     * loaded regions (best effort; a failed save is logged and never prevents the close), then
+     * closes every runtime worker, releases factory worlds, flushes perf diagnostics. Idempotent.
+     * Further ticks are no-ops; region queries return UNLOADED. Explicit {@link #unloadRegion(String)}
+     * is pure and writes nothing; only this graceful shutdown / {@link #saveAndUnloadRegion(String)}
+     * keep the legacy save-on-close behaviour.
      */
     @Override
     public void close() {
@@ -2116,6 +2246,13 @@ public final class PlatformService implements AutoCloseable {
             PlatformWorld oldWorld = r.world();
             boolean fromFactory = r.hasFactoryWorld();
             try {
+                if (cfg.archiveEnabled()) {
+                    try {
+                        r.saveFastSnapshot();
+                    } catch (Throwable t) {
+                        log("Region " + r.id() + " close fast snapshot warning: " + t);
+                    }
+                }
                 r.unloadInternal(cfg.archiveEnabled());
             } catch (Throwable t) {
                 log("Region " + r.id() + " close warning: " + t);

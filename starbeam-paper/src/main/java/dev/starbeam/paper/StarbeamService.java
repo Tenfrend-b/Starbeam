@@ -29,6 +29,15 @@ import java.util.UUID;
  * its own BinaryStarMap dimensions, SealEngine, StarbeamRuntime worker, .sbm/group archive and
  * admin load/unload state. Block events are routed purely by world coordinates to the containing
  * region; ownership/island binding is metadata for discovery, load/unload policy and API only.
+ *
+ * <p><b>Save/unload lifecycle (v1.1 fast cold load).</b> {@link #loadRegion(String)} cold-loads
+ * the region's fast snapshot first (falling back to .sbm warm-load / world baseline).
+ * {@link #saveRegion(String)} / {@link #saveAllRegions()} / {@link #saveRegionsOwnedBy(String)}
+ * are the save-only paths: they persist a fast snapshot and keep the region loaded. They are the
+ * "save terminal" alternative to unloading for player-logout and idle/unload-threshold callers.
+ * {@link #unloadRegion(String)} / {@link #unloadAllRegions()} are pure unloads: they release
+ * memory and never write any snapshot or archive. {@link #saveAndUnloadRegion(String)} /
+ * {@link #saveAndUnloadAllRegions()} keep the old combined save-then-unload behavior.</p>
  */
 public final class StarbeamService {
     /** Raised when island/protection settings make valid, non-overlapping star-map regions impossible. */
@@ -39,6 +48,32 @@ public final class StarbeamService {
     }
 
     public record WorldEdit(int x, int y, int z, org.bukkit.Material material) {
+    }
+
+    /**
+     * Outcome of a save-only lifecycle operation for one region. A successful save writes the
+     * region's fast snapshot atomically and leaves the service loaded, queryable and editable; no
+     * memory is released. Use {@link #line()} for a one-line command/log summary.
+     */
+    public record RegionSaveResult(String regionId, boolean saved, long millis, long bytes,
+                                   long revision, long epoch, String file, String error) {
+        public String line() {
+            if (saved) {
+                return "region " + regionId + " saved (fast snapshot; still loaded, memory retained): bytes="
+                        + bytes + " ms=" + millis + " rev=" + revision + " epoch=" + epoch + " file=" + file;
+            }
+            return "region " + regionId + " save FAILED (still loaded): " + error;
+        }
+
+        static RegionSaveResult failure(String regionId, String error) {
+            return new RegionSaveResult(regionId, false, 0L, -1L, -1L, -1L, "-",
+                    error == null ? "unknown" : error);
+        }
+
+        static RegionSaveResult from(String regionId, RegionService.FastSaveResult r) {
+            return new RegionSaveResult(regionId, r.saved(), r.millis(), r.bytes(), r.revision(),
+                    r.epoch(), r.file(), r.error());
+        }
     }
 
     /** One region binding. {@code service == null} means unloaded (no map/engine/runtime memory). */
@@ -218,6 +253,9 @@ public final class StarbeamService {
             r.originX = rs.originX();
             r.originY = rs.originY();
             r.originZ = rs.originZ();
+            lastBuild = rs.lastBuild();
+            scanMillis = Math.max(scanMillis, rs.scanMillis());
+            lastBatchAtMillis = Math.max(lastBatchAtMillis, rs.lastBatchAtMillis());
             regions.put(r.id, r);
             primary = r;
             initialized = true;
@@ -552,9 +590,11 @@ public final class StarbeamService {
             r.service = rs;
             scanMillis = Math.max(scanMillis, rs.scanMillis());
             lastBatchAtMillis = Math.max(lastBatchAtMillis, rs.lastBatchAtMillis());
+            lastBuild = rs.lastBuild();
             plugin.getLogger().info("Region " + r.id + " loaded: " + r.boundsString() + " rev="
                     + rs.engine().revision() + " A=" + rs.engine().aCount() + " groups="
-                    + rs.engine().activeGroups() + " initMs=" + ((System.nanoTime() - t) / 1_000_000L));
+                    + rs.engine().activeGroups() + " build=" + rs.lastBuild()
+                    + " initMs=" + ((System.nanoTime() - t) / 1_000_000L));
             wakeSyncBridge(); // a newly loaded region is quiescent: flush pending positions now
             return true;
         } catch (Throwable t) {
@@ -563,6 +603,17 @@ public final class StarbeamService {
         }
     }
 
+    /**
+     * Pure unload (save/unload separation): closes the region runtime and releases the
+     * map/engine/runtime from memory. It does <b>not</b> write any fast snapshot, .sbm, group
+     * archive or other file to disk.
+     *
+     * <p>This is intentionally different from the old auto-saving unload: callers that need the
+     * region's state to survive a later {@link #loadRegion(String)} must first call
+     * {@link #saveRegion(String)} (the save-only path). For the legacy combined behavior use
+     * {@link #saveAndUnloadRegion(String)}. A pure unload followed by a load restores the last
+     * saved checkpoint if one exists, otherwise it rebuilds from the world baseline.</p>
+     */
     public synchronized String unloadRegion(String id) {
         Region r = regionById(id);
         if (r == null) {
@@ -572,14 +623,6 @@ public final class StarbeamService {
             return tr("region.unload.not_loaded", id);
         }
         RegionService rs = r.service;
-        String saved = "";
-        if (cfg.archiveEnabled && rs.ready()) {
-            try {
-                saved = " archive=" + rs.saveSbm() + "; " + rs.saveArchive();
-            } catch (Throwable t) {
-                saved = " archive-save-warning=" + t;
-            }
-        }
         try {
             if (rs.runtime() != null) {
                 rs.runtime().close();
@@ -587,9 +630,9 @@ public final class StarbeamService {
         } catch (Throwable ignored) {
         }
         r.service = null;
-        plugin.getLogger().info("Region " + id + " unloaded (map/engine/runtime released)" + saved);
+        plugin.getLogger().info("Region " + id + " unloaded (pure unload: no disk write; map/engine/runtime released)");
         wakeSyncBridge(); // drop pending positions of the unloaded region without waiting for backoff
-        return tr("region.unload.done", id, saved);
+        return tr("region.unload.done", id, "");
     }
 
     public synchronized String unloadAllRegions() {
@@ -599,6 +642,157 @@ public final class StarbeamService {
             Region r = regionById(id);
             if (r != null && r.service != null) {
                 unloadRegion(id);
+                n++;
+            }
+        }
+        return tr("region.unloadall.done", n);
+    }
+
+    /**
+     * Save-only lifecycle path for one region: writes its fast snapshot and leaves it loaded,
+     * queryable and editable (map/engine/runtime memory is retained). This is the "save terminal"
+     * alternative to unloading for player logout, idle/unload-threshold or other retirement paths:
+     * persist the checkpoint here, and call {@link #unloadRegion(String)} separately if/when the
+     * memory should actually be released.
+     *
+     * <p>Never loads an unloaded region: a missing or unloaded region returns a failed
+     * {@link RegionSaveResult} without changing state. A {@code null} id targets the active/test
+     * region when it is loaded, otherwise the first loaded region (never an implicit load).</p>
+     */
+    public synchronized RegionSaveResult saveRegion(String id) {
+        Region r;
+        String rid;
+        if (id == null) {
+            Region test = testRegion();
+            if (test != null && test.service != null) {
+                r = test;
+            } else {
+                r = null;
+                for (Region candidate : regions.values()) {
+                    if (candidate.service != null) {
+                        r = candidate;
+                        break;
+                    }
+                }
+                if (r == null) {
+                    r = test != null ? test : primaryRegion();
+                }
+            }
+            rid = r == null ? "?" : r.id;
+        } else {
+            rid = id;
+            r = regionById(id);
+        }
+        if (r == null) {
+            return RegionSaveResult.failure(rid, tr("region.unload.no_such", rid));
+        }
+        RegionService rs = r.service;
+        if (rs == null) {
+            return RegionSaveResult.failure(rid, tr("region.unload.not_loaded", rid));
+        }
+        if (!rs.ready()) {
+            return RegionSaveResult.failure(rid, "not ready: "
+                    + (rs.runtime() == null ? "runtime=null" : rs.runtime().statsLine()));
+        }
+        RegionService.FastSaveResult fr = rs.saveFastSnapshot();
+        if (fr.saved()) {
+            plugin.getLogger().info("Region " + rid + " " + fr.describe());
+        } else {
+            plugin.getLogger().warning("Region " + rid + " " + fr.describe());
+        }
+        wakeSyncBridge(); // the save pause is over: pending positions may flush now
+        return RegionSaveResult.from(rid, fr);
+    }
+
+    /**
+     * Save-only path for all currently loaded regions (see {@link #saveRegion(String)}): each
+     * region is snapshotted and stays loaded. Unloaded regions are skipped and are not loaded.
+     */
+    public synchronized List<RegionSaveResult> saveAllRegions() {
+        List<RegionSaveResult> out = new ArrayList<>();
+        for (Region r : regions.values()) {
+            if (r.service != null) {
+                out.add(saveRegion(r.id));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Save-only path for all loaded regions owned by a player (player-logout / owner-offline
+     * paths). Keeps every region loaded; pair with {@link #unloadRegion(String)} later to release
+     * memory. Accepts the owner UUID string stored on island bindings.
+     */
+    public synchronized List<RegionSaveResult> saveRegionsOwnedBy(String owner) {
+        List<RegionSaveResult> out = new ArrayList<>();
+        if (owner == null || owner.isBlank()) {
+            return out;
+        }
+        for (Region r : regions.values()) {
+            if (r.owner != null && r.owner.equalsIgnoreCase(owner) && r.service != null) {
+                out.add(saveRegion(r.id));
+            }
+        }
+        return out;
+    }
+
+    public synchronized List<RegionSaveResult> saveRegionsOwnedBy(UUID ownerId) {
+        return ownerId == null ? List.of() : saveRegionsOwnedBy(ownerId.toString());
+    }
+
+    /**
+     * Legacy combined save+unload behavior: saves the fast snapshot (the new primary checkpoint),
+     * then when {@code archive.enabled} also writes the legacy .sbm and group archive, and finally
+     * releases the runtime. Prefer explicit {@link #saveRegion(String)} +
+     * {@link #unloadRegion(String)} so the save and the memory release can be scheduled and
+     * retried independently.
+     */
+    public synchronized String saveAndUnloadRegion(String id) {
+        Region r = regionById(id);
+        if (r == null) {
+            return tr("region.remove.no_such", id);
+        }
+        if (r.service == null) {
+            return tr("region.unload.not_loaded", id);
+        }
+        RegionService rs = r.service;
+        StringBuilder saved = new StringBuilder();
+        if (rs.ready()) {
+            RegionService.FastSaveResult fr = rs.saveFastSnapshot();
+            if (fr.saved()) {
+                saved.append(" fast-snapshot=").append(fr.describe());
+            } else {
+                saved.append(" fast-snapshot-warning=").append(fr.error());
+            }
+            if (cfg.archiveEnabled) {
+                try {
+                    saved.append(" archive=").append(rs.saveSbm()).append("; ").append(rs.saveArchive());
+                } catch (Throwable t) {
+                    saved.append(" archive-save-warning=").append(t);
+                }
+            }
+            rs.setArchivedForShutdown(true);
+        }
+        try {
+            if (rs.runtime() != null) {
+                rs.runtime().close();
+            }
+        } catch (Throwable ignored) {
+        }
+        r.service = null;
+        plugin.getLogger().info("Region " + id + " saved and unloaded (map/engine/runtime released)" + saved);
+        wakeSyncBridge();
+        return tr("region.unload.done", id, saved);
+    }
+
+    /** Legacy combined save+unload for every loaded region. */
+    public synchronized String saveAndUnloadAllRegions() {
+        List<String> ids = new ArrayList<>(regions.keySet());
+        int n = 0;
+        for (String id : ids) {
+            Region r = regionById(id);
+            if (r != null && r.service != null) {
+                saveAndUnloadRegion(id);
                 n++;
             }
         }
@@ -627,7 +821,9 @@ public final class StarbeamService {
             return "no such region: " + id;
         }
         if (r.service != null) {
-            unloadRegion(id);
+            // Preserve the historical save-before-remove behavior for direct admin removes.
+            // (BentoBox DELETED first pure-unloads, so r.service is already null there.)
+            saveAndUnloadRegion(id);
         }
         regions.remove(id);
         if (primary != null && primary.id.equals(id)) {
@@ -645,7 +841,11 @@ public final class StarbeamService {
             String rid = sanitizeId("island-" + (islandUniqueId == null ? "unknown" : islandUniqueId));
             Region r = regionById(rid);
             if (r != null) {
-                return unloadRegion(rid) + "; " + removeRegion(rid);
+                // Island deletion is not a save point: pure unload (no disk write) and drop any
+                // stale fast snapshot so a later island recreated with the same id cannot load it.
+                String unloaded = r.service == null ? "" : unloadRegion(rid) + "; ";
+                RegionService.deleteFastSnapshot(plugin, r.cfg);
+                return unloaded + removeRegion(rid);
             }
             return "no binding for " + rid;
         }
@@ -673,7 +873,9 @@ public final class StarbeamService {
                 // Recompute geometry from the authoritative island record (range/protection may
                 // have changed); a loaded region is saved first, then reopened with new bounds.
                 if (wasLoaded) {
-                    saved = unloadRegion(rid) + "; ";
+                    // Preserve the historical save-before-reopen behavior with the new save-only
+                    // path (fast snapshot + legacy archives), then release memory.
+                    saved = saveAndUnloadRegion(rid) + "; ";
                 }
                 regions.remove(rid);
                 if (primary != null && primary.id.equals(rid)) {
@@ -1368,6 +1570,7 @@ public final class StarbeamService {
         StringBuilder sb = new StringBuilder("reloaded regions=" + loaded.size());
         for (Region r : loaded) {
             r.service.rebuildBaseline();
+            lastBuild = r.service.lastBuild();
             sb.append(" [").append(r.id).append(" rev=").append(r.service.engine().revision())
                     .append("]");
         }
@@ -1382,6 +1585,7 @@ public final class StarbeamService {
         RegionService s = ensureLoaded(r);
         if (s == null) return tr("region.could_not_load", id);
         s.rebuildBaseline();
+        lastBuild = s.lastBuild();
         wakeSyncBridge();
         return tr("region.reload.done", id, s.statusLine());
     }
@@ -1397,9 +1601,10 @@ public final class StarbeamService {
 
     /**
      * Folia pre-shutdown hook, invoked from the console {@code stop}/{@code restart} command while
-     * the plugin is still enabled and region threads are still ticking. Saves .sbm + group archives
-     * with the same B-boundary material data as Paper's shutdown save. (Paper does not need this
-     * because its main thread keeps world access during onDisable.)
+     * the plugin is still enabled and region threads are still ticking. Saves the fast snapshot
+     * (the primary cold-load checkpoint; world-access-free) plus .sbm + group archives with the same
+     * B-boundary material data as Paper's shutdown save. (Paper does not need this because its main
+     * thread keeps world access during onDisable.)
      */
     public synchronized void saveArchivesBeforeShutdown(String reason) {
         for (Region r : new ArrayList<>(regions.values())) {
@@ -1407,6 +1612,7 @@ public final class StarbeamService {
             if (s == null || !s.ready()) {
                 continue;
             }
+            saveFastSnapshotOnShutdown(s, r.id, reason);
             try {
                 String sbm = s.saveSbm();
                 String archive = s.saveArchive();
@@ -1420,6 +1626,22 @@ public final class StarbeamService {
         }
     }
 
+    private void saveFastSnapshotOnShutdown(RegionService s, String regionId, String reason) {
+        try {
+            RegionService.FastSaveResult fr = s.saveFastSnapshot();
+            if (fr.saved()) {
+                plugin.getLogger().info("Shutdown fast snapshot save for " + regionId + " (" + reason + "): "
+                        + fr.describe());
+            } else {
+                plugin.getLogger().warning("Shutdown fast snapshot save failed for " + regionId
+                        + " (" + reason + "): " + fr.error());
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Shutdown fast snapshot save failed for " + regionId
+                    + " (" + reason + "): " + t);
+        }
+    }
+
     /** Called on plugin disable: save every loaded region, then release runtimes/maps. */
     public void shutdown() {
         boolean foliaShutdown = scheduler.isFolia() && !plugin.isEnabled();
@@ -1430,6 +1652,7 @@ public final class StarbeamService {
                 } else if (foliaShutdown) {
                     // No pre-shutdown hook fired (e.g. Bukkit.shutdown()/signal): Folia has already
                     // halted region threads, so only a world-read-free archive is possible here.
+                    saveFastSnapshotOnShutdown(r.service, r.id, "shutdown without pre-shutdown hook");
                     try {
                         r.service.saveSbm();
                     } catch (Throwable t) {
@@ -1443,6 +1666,7 @@ public final class StarbeamService {
                         plugin.getLogger().warning("Shutdown archive save failed for " + r.id + ": " + t);
                     }
                 } else {
+                    saveFastSnapshotOnShutdown(r.service, r.id, "shutdown");
                     try {
                         r.service.saveSbm();
                         r.service.saveArchive();

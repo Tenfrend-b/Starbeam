@@ -325,6 +325,86 @@ public final class BinaryStarMap {
     }
 
     /**
+     * Fast-snapshot variant of {@link #installPages}: the six root line-summary arrays are supplied
+     * alongside the validated pages, so the O(lines) summary reconstruction is skipped. This is the
+     * same derived data a normal map has; the snapshot carries it solely to make cold load fast.
+     */
+    void installPagesWithSummaries(byte[] states, long[][] mixedPages, short[] summaries) {
+        if (states == null || states.length != pagesTotal) {
+            throw new IllegalArgumentException("page state array must have " + pagesTotal + " entries");
+        }
+        if (mixedPages == null || mixedPages.length != pagesTotal) {
+            throw new IllegalArgumentException("mixed page array must have " + pagesTotal + " entries");
+        }
+        int lenX = sizeY * sizeZ;
+        int lenY = sizeX * sizeZ;
+        int lenZ = sizeX * sizeY;
+        int expected = 2 * (lenX + lenY + lenZ);
+        if (summaries == null || summaries.length != expected) {
+            throw new IllegalArgumentException("summary array must have " + expected + " shorts");
+        }
+        long barrier = 0;
+        for (int i = 0; i < pagesTotal; i++) {
+            byte st = states[i];
+            if (st == MIXED) {
+                long[] w = mixedPages[i];
+                if (w == null || w.length != 64) {
+                    throw new IllegalArgumentException("MIXED page " + i + " needs 64 words");
+                }
+                for (long word : w) {
+                    barrier += 64 - Long.bitCount(word);
+                }
+            } else if (st == ALL_BARRIER) {
+                barrier += 4096;
+            } else if (st != ALL_PASSABLE) {
+                throw new IllegalArgumentException("invalid page state " + st + " at page " + i);
+            }
+        }
+        System.arraycopy(states, 0, pageState, 0, pagesTotal);
+        Arrays.fill(mixed, null);
+        for (int i = 0; i < pagesTotal; i++) {
+            if (states[i] == MIXED) {
+                mixed[i] = mixedPages[i];
+            }
+        }
+        barrierCount = barrier;
+        passableCount = totalCells - barrier;
+        int at = 0;
+        System.arraycopy(summaries, at, minX, 0, lenX);
+        at += lenX;
+        System.arraycopy(summaries, at, maxX, 0, lenX);
+        at += lenX;
+        System.arraycopy(summaries, at, minY, 0, lenY);
+        at += lenY;
+        System.arraycopy(summaries, at, maxY, 0, lenY);
+        at += lenY;
+        System.arraycopy(summaries, at, minZ, 0, lenZ);
+        at += lenZ;
+        System.arraycopy(summaries, at, maxZ, 0, lenZ);
+    }
+
+    /** Copies the six root line-summary arrays in order minX,maxX,minY,maxY,minZ,maxZ. */
+    short[] copyLineSummaries() {
+        int lenX = sizeY * sizeZ;
+        int lenY = sizeX * sizeZ;
+        int lenZ = sizeX * sizeY;
+        short[] out = new short[2 * (lenX + lenY + lenZ)];
+        int at = 0;
+        System.arraycopy(minX, 0, out, at, lenX);
+        at += lenX;
+        System.arraycopy(maxX, 0, out, at, lenX);
+        at += lenX;
+        System.arraycopy(minY, 0, out, at, lenY);
+        at += lenY;
+        System.arraycopy(maxY, 0, out, at, lenY);
+        at += lenY;
+        System.arraycopy(minZ, 0, out, at, lenZ);
+        at += lenZ;
+        System.arraycopy(maxZ, 0, out, at, lenZ);
+        return out;
+    }
+
+    /**
      * Recomputes all root min/max summaries from the current pages. Used after bulk install.
      * Uniform domains (all barrier or all passable, as tracked by the counts) are restored with a
      * direct O(lines) fill; otherwise for sparse maps (no ALL_BARRIER page) it visits only barrier

@@ -20,10 +20,13 @@ import java.util.Locale;
 
 public final class StarbeamCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBS = List.of("status", "groups", "at", "set", "break", "build",
-            "selftest", "audit", "auditdeep", "save", "archivecheck", "archiveload", "island", "bench", "reload",
+            "selftest", "audit", "auditdeep", "save", "saveregion", "saveall",
+            "archivecheck", "archiveload", "island", "bench", "reload",
             "runtime", "sbm-save", "sbm-verify", "sbm-load", "sbm-info", "regions", "region", "oracle", "notify", "perf",
             "glass", "viz", "api", "help");
     private static final List<String> BUILDS = List.of("room5", "room9", "two", "s1", "clear");
+    private static final List<String> REGION_ACTIONS = List.of("list", "info", "load", "unload", "reload",
+            "loadall", "unloadall", "save", "saveall", "saveunload", "saveunloadall", "create", "remove");
     private final StarbeamPlugin plugin;
     private final StarbeamService service;
     private final GroupVisualizer visualizer;
@@ -168,6 +171,21 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                     });
                 }
                 case "save" -> send(sender, service.saveArchive(args.length > 1 ? args[1] : null));
+                case "saveregion" -> {
+                    // Save-only lifecycle path: writes the fast snapshot, keeps the region loaded.
+                    StarbeamService.RegionSaveResult res = service.saveRegion(args.length > 1 ? args[1] : null);
+                    send(sender, res.line());
+                }
+                case "saveall" -> {
+                    List<StarbeamService.RegionSaveResult> results = service.saveAllRegions();
+                    if (results.isEmpty()) {
+                        send(sender, tr("region.save.no_loaded"));
+                    } else {
+                        for (StarbeamService.RegionSaveResult res : results) {
+                            send(sender, res.line());
+                        }
+                    }
+                }
                 case "archivecheck" -> send(sender, service.checkArchive(args.length > 1 ? args[1] : null));
                 case "archiveload" -> send(sender, service.loadArchive(args.length > 1 ? args[1] : null));
                 case "sbm-save" -> send(sender, service.saveSbm(args.length > 1 ? args[1] : null));
@@ -197,6 +215,25 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                             if (args.length < 3) { send(sender, tr("cmd.region.unload.usage")); return true; }
                             send(sender, service.unloadRegion(args[2]));
                         }
+                        case "save" -> {
+                            if (args.length < 3) { send(sender, tr("cmd.region.save.usage")); return true; }
+                            send(sender, service.saveRegion(args[2]).line());
+                        }
+                        case "saveall" -> {
+                            List<StarbeamService.RegionSaveResult> results = service.saveAllRegions();
+                            if (results.isEmpty()) {
+                                send(sender, tr("region.save.no_loaded"));
+                            } else {
+                                for (StarbeamService.RegionSaveResult res : results) {
+                                    send(sender, res.line());
+                                }
+                            }
+                        }
+                        case "saveunload" -> {
+                            if (args.length < 3) { send(sender, tr("cmd.region.save.usage")); return true; }
+                            send(sender, service.saveAndUnloadRegion(args[2]));
+                        }
+                        case "saveunloadall" -> send(sender, service.saveAndUnloadAllRegions());
                         case "reload" -> {
                             if (args.length < 3) { send(sender, tr("cmd.region.reload.usage")); return true; }
                             send(sender, service.rebuildRegion(args[2]));
@@ -466,6 +503,15 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
             List<String> out = new ArrayList<>();
             for (String s : BUILDS) {
                 if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
+            }
+            return out;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("region")) {
+            List<String> out = new ArrayList<>();
+            for (String s : REGION_ACTIONS) {
+                if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                    out.add(s);
+                }
             }
             return out;
         }

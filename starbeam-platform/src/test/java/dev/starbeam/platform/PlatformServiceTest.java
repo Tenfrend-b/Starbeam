@@ -193,18 +193,23 @@ class PlatformServiceTest {
             assertEquals(125, api.query(5, 5, 5).groupSize());
             assertEquals(PlatformVerdict.SEALED, api.query(21, 5, 5).verdict());
 
-            // Unload alpha: archives are saved, runtime released, binding stays; beta keeps serving.
+            // Unload alpha: PURE unload - runtime released, binding stays, nothing is written to disk;
+            // beta keeps serving. Use saveRegion before unloading (or saveAndUnloadRegion) to persist.
             String unloadAlpha = s.unloadRegion("alpha");
             assertTrue(unloadAlpha.contains("region alpha unloaded"), unloadAlpha);
             assertFalse(s.region("alpha").isLoaded());
-            assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/latest.tsv")), "group archive saved on unload");
-            assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/starmap/domain.sbm")), "sbm saved on unload");
+            assertFalse(Files.exists(dir.resolve("regions/alpha/latest.tsv")), "pure unload does not save group archive");
+            assertFalse(Files.exists(dir.resolve("regions/alpha/starmap/domain.sbm")), "pure unload does not save sbm");
+            assertFalse(Files.exists(dir.resolve("regions/alpha/starmap/domain.sbsnap")),
+                    "pure unload does not save a fast snapshot");
             assertEquals("REGION_NOT_LOADED", s.query(OW, 5, 5, 5).reason());
             assertEquals(PlatformVerdict.SEALED, s.query(OW, 21, 5, 5).verdict());
             assertEquals(1, s.groups().size());
             assertTrue(s.unloadRegion("alpha").contains("not loaded"));
             assertTrue(s.loadRegion("alpha").contains("region alpha loaded"));
             assertTrue(s.region("alpha").isLoaded());
+            assertEquals("baseline", s.region("alpha").lastBuild(),
+                    "no fast snapshot exists, so loadRegion falls back to the world scan");
             assertEquals(PlatformVerdict.SEALED, s.query(OW, 5, 5, 5).verdict());
             assertEquals(125, s.query(OW, 5, 5, 5).groupSize());
 

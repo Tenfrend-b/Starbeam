@@ -68,7 +68,30 @@ public interface StarbeamAPI {
     /** Loads a region's star map (world scan or validated .sbm warm-load). Returns the new state. */
     RegionInfo loadRegion(String regionId);
 
-    /** Saves archives and releases a region's map/engine/runtime memory. Returns the new state. */
+    /**
+     * Save-only lifecycle path: writes the region's fast snapshot and keeps it loaded, queryable
+     * and editable. No memory is released. This is the "save terminal" alternative to
+     * {@link #unloadRegion(String)} for player-logout / idle-threshold paths; call
+     * {@code unloadRegion} separately when memory should actually be freed.
+     */
+    RegionInfo saveRegion(String regionId);
+
+    /** Save-only path for all loaded regions; every region stays loaded and is not unloaded. */
+    List<RegionInfo> saveAllRegions();
+
+    /**
+     * Save-only path for the loaded regions owned by a player (player-logout / owner-offline
+     * paths). Every region stays loaded; pair with {@link #unloadRegion(String)} later if memory
+     * should be released. Regions that are not loaded are not loaded by this call.
+     */
+    List<RegionInfo> saveRegionsOwnedBy(UUID playerId);
+
+    /**
+     * Pure unload: releases a region's map/engine/runtime memory <b>without writing any snapshot
+     * or archive to disk</b>. Call {@link #saveRegion(String)} first if the state must be
+     * persisted; the old auto-save-on-unload behavior is available on StarbeamService as
+     * {@code saveAndUnloadRegion}.
+     */
     RegionInfo unloadRegion(String regionId);
 
     // ------------------------------------------------------------------

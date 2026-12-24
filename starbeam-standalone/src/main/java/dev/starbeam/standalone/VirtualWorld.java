@@ -1,5 +1,7 @@
 package dev.starbeam.standalone;
 
+import dev.starbeam.engine.BinaryStarMap;
+
 import java.util.BitSet;
 
 /**
@@ -38,7 +40,8 @@ public final class VirtualWorld {
      * an EXCEPTION to {@link #defaultBarrier}: barrier in a passable-default world (the common
      * case), passable in a barrier-default world (the R512 torus).
      */
-    private final BitSet[] layers;
+    /** Replaced atomically on a full-world map sync, so make the array reference safely published. */
+    private volatile BitSet[] layers;
 
     /** Normal world: passable (air) by default; its bit set marks barriers. */
     public VirtualWorld(String name, int sizeX, int sizeY, int sizeZ) {
@@ -181,6 +184,169 @@ public final class VirtualWorld {
         for (int y = 0; y < layers.length; y++) {
             layers[y] = null;
         }
+    }
+
+    /**
+     * Replaces this world's classification inside a map-sized slice with the classification of
+     * {@code map}. Map origin (0,0,0) is placed at world position (originX, originY, originZ).
+     *
+     * <p>This is the bulk counterpart of the per-cell map-diff used by archive loads: it reads the
+     * map's page states / MIXED passable words directly instead of calling {@link #isBarrier} for
+     * every cell. For a passable-default world that is the 1&nbsp;GiB 1024^3 domain, which used to
+     * be ~1.07B page lookups before any region could become visible after a cold load. Pages that
+     * are uniform only touch full bit ranges; MIXED pages walk their set exception bits.</p>
+     *
+     * <p>The replacement is atomic with respect to failures during the bitmap build: nothing in
+     * this world is modified until the whole slice has been derived in {@code slice} bitmaps.
+     * A full-world slice is installed by replacing the layer array; a sub-slice is merged into the
+     * existing layers in place without disturbing cells outside the slice.</p>
+     *
+     * @throws IllegalArgumentException when the map slice does not fit in this world
+     */
+    public synchronized void replaceRegionFromMap(BinaryStarMap map, int originX, int originY, int originZ) {
+        if (map == null) {
+            throw new IllegalArgumentException("map required");
+        }
+        int sx = map.sizeX();
+        int sy = map.sizeY();
+        int sz = map.sizeZ();
+        if (originX < 0 || originY < 0 || originZ < 0
+                || originX + sx > sizeX || originY + sy > sizeY || originZ + sz > sizeZ) {
+            throw new IllegalArgumentException("map slice " + sx + "x" + sy + "x" + sz + " at ("
+                    + originX + "," + originY + "," + originZ + ") does not fit world "
+                    + sizeX + "x" + sizeY + "x" + sizeZ);
+        }
+        int wordsPerLayer = (sx * sz + 63) >>> 6;
+        int pagesX = sx >>> 4;
+        int pagesY = sy >>> 4;
+        int pagesZ = sz >>> 4;
+        BitSet[] slice = new BitSet[sy];
+        // One 16-layer Y page slab at a time keeps the transient word buffers tiny (~2 MiB at
+        // 1024^2 per layer) while still reading the map's pages in cache-friendly page order.
+        long[][] block = new long[16][];
+        for (int py = 0; py < pagesY; py++) {
+            for (int ly = 0; ly < 16; ly++) {
+                block[ly] = null;
+            }
+            for (int pz = 0; pz < pagesZ; pz++) {
+                for (int px = 0; px < pagesX; px++) {
+                    int pi = map.pageIndex(px << 4, py << 4, pz << 4);
+                    byte st = map.pageStateAt(pi);
+                    if (st == BinaryStarMap.ALL_BARRIER || st == BinaryStarMap.ALL_PASSABLE) {
+                        // Exception bit = barrier XOR defaultBarrier.
+                        boolean allExceptions = st == BinaryStarMap.ALL_BARRIER ? !defaultBarrier : defaultBarrier;
+                        if (!allExceptions) {
+                            continue;
+                        }
+                        int pageX = px << 4;
+                        for (int ly = 0; ly < 16; ly++) {
+                            long[] w = block[ly];
+                            if (w == null) {
+                                w = new long[wordsPerLayer];
+                                block[ly] = w;
+                            }
+                            int zBase = pz << 4;
+                            for (int lz = 0; lz < 16; lz++) {
+                                setBitRange(w, (zBase + lz) * sx + pageX, 16);
+                            }
+                        }
+                    } else if (st == BinaryStarMap.MIXED) {
+                        long[] pw = map.mixedWordsReadOnly(pi);
+                        if (pw == null) {
+                            throw new IllegalStateException("MIXED page " + pi + " has no bitmap");
+                        }
+                        int pageX = px << 4;
+                        for (int ly = 0; ly < 16; ly++) {
+                            long[] w = block[ly];
+                            for (int g = 0; g < 4; g++) {
+                                long packed = pw[(ly << 2) | g];
+                                for (int r = 0; r < 4; r++) {
+                                    int mask = (int) ((packed >>> (r * 16)) & 0xFFFFL);
+                                    int exc = defaultBarrier ? mask : (~mask & 0xFFFF);
+                                    if (exc == 0) {
+                                        continue;
+                                    }
+                                    if (w == null) {
+                                        w = new long[wordsPerLayer];
+                                        block[ly] = w;
+                                    }
+                                    int base = ((pz << 4) + (g << 2) + r) * sx + pageX;
+                                    if (exc == 0xFFFF) {
+                                        setBitRange(w, base, 16);
+                                    } else {
+                                        while (exc != 0) {
+                                            int b = Integer.numberOfTrailingZeros(exc);
+                                            int bit = base + b;
+                                            w[bit >>> 6] |= 1L << (bit & 63);
+                                            exc &= exc - 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        throw new IllegalStateException("invalid page state " + st + " at page " + pi);
+                    }
+                }
+            }
+            for (int ly = 0; ly < 16; ly++) {
+                if (block[ly] != null) {
+                    slice[(py << 4) + ly] = BitSet.valueOf(block[ly]);
+                }
+            }
+        }
+        boolean fullWorld = originX == 0 && originY == 0 && originZ == 0
+                && sx == sizeX && sy == sizeY && sz == sizeZ;
+        if (fullWorld) {
+            this.layers = slice;
+            return;
+        }
+        for (int ly = 0; ly < sy; ly++) {
+            int wy = originY + ly;
+            BitSet src = slice[ly];
+            BitSet dst = layers[wy];
+            if (dst == null && src == null) {
+                continue;
+            }
+            if (dst != null) {
+                for (int lz = 0; lz < sz; lz++) {
+                    int base = (originZ + lz) * sizeX + originX;
+                    dst.clear(base, base + sx);
+                }
+            }
+            if (src != null) {
+                if (dst == null) {
+                    dst = new BitSet(sizeX * sizeZ);
+                    layers[wy] = dst;
+                }
+                int i = src.nextSetBit(0);
+                while (i >= 0) {
+                    int z = i / sx;
+                    int x = i - z * sx;
+                    dst.set((originZ + z) * sizeX + originX + x);
+                    i = src.nextSetBit(i + 1);
+                }
+            }
+        }
+    }
+
+    /** Sets {@code len} consecutive bits starting at bit index {@code from}. */
+    private static void setBitRange(long[] words, int from, int len) {
+        int to = from + len;
+        int wi = from >>> 6;
+        int wj = (to - 1) >>> 6;
+        long first = -1L << (from & 63);
+        int endBits = to & 63;
+        long last = endBits == 0 ? -1L : (1L << endBits) - 1L;
+        if (wi == wj) {
+            words[wi] |= first & last;
+            return;
+        }
+        words[wi] |= first;
+        for (int i = wi + 1; i < wj; i++) {
+            words[i] = -1L;
+        }
+        words[wj] |= last;
     }
 
     /** Visitor over exception cells (barriers in a passable-default world; passable A cells in a barrier-default world). */

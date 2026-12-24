@@ -42,9 +42,10 @@ import java.util.Map;
  * <ul>
  *   <li>implements {@link StarbeamPlatformAPI} in <b>region-local coordinates</b> (delegating to the
  *       host) so it can be published per region with {@link #api()};</li>
- *   <li>archive/SBM persistence ({@link #saveArchive()}, {@link #checkArchive()}, {@link #loadArchive()},
- *       {@link #saveSbm()}, {@link #verifySbm()}, {@link #loadSbm()}, {@link #sbmInfo()}) under the
- *       service data directory;</li>
+ *   <li>non-destructive fast snapshot save ({@link #saveFastSnapshot()} / {@link #fastSnapshotFile()},
+ *       {@code .sbsnap}; tried first by {@link #loadInternal()}) and legacy archive/SBM persistence
+ *       ({@link #saveArchive()}, {@link #checkArchive()}, {@link #loadArchive()}, {@link #saveSbm()},
+ *       {@link #verifySbm()}, {@link #loadSbm()}, {@link #sbmInfo()}) under the service data directory;</li>
  *   <li>verify/audit ({@link #audit()}, {@link #auditDeep()}), glass-house audit and visualization
  *       data ({@link #auditGlass(int, int, int, int)}, {@link #visualization(int, int, int, int, boolean)});</li>
  *   <li>command/test edits ({@link #applyWorldEdits(List)}, {@link #setSingleBlock(int, int, int, String)},
@@ -69,6 +70,11 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
     private String lastBuild = "-";
     private SealEngine.BatchResult lastResult;
     private long lastBatchAtMillis;
+    private boolean loadedFromFastSnapshot;
+    private long lastFastSnapshotSaveMillis = -1L;
+    private long lastFastSnapshotSaveBytes = -1L;
+    private long lastFastSnapshotSaveRevision = -1L;
+    private long lastFastSnapshotSaveEpoch = -1L;
 
     PlatformRegion(PlatformService service, RegionSpec spec, PlatformWorld world, boolean worldFromFactory) {
         this.service = service;
@@ -135,6 +141,31 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         this.lastBuild = lastBuild == null ? "-" : lastBuild;
     }
 
+    /** True when the last load installed the baseline from the region's fast snapshot. */
+    public boolean loadedFromFastSnapshot() {
+        return loadedFromFastSnapshot;
+    }
+
+    /** Elapsed milliseconds of the last successful {@link #saveFastSnapshot()}, or -1. */
+    public long lastFastSnapshotSaveMillis() {
+        return lastFastSnapshotSaveMillis;
+    }
+
+    /** Bytes written by the last successful {@link #saveFastSnapshot()}, or -1. */
+    public long lastFastSnapshotSaveBytes() {
+        return lastFastSnapshotSaveBytes;
+    }
+
+    /** Published revision captured by the last successful {@link #saveFastSnapshot()}, or -1. */
+    public long lastFastSnapshotSaveRevision() {
+        return lastFastSnapshotSaveRevision;
+    }
+
+    /** Published epoch captured by the last successful {@link #saveFastSnapshot()}, or -1. */
+    public long lastFastSnapshotSaveEpoch() {
+        return lastFastSnapshotSaveEpoch;
+    }
+
     public SealEngine.BatchResult lastResult() {
         return lastResult;
     }
@@ -192,6 +223,8 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
                     .flushTimeoutMillis(5000L)
                     .policyVersion("platform-v1")
                     .autoResyncOnOverload(true)
+                    .fastSnapshotFile(fastSnapshotFile())
+                    .islandId(spec.islandId())
                     .build();
             candidate = new PlatformHost(world, pc);
             for (PlatformService.OracleEntry e : service.oracleEntries()) {
@@ -206,7 +239,8 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
             this.loaded = true;
             this.lastError = null;
             this.lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
-            this.lastBuild = "baseline";
+            this.loadedFromFastSnapshot = candidate.loadedFromFastSnapshot();
+            this.lastBuild = candidate.lastBuild();
             return true;
         } catch (Throwable t) {
             lastError = "load failed: " + t;
@@ -249,6 +283,7 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         host = null;
         loaded = false;
         lastBuild = "-";
+        loadedFromFastSnapshot = false;
         if (worldFromFactory) {
             world = null;
         }
@@ -689,6 +724,14 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         return service.sbmFile(spec.id());
     }
 
+    /**
+     * Path of this region's fast cold-load snapshot ({@code
+     * <dataDir>/regions/<id>/starmap/domain.sbsnap}), next to the {@code .sbm} archive.
+     */
+    public Path fastSnapshotFile() {
+        return service.fastSnapshotFile(spec.id());
+    }
+
     private static byte[] sha256(String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -757,6 +800,38 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
                     + " file=" + res.target();
         } finally {
             h.resumeWorker();
+        }
+    }
+
+    /**
+     * Non-destructive save: writes the region's self-contained fast snapshot ({@code .sbsnap}) from
+     * the last published/applied engine. The worker is paused only for the duration of the write
+     * (with the reference-counted runtime pause, so a user pause is preserved); the region stays
+     * loaded, the map/A/group/block layout, revision, epoch and pending queue are not modified, and
+     * edits notified while the save runs stay queued and apply after the worker resumes. Any
+     * previously saved snapshot is replaced atomically only on success; on failure it is left
+     * intact, the worker is resumed and the region remains usable.
+     *
+     * @return a diagnostic line with bytes, elapsed ms, published revision/epoch and counts
+     */
+    public synchronized String saveFastSnapshot() throws IOException {
+        PlatformHost h = host;
+        if (h == null || !loaded || !h.isStarted() || h.runtime() == null) {
+            return "not running: region " + spec.id() + " is not loaded";
+        }
+        try {
+            PlatformHost.SnapshotWrite w = h.exportFastSnapshot(fastSnapshotFile());
+            this.lastFastSnapshotSaveMillis = w.millis();
+            this.lastFastSnapshotSaveBytes = w.bytes();
+            this.lastFastSnapshotSaveRevision = w.revision();
+            this.lastFastSnapshotSaveEpoch = w.epoch();
+            return "fast snapshot saved: bytes=" + w.bytes() + " ms=" + w.millis()
+                    + " revision=" + w.revision() + " epoch=" + w.epoch()
+                    + " groups=" + w.groups() + " blocks=" + w.blocks() + " A=" + w.aCount()
+                    + " file=" + w.file();
+        } catch (IOException e) {
+            lastError = "fast snapshot save failed: " + e;
+            throw e;
         }
     }
 

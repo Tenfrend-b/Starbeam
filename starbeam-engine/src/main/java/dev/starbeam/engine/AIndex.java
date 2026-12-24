@@ -98,6 +98,22 @@ final class AIndex {
         return pageCount[page];
     }
 
+    /**
+     * Fast-load hook: installs an already-built dense page without per-cell listener/promotion
+     * overhead. The caller owns the array and must fill every slot with either -1 or a valid value;
+     * {@code count} is the number of non--1 slots. Used by fast snapshots whose block/local layout
+     * was produced by the same engine.
+     */
+    void installDensePage(int page, long[] arr, int count) {
+        dense[page] = arr;
+        byte[] contrib = new byte[PAGE_CELLS];
+        Arrays.fill(contrib, (byte) -1);
+        contribDense[page] = contrib;
+        sparseMembers[page] = null;
+        pageCount[page] = count;
+        size += count;
+    }
+
     /** Internal dense page words (read/write; only for pages that are already promoted). */
     long[] densePage(int page) {
         return dense[page];

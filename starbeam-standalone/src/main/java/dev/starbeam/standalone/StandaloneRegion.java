@@ -1,6 +1,7 @@
 package dev.starbeam.standalone;
 
 import dev.starbeam.engine.BinaryStarMap;
+import dev.starbeam.engine.FastSnapshot;
 import dev.starbeam.engine.GroupArchive;
 import dev.starbeam.engine.SealEngine;
 import dev.starbeam.engine.SealEngine.EngineChange;
@@ -88,6 +89,58 @@ public final class StandaloneRegion {
     public record VerifyResult(boolean ok, boolean oraclePartitionEqual, long ms, String problems) {
     }
 
+    /** Result of {@link #saveFastSnapshot(Path)}: file size and end-to-end save time (worker frozen). */
+    public record FastSaveResult(String regionId, Path target, long bytes, long nanos, FastSnapshot.Meta meta) {
+        public double ms() {
+            return nanos / 1_000_000.0;
+        }
+
+        public String summary() {
+            return String.format(Locale.ROOT,
+                    "fast snapshot saved: region=%s bytes=%d saveMs=%.2f revision=%d epoch=%d A=%d groups=%d blocks=%d world=%s file=%s",
+                    regionId, bytes, ms(), meta.revision, meta.epoch, meta.aCount, meta.groupCount,
+                    meta.blockCount, meta.world, target);
+        }
+    }
+
+    /**
+     * Result of {@link #loadFastSnapshot(Path)}: wall time split into metadata validation, engine
+     * read/rebuild-free install, runtime construction, world classification sync and old-runtime
+     * close, plus the restored A/group/revision/epoch.
+     */
+    public record FastLoadResult(String regionId, Path source, long nanos, long metaNanos, long engineNanos,
+                                 long runtimeNanos, long worldSyncNanos, long closeOldNanos, long revision,
+                                 long epoch, long snapshotEpoch, long aCount, int groups, int blocks) {
+        public double ms() {
+            return nanos / 1_000_000.0;
+        }
+
+        public String summary() {
+            return String.format(Locale.ROOT,
+                    "fast snapshot loaded: region=%s loadMs=%.2f (meta=%.2f engine=%.2f runtime=%.2f worldSync=%.2f closeOld=%.2f) A=%d groups=%d blocks=%d revision=%d epoch=%d snapshotEpoch=%d file=%s",
+                    regionId, ms(), metaNanos / 1_000_000.0, engineNanos / 1_000_000.0,
+                    runtimeNanos / 1_000_000.0, worldSyncNanos / 1_000_000.0,
+                    closeOldNanos / 1_000_000.0, aCount, groups, blocks, revision, epoch,
+                    snapshotEpoch, source);
+        }
+    }
+
+    /**
+     * Result of {@link #unload()}: pure runtime/engine/map release. No file is written, loaded
+     * state is not saved, and the shared {@link VirtualWorld} keeps its classification.
+     */
+    public record UnloadResult(String regionId, long nanos, boolean wasLoaded, int preservedPauseDepth) {
+        public double ms() {
+            return nanos / 1_000_000.0;
+        }
+
+        public String summary() {
+            return String.format(Locale.ROOT,
+                    "region unloaded: region=%s unloadMs=%.2f wasLoaded=%s preservedPauseDepth=%d worldKept=true saved=false",
+                    regionId, ms(), wasLoaded, preservedPauseDepth);
+        }
+    }
+
     private final String id;
     private final VirtualWorld world;
     private final String worldName;
@@ -109,6 +162,12 @@ public final class StandaloneRegion {
      */
     private volatile StarbeamRuntime runtime;
     private long epoch;
+    /**
+     * User pause depth captured by {@link #unload()} when the runtime (and with it the runtime's
+     * reference-counted pause) is released. Replayed onto the next loaded runtime, so pausing a
+     * region, unloading it and loading it again does not silently resume the worker.
+     */
+    private int detachedPauseDepth;
 
     // event-bridge sync counters (mirror RegionService)
     private long syncEvents;
@@ -224,7 +283,7 @@ public final class StandaloneRegion {
         long t3 = System.nanoTime();
         StarbeamRuntime old = runtime;
         long nextEpoch = Math.max(1L, (old != null ? old.epoch() : epoch) + 1L);
-        int pauseDepth = old == null ? 0 : old.workerPauseDepth();
+        int pauseDepth = old == null ? detachedPauseDepth : old.workerPauseDepth();
         if (old == null || old.status() == StarbeamRuntime.Status.CLOSED) {
             StarbeamRuntime rt = new StarbeamRuntime(freshEngine, nextEpoch, POLICY_VERSION, queueCapacity,
                     0L, recoverySource());
@@ -245,6 +304,7 @@ public final class StandaloneRegion {
             }
         }
         this.epoch = nextEpoch;
+        this.detachedPauseDepth = 0;
         long t4 = System.nanoTime();
         this.lastBuildMapNanos = scanned.mapNanos();
         this.lastBuildSummariesNanos = scanned.summariesNanos();
@@ -318,6 +378,11 @@ public final class StandaloneRegion {
     /** The currently published engine (old baseline while RESYNCING, rebuilt engine afterwards). */
     public synchronized SealEngine engine() {
         return currentEngine();
+    }
+
+    /** True while this region has a runtime/engine/map loaded ({@link #unload()} clears it). */
+    public synchronized boolean loaded() {
+        return runtime != null;
     }
 
     /** The map of the currently published engine (kept in lock-step with {@link #engine()}). */
@@ -405,17 +470,22 @@ public final class StandaloneRegion {
         return rt.status() == StarbeamRuntime.Status.RUNNING;
     }
 
-    public void pauseWorker() {
+    public synchronized void pauseWorker() {
         StarbeamRuntime rt = runtime;
         if (rt != null) {
             rt.pauseWorker();
+        } else {
+            // Pausing an unloaded region is remembered and replayed on the next load (D-08).
+            detachedPauseDepth++;
         }
     }
 
-    public void resumeWorker() {
+    public synchronized void resumeWorker() {
         StarbeamRuntime rt = runtime;
         if (rt != null) {
             rt.resumeWorker();
+        } else if (detachedPauseDepth > 0) {
+            detachedPauseDepth--;
         }
     }
 
@@ -427,15 +497,15 @@ public final class StandaloneRegion {
     }
 
     /** True while the worker is paused (user pause and/or an internal archive-save pause is active). */
-    public boolean isWorkerPaused() {
+    public synchronized boolean isWorkerPaused() {
         StarbeamRuntime rt = runtime;
-        return rt != null && rt.isWorkerPaused();
+        return rt != null ? rt.isWorkerPaused() : detachedPauseDepth > 0;
     }
 
     /** Outstanding pause depth (see {@link StarbeamRuntime#workerPauseDepth()}). */
-    public int workerPauseDepth() {
+    public synchronized int workerPauseDepth() {
         StarbeamRuntime rt = runtime;
-        return rt == null ? 0 : rt.workerPauseDepth();
+        return rt != null ? rt.workerPauseDepth() : detachedPauseDepth;
     }
 
     /** Explicit warning from the last successful automatic recovery (e.g. deep-copy fallback), or null. */
@@ -776,6 +846,9 @@ public final class StandaloneRegion {
         // archive is a consistent snapshot (the next accepted batch waits until resume). Pause is
         // reference counted: this internal pause must not clear a user pause (D-08).
         StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            throw new IllegalStateException("region " + id + " is unloaded (no runtime/map to save)");
+        }
         rt.pauseWorker();
         try {
             // Use the published snapshot (engine, revision, epoch are mutually consistent), not
@@ -832,6 +905,9 @@ public final class StandaloneRegion {
             throw new IllegalArgumentException("archive policy '" + ar.policyVersion + "' != " + POLICY_VERSION);
         }
         StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            throw new IllegalStateException("region " + id + " is unloaded (no runtime/map to load into)");
+        }
         // A paused region with a backlog cannot become quiescent; an explicit load fences the
         // queue anyway, so don't burn opTimeoutMs waiting on the user pause.
         if (!rt.isWorkerPaused()) {
@@ -859,6 +935,9 @@ public final class StandaloneRegion {
     /** Writes a v2 .sbm snapshot of this region's map. */
     public synchronized String saveSbm(Path target) throws IOException {
         StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            throw new IllegalStateException("region " + id + " is unloaded (no runtime/map to save)");
+        }
         // Reference-counted internal pause; a user pause stays active after this returns (D-08).
         rt.pauseWorker();
         try {
@@ -910,9 +989,240 @@ public final class StandaloneRegion {
             rt.pauseWorker();
         }
         this.runtime = rt;
+        this.detachedPauseDepth = 0;
         syncWorldFromMap();
         return "sbm v2 loaded: revision=" + m.revision() + " generation=" + m.generation()
                 + " A=" + fresh.aCount() + " groups=" + fresh.activeGroups() + " " + rt.statsLine();
+    }
+
+    // ------------------------------------------------------------------
+    // fast snapshots: self-contained cold load + separated save / unload
+    // ------------------------------------------------------------------
+
+    /**
+     * Writes a self-contained fast snapshot (raw map pages + complete A/group/block layout) without
+     * touching the in-memory engine/map or the virtual world. The worker is frozen for the duration
+     * (reference-counted internal pause: a user pause is preserved and its depth restored), so the
+     * exported engine/revision/epoch triple is one consistent published state. Queued edits stay
+     * queued and are applied after resume; pending bridge edits survive untouched.
+     *
+     * <p>On failure the internal pause is always released, the current engine remains published and
+     * the region stays fully usable. The engine writes atomically (temp + rename), so a failed write
+     * never leaves a half snapshot at {@code target}.</p>
+     */
+    public synchronized FastSaveResult saveFastSnapshot(Path target) throws IOException {
+        if (target == null) {
+            throw new IllegalArgumentException("target required");
+        }
+        StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            throw new IllegalStateException("region " + id + " is unloaded (no runtime/map to snapshot)");
+        }
+        long t0 = System.nanoTime();
+        rt.pauseWorker();
+        try {
+            // Pausing stops the worker from STARTING new applies. One batch may already have passed
+            // the pause gate: wait for its mutation + publish so the (engine, revision, epoch) triple
+            // read below is consistent and never lags the map.
+            StarbeamRuntime.PublishedState pub = stablePublishedState(rt);
+            SealEngine eng = pub != null ? pub.engine() : currentEngine();
+            if (eng == null) {
+                throw new IllegalStateException("region " + id + " has no published engine to snapshot");
+            }
+            long rev = pub != null ? pub.revision() : rt.appliedRevision();
+            long ep = pub != null ? pub.epoch() : rt.epoch();
+            FastSnapshot.Meta meta = new FastSnapshot.Meta();
+            meta.world = worldName;
+            meta.originX = originX;
+            meta.originY = originY;
+            meta.originZ = originZ;
+            meta.sizeX = sizeX;
+            meta.sizeY = sizeY;
+            meta.sizeZ = sizeZ;
+            meta.revision = rev;
+            meta.epoch = ep;
+            meta.policy = POLICY_VERSION;
+            meta.island = "-";
+            // Exports the published map exactly as it is; never mutates the engine or the world.
+            eng.exportFastSnapshot(target, meta);
+            Path abs = target.toAbsolutePath();
+            long bytes = Files.size(abs);
+            long nanos = System.nanoTime() - t0;
+            return new FastSaveResult(id, abs, bytes, nanos, meta);
+        } finally {
+            rt.resumeWorker();
+        }
+    }
+
+    /**
+     * Public visibility for callers that want a pause+read of a consistent published state; used
+     * only by {@link #saveFastSnapshot(Path)}. Holding the engine monitor waits out an in-flight
+     * apply; the short grace lets its publish land before comparing the immutable published record.
+     */
+    private static StarbeamRuntime.PublishedState stablePublishedState(StarbeamRuntime rt) throws IOException {
+        StarbeamRuntime.PublishedState pub = rt.published();
+        for (int attempt = 0; attempt < 32; attempt++) {
+            SealEngine eng = pub != null ? pub.engine() : rt.engine();
+            if (eng != null) {
+                synchronized (eng) {
+                    // Wait for an apply that was already in flight when we paused the worker.
+                }
+            }
+            try {
+                Thread.sleep(1L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted while freezing the worker for a fast snapshot");
+            }
+            StarbeamRuntime.PublishedState again = rt.published();
+            if (again != null && again == pub && again.revision() == rt.appliedRevision()) {
+                return again;
+            }
+            pub = again;
+        }
+        StarbeamRuntime.PublishedState last = rt.published();
+        if (last == null) {
+            throw new IOException("runtime published state unavailable while freezing it for a snapshot");
+        }
+        return last;
+    }
+
+    /**
+     * Cold-loads a fast snapshot: validates its metadata against this region, reads/verifies the
+     * self-contained engine without rebuilding the A index, syncs the virtual world from the loaded
+     * map (page-batched, not per-cell), then installs a fresh runtime with an epoch that never
+     * regresses and with this region's pause depth replayed.
+     *
+     * <p>Failure atomicity: metadata validation, the full read/CRC/structural validation and the
+     * world bitmap build all happen before the current runtime is replaced. If any of them fails,
+     * the previously published engine/revision/epoch, the world and all files stay untouched.</p>
+     *
+     * <p>The restored revision is the snapshot's saved revision. The runtime epoch becomes
+     * {@code max(snapshotEpoch, previousEpoch + 1)} so a reload can never move the region's epoch
+     * backwards (even after an automatic recovery incremented it). The old runtime's queued work is
+     * fenced by the replacement, like an archive load.</p>
+     */
+    public synchronized FastLoadResult loadFastSnapshot(Path source) throws IOException {
+        if (source == null) {
+            throw new IllegalArgumentException("source required");
+        }
+        long t0 = System.nanoTime();
+        // Header-only validation first: reject a wrong world/domain/policy before reading the body.
+        FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(source);
+        validateFastSnapshotMeta(header, source);
+        long t1 = System.nanoTime();
+        // Full read: CRC32C + structure validated; the returned engine is detached and usable-ready.
+        FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(source);
+        SealEngine fresh = loaded.engine();
+        FastSnapshot.Meta meta = loaded.meta();
+        validateFastSnapshotMeta(meta, source);
+        long t2 = System.nanoTime();
+
+        StarbeamRuntime old = runtime;
+        long priorEpoch = old != null ? old.epoch() : epoch;
+        long newEpoch = Math.max(meta.epoch, priorEpoch + 1L);
+        int pauseDepth = old != null ? old.workerPauseDepth() : detachedPauseDepth;
+        StarbeamRuntime freshRt = null;
+        try {
+            freshRt = new StarbeamRuntime(fresh, newEpoch, POLICY_VERSION, queueCapacity,
+                    Math.max(0L, meta.revision), recoverySource());
+            for (int i = 0; i < pauseDepth; i++) {
+                freshRt.pauseWorker();
+            }
+        } catch (RuntimeException e) {
+            if (freshRt != null) {
+                try {
+                    freshRt.close();
+                } catch (RuntimeException ignored) {
+                }
+            }
+            throw new IOException("could not start runtime for fast snapshot: " + e, e);
+        }
+        long t3 = System.nanoTime();
+        // Sync BEFORE installing: replaceRegionFromMap leaves the old world intact if its bitmap
+        // build fails, so a failed load cannot leave a half-restored world behind.
+        try {
+            world.replaceRegionFromMap(fresh.map(), originX, originY, originZ);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            try {
+                freshRt.close();
+            } catch (RuntimeException ignored) {
+            }
+            throw new IOException("could not sync virtual world from fast snapshot: " + e, e);
+        }
+        long t4 = System.nanoTime();
+        this.runtime = freshRt;
+        this.epoch = newEpoch;
+        this.detachedPauseDepth = 0;
+        try {
+            if (old != null && old != freshRt) {
+                old.close();
+            }
+        } catch (RuntimeException ignored) {
+            // The new runtime is already installed and usable; failing to close the old one must
+            // not turn a successful load into an error.
+        }
+        long t5 = System.nanoTime();
+        return new FastLoadResult(id, source.toAbsolutePath(), t5 - t0, t1 - t0, t2 - t1, t3 - t2,
+                t4 - t3, t5 - t4, Math.max(0L, meta.revision), newEpoch, meta.epoch, fresh.aCount(),
+                fresh.activeGroups(), meta.blockCount);
+    }
+
+    /** Validates a fast snapshot header against this region's world/origin/domain/policy. */
+    private void validateFastSnapshotMeta(FastSnapshot.Meta meta, Path source) throws IOException {
+        if (meta == null) {
+            throw new IOException("fast snapshot has no metadata: " + source);
+        }
+        if (!worldName.equals(meta.world)) {
+            throw new IllegalArgumentException("fast snapshot world '" + meta.world + "' != '" + worldName + "'");
+        }
+        if (meta.sizeX != sizeX || meta.sizeY != sizeY || meta.sizeZ != sizeZ) {
+            throw new IllegalArgumentException("fast snapshot domain " + meta.sizeX + "x" + meta.sizeY + "x"
+                    + meta.sizeZ + " != region domain " + sizeX + "x" + sizeY + "x" + sizeZ);
+        }
+        if (meta.originX != originX || meta.originY != originY || meta.originZ != originZ) {
+            throw new IllegalArgumentException("fast snapshot origin (" + meta.originX + "," + meta.originY + ","
+                    + meta.originZ + ") != region origin (" + originX + "," + originY + "," + originZ + ")");
+        }
+        if (!POLICY_VERSION.equals(meta.policy)) {
+            throw new IllegalArgumentException("fast snapshot policy '" + meta.policy + "' != " + POLICY_VERSION);
+        }
+        if (meta.revision < 0 || meta.epoch < 0 || meta.aCount < 0 || meta.groupCount < 0 || meta.blockCount < 0) {
+            throw new IllegalArgumentException("fast snapshot has negative revision/epoch/counts");
+        }
+    }
+
+    /**
+     * Pure unload: closes this region's runtime and releases all references to the runtime, engine
+     * and map. Does not save, does not touch files, and keeps the shared {@link VirtualWorld} (and
+     * this region's identity/epoch) intact so a later {@link #loadFastSnapshot(Path)} can restore it.
+     * The runtime's pause depth is preserved and replayed on the next load. Idempotent.
+     */
+    public synchronized UnloadResult unload() {
+        long t0 = System.nanoTime();
+        StarbeamRuntime old = runtime;
+        int depth = old != null ? old.workerPauseDepth() : detachedPauseDepth;
+        if (old != null) {
+            this.epoch = old.epoch();
+        }
+        this.runtime = null;
+        this.detachedPauseDepth = depth;
+        if (old != null) {
+            old.close();
+        }
+        long t1 = System.nanoTime();
+        return new UnloadResult(id, t1 - t0, old != null, depth);
+    }
+
+    /**
+     * Convenience for callers that want one call, kept separate from the two primitive operations:
+     * saves a fast snapshot (non-destructive, still loaded) and only then performs the pure
+     * {@link #unload()}. The returned result describes the save; the unload is pure release.
+     */
+    public synchronized FastSaveResult saveFastSnapshotAndUnload(Path target) throws IOException {
+        FastSaveResult saved = saveFastSnapshot(target);
+        unload();
+        return saved;
     }
 
     /** Makes the virtual world's classification in this region equal to the current map. */
@@ -921,20 +1231,9 @@ public final class StandaloneRegion {
         if (eng == null) {
             return;
         }
-        BinaryStarMap m = eng.map();
-        for (int ly = 0; ly < sizeY; ly++) {
-            int wy = originY + ly;
-            for (int lz = 0; lz < sizeZ; lz++) {
-                int wz = originZ + lz;
-                for (int lx = 0; lx < sizeX; lx++) {
-                    boolean want = m.isBarrier(lx, ly, lz);
-                    int wx = originX + lx;
-                    if (world.isBarrier(wx, wy, wz) != want) {
-                        world.setBarrier(wx, wy, wz, want);
-                    }
-                }
-            }
-        }
+        // Page-batched bulk replace: O(pages + exception bits) instead of O(sizeX*sizeY*sizeZ)
+        // isBarrier calls, which matters for the 1024^3 domain (1.07B cells).
+        world.replaceRegionFromMap(eng.map(), originX, originY, originZ);
     }
 
     /** Set of local positions currently classified as barrier in the map (diagnostics/tests). */

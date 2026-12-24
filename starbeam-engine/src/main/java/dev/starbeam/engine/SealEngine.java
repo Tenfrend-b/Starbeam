@@ -6,6 +6,17 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.zip.CRC32C;
 
 /**
  * Binary seal-group engine, Starbeam 1.1: <b>tree-free flood / page-topology engine</b>.
@@ -167,6 +178,13 @@ public final class SealEngine {
     // ------------------------------------------------------------------
     private static final int WARM_TOPOLOGY_PAGE_LIMIT =
             Integer.getInteger("starbeam.engine.warmTopologyPages", 128);
+    /**
+     * Legacy passable-count threshold for choosing the page-enumeration rebuild strategy. Kept
+     * tunable for diagnostics; the normal path uses the estimated-cost choice in
+     * {@link #rebuildIndexFromMap()}.
+     */
+    private static final long SPARSE_REBUILD_LIMIT =
+            Long.getLong("starbeam.engine.sparseRebuildLimit", 3_000_000L);
     private int blockNextId;
     private int liveBlockCount;
     private int[] blockOwner = new int[256];
@@ -1844,7 +1862,7 @@ public final class SealEngine {
             revision++;
             return;
         }
-        if (map.passableCount() <= 3_000_000L) {
+        if (map.passableCount() <= SPARSE_REBUILD_LIMIT) {
             // Sparse passable cells: enumerate only passable page bits instead of scanning the
             // whole X-line interval (which is 0..sizeX-1 on every line of a default-barrier map).
             rebuildIndexFromPassablePages();
@@ -1917,6 +1935,436 @@ public final class SealEngine {
             return;
         }
         buildComponent(p);
+    }
+
+    // ------------------------------------------------------------------
+    // Fast (cold-load) self-contained snapshot
+    // ------------------------------------------------------------------
+
+    private static final class FastHeader {
+        FastSnapshot.Meta meta;
+        int pagesX, pagesY, pagesZ, pagesTotal;
+        int pageSectionCount;
+    }
+
+    private static void writeFastString(DataOutputStream out, String s) throws IOException {
+        byte[] b = (s == null ? "" : s).getBytes(StandardCharsets.UTF_8);
+        if (b.length > (1 << 20)) {
+            throw new IOException("fast snapshot string too long: " + b.length);
+        }
+        out.writeInt(b.length);
+        out.write(b);
+    }
+
+    private static String readFastString(ByteBuffer bb) {
+        int len = bb.getInt();
+        if (len < 0 || len > (1 << 20) || len > bb.remaining()) {
+            throw new IllegalArgumentException("invalid fast snapshot string length " + len);
+        }
+        byte[] b = new byte[len];
+        bb.get(b);
+        return new String(b, StandardCharsets.UTF_8);
+    }
+
+    private static byte[] fastHeaderBytes(FastSnapshot.Meta meta, BinaryStarMap map,
+                                          int mixedCount, int pageSectionCount) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream(512);
+        DataOutputStream out = new DataOutputStream(bos);
+        out.write(FastSnapshot.MAGIC);
+        out.writeInt(FastSnapshot.VERSION);
+        out.writeInt(map.sizeX());
+        out.writeInt(map.sizeY());
+        out.writeInt(map.sizeZ());
+        out.writeInt(map.pagesX());
+        out.writeInt(map.pagesY());
+        out.writeInt(map.pagesZ());
+        out.writeInt(map.pagesTotal());
+        out.writeLong(meta.revision);
+        out.writeLong(meta.epoch);
+        out.writeInt(meta.originX);
+        out.writeInt(meta.originY);
+        out.writeInt(meta.originZ);
+        out.writeLong(meta.aCount);
+        out.writeInt(meta.groupCount);
+        out.writeInt(meta.blockCount);
+        out.writeInt(pageSectionCount);
+        writeFastString(out, meta.world);
+        writeFastString(out, meta.policy);
+        writeFastString(out, meta.island);
+        out.flush();
+        return bos.toByteArray();
+    }
+
+    private static FastHeader readFastHeader(ByteBuffer bb) {
+        byte[] magic = new byte[FastSnapshot.MAGIC.length];
+        bb.get(magic);
+        if (!Arrays.equals(magic, FastSnapshot.MAGIC)) {
+            throw new IllegalArgumentException("not a fast snapshot (bad magic)");
+        }
+        int version = bb.getInt();
+        if (version != FastSnapshot.VERSION) {
+            throw new IllegalArgumentException("unsupported fast snapshot version " + version);
+        }
+        FastHeader h = new FastHeader();
+        FastSnapshot.Meta m = new FastSnapshot.Meta();
+        m.sizeX = bb.getInt();
+        m.sizeY = bb.getInt();
+        m.sizeZ = bb.getInt();
+        h.pagesX = bb.getInt();
+        h.pagesY = bb.getInt();
+        h.pagesZ = bb.getInt();
+        h.pagesTotal = bb.getInt();
+        m.revision = bb.getLong();
+        m.epoch = bb.getLong();
+        m.originX = bb.getInt();
+        m.originY = bb.getInt();
+        m.originZ = bb.getInt();
+        m.aCount = bb.getLong();
+        m.groupCount = bb.getInt();
+        m.blockCount = bb.getInt();
+        h.pageSectionCount = bb.getInt();
+        m.world = readFastString(bb);
+        m.policy = readFastString(bb);
+        m.island = readFastString(bb);
+        if (m.sizeX < 16 || m.sizeY < 16 || m.sizeZ < 16 || m.sizeX > 1024 || m.sizeY > 1024
+                || m.sizeZ > 1024 || h.pagesX * 16 != m.sizeX || h.pagesY * 16 != m.sizeY
+                || h.pagesZ * 16 != m.sizeZ || h.pagesTotal != h.pagesX * h.pagesY * h.pagesZ
+                || h.pagesTotal <= 0 || m.aCount < 0 || m.groupCount < 0 || m.blockCount < 0
+                || h.pageSectionCount < 0 || h.pageSectionCount > h.pagesTotal) {
+            throw new IllegalArgumentException("invalid fast snapshot header");
+        }
+        h.meta = m;
+        return h;
+    }
+
+    /** Reads only the metadata header of a fast snapshot (for host validation before a full load). */
+    public static FastSnapshot.Meta readFastSnapshotMeta(Path source) throws IOException {
+        try (java.io.InputStream in = Files.newInputStream(source)) {
+            byte[] head = in.readNBytes(1 << 20);
+            FastHeader h = readFastHeader(ByteBuffer.wrap(head));
+            return h.meta;
+        } catch (RuntimeException ex) {
+            throw new IOException("invalid fast snapshot metadata: " + ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * Writes a self-contained fast snapshot atomically (temp + rename). The call is made while the
+     * runtime worker is paused; the engine is not mutated and remains usable after it returns.
+     */
+    public synchronized void exportFastSnapshot(Path target, FastSnapshot.Meta provided) throws IOException {
+        if (provided == null) {
+            throw new IllegalArgumentException("meta");
+        }
+        if (provided.sizeX != map.sizeX() || provided.sizeY != map.sizeY() || provided.sizeZ != map.sizeZ()) {
+            throw new IllegalArgumentException("snapshot metadata domain does not match engine map");
+        }
+        int[] groupMap = new int[Math.max(1, nextGroupId)];
+        Arrays.fill(groupMap, -1);
+        int gcount = 0;
+        for (int g = 0; g < nextGroupId; g++) {
+            if (gSize[g] > 0) {
+                groupMap[g] = gcount++;
+            }
+        }
+        int mixedCount = 0;
+        for (int p = 0; p < pagesTotal; p++) {
+            if (map.pageStateAt(p) == BinaryStarMap.MIXED) {
+                mixedCount++;
+            }
+        }
+        int pageSectionCount = 0;
+        long blockCount = 0;
+        long summaryShorts = 2L * ((long) map.sizeY() * map.sizeZ() + (long) map.sizeX() * map.sizeZ()
+                + (long) map.sizeX() * map.sizeY());
+        long bodySize = (long) pagesTotal + 4L + (long) mixedCount * (4L + FastSnapshot.MIXED_BYTES)
+                + 2L * summaryShorts + 4L;
+        for (int p = 0; p < pagesTotal; p++) {
+            PageBlocks pb = pageBlocks[p];
+            if (pb == null) {
+                continue;
+            }
+            pageSectionCount++;
+            bodySize += 12L;
+            for (int b : pb.blockIds) {
+                if (b < 0 || b >= blockNextId || blockCells[b] == null) {
+                    throw new IOException("live page block " + b + " is invalid on page " + p);
+                }
+                int owner = blockOwner[b];
+                if (owner < 0 || owner >= groupMap.length || groupMap[owner] < 0) {
+                    throw new IOException("page block " + b + " has non-live owner " + owner);
+                }
+                blockCount++;
+                bodySize += 8L + 2L * blockCells[b].size();
+            }
+        }
+        if (blockCount > Integer.MAX_VALUE) {
+            throw new IOException("too many blocks for fast snapshot: " + blockCount);
+        }
+        FastSnapshot.Meta meta = provided.copy();
+        meta.groupCount = gcount;
+        meta.blockCount = (int) blockCount;
+        meta.aCount = a.size();
+        byte[] header = fastHeaderBytes(meta, map, mixedCount, pageSectionCount);
+        long total = header.length + bodySize + 8L;
+        if (total > Integer.MAX_VALUE - 16) {
+            throw new IOException("fast snapshot too large: " + total + " bytes");
+        }
+        ByteBuffer bb = ByteBuffer.allocate((int) total).order(ByteOrder.BIG_ENDIAN);
+        bb.put(header);
+        bb.put(map.copyPageStates());
+        bb.putInt(mixedCount);
+        for (int p = 0; p < pagesTotal; p++) {
+            if (map.pageStateAt(p) == BinaryStarMap.MIXED) {
+                long[] words = map.mixedWordsReadOnly(p);
+                bb.putInt(p);
+                for (int i = 0; i < FastSnapshot.MIXED_WORDS; i++) {
+                    bb.putLong(words == null ? 0L : words[i]);
+                }
+            }
+        }
+        short[] summaries = map.copyLineSummaries();
+        for (short s : summaries) {
+            bb.putShort(s);
+        }
+        bb.putInt(pageSectionCount);
+        for (int p = 0; p < pagesTotal; p++) {
+            PageBlocks pb = pageBlocks[p];
+            if (pb == null) {
+                continue;
+            }
+            bb.putInt(p);
+            bb.putInt(pb.aCount);
+            bb.putInt(pb.blockIds.length);
+            for (int b : pb.blockIds) {
+                LongList cells = blockCells[b];
+                bb.putInt(groupMap[blockOwner[b]]);
+                bb.putInt(cells.size());
+                long[] raw = cells.raw();
+                for (int i = 0, n = cells.size(); i < n; i++) {
+                    bb.putShort((short) AIndex.localOf(raw[i]));
+                }
+            }
+        }
+        int bodyLimit = bb.position();
+        CRC32C crc = new CRC32C();
+        crc.update(bb.array(), 0, bodyLimit);
+        bb.putLong(crc.getValue());
+        int outLen = bb.position();
+        Path abs = target.toAbsolutePath();
+        if (abs.getParent() != null) {
+            Files.createDirectories(abs.getParent());
+        }
+        Path tmp = abs.resolveSibling(abs.getFileName().toString() + ".tmp");
+        try (OutputStream os = Files.newOutputStream(tmp)) {
+            os.write(bb.array(), 0, outLen);
+        }
+        try {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING);
+        }
+        provided.groupCount = meta.groupCount;
+        provided.blockCount = meta.blockCount;
+        provided.aCount = meta.aCount;
+    }
+
+    /**
+     * Loads a self-contained fast snapshot without rebuilding the A index: raw map pages are
+     * installed, then the serialized page-local block partition and group ownership are written
+     * directly into the engine structures. Topology and adjacency are derived lazily on demand.
+     * The file CRC and structural counts are validated; on any error nothing is returned and the
+     * caller can fall back to a baseline scan/rebuild.
+     */
+    public static FastSnapshot.Loaded readFastSnapshot(Path source) throws IOException {
+        long phase0 = System.nanoTime();
+        byte[] data = Files.readAllBytes(source);
+        long phaseRead = System.nanoTime();
+        if (data.length < FastSnapshot.MAGIC.length + 4 + 8) {
+            throw new IOException("fast snapshot too short");
+        }
+        CRC32C crc = new CRC32C();
+        crc.update(data, 0, data.length - 8);
+        long expectedCrc = ByteBuffer.wrap(data, data.length - 8, 8).getLong();
+        if (crc.getValue() != expectedCrc) {
+            throw new IOException("fast snapshot CRC32C mismatch");
+        }
+        long phaseCrc = System.nanoTime();
+        try {
+            ByteBuffer bb = ByteBuffer.wrap(data, 0, data.length - 8).order(ByteOrder.BIG_ENDIAN);
+            FastHeader h = readFastHeader(bb);
+            FastSnapshot.Meta meta = h.meta;
+            int pt = h.pagesTotal;
+            byte[] states = new byte[pt];
+            bb.get(states);
+            int mixedCount = bb.getInt();
+            if (mixedCount < 0 || mixedCount > pt) {
+                throw new IllegalArgumentException("invalid mixed page count " + mixedCount);
+            }
+            long[][] mixed = new long[pt][];
+            for (int i = 0; i < mixedCount; i++) {
+                int page = bb.getInt();
+                if (page < 0 || page >= pt || mixed[page] != null) {
+                    throw new IllegalArgumentException("invalid/duplicate mixed page " + page);
+                }
+                long[] words = new long[FastSnapshot.MIXED_WORDS];
+                for (int j = 0; j < FastSnapshot.MIXED_WORDS; j++) {
+                    words[j] = bb.getLong();
+                }
+                mixed[page] = words;
+            }
+            int summaryShorts = 2 * ((int) meta.sizeY * meta.sizeZ + (int) meta.sizeX * meta.sizeZ
+                    + (int) meta.sizeX * meta.sizeY);
+            short[] summaries = new short[summaryShorts];
+            for (int i = 0; i < summaryShorts; i++) {
+                summaries[i] = bb.getShort();
+            }
+            BinaryStarMap map = new BinaryStarMap(meta.sizeX, meta.sizeY, meta.sizeZ);
+            map.installPagesWithSummaries(states, mixed, summaries);
+            long phaseMap = System.nanoTime();
+            SealEngine e = new SealEngine(map);
+            int G = meta.groupCount;
+            int B = meta.blockCount;
+            if (G > 0) {
+                e.ensureGroupCapacity(G - 1);
+                for (int g = 0; g < G; g++) {
+                    e.gSize[g] = 0;
+                    e.openValid[g] = false;
+                    e.openFlag[g] = false;
+                    e.gBlockHead[g] = -1;
+                    e.gBlockTail[g] = -1;
+                }
+            }
+            if (B > 0) {
+                e.ensureBlockCapacity(B - 1);
+            }
+            e.nextGroupId = G;
+            e.activeGroups = 0;
+            e.freeCount = 0;
+            e.blockNextId = 0;
+            e.liveBlockCount = 0;
+            int pageSections = bb.getInt();
+            if (pageSections != h.pageSectionCount) {
+                throw new IllegalArgumentException("page section count mismatch");
+            }
+            long totalCells = 0;
+            short[] localBuf = new short[FastSnapshot.PAGE_CELLS];
+            for (int s = 0; s < pageSections; s++) {
+                int page = bb.getInt();
+                int aCount = bb.getInt();
+                int blockCount = bb.getInt();
+                if (page < 0 || page >= pt || e.pageBlocks[page] != null || aCount < 0
+                        || aCount > FastSnapshot.PAGE_CELLS || blockCount < 0) {
+                    throw new IllegalArgumentException("invalid page section page=" + page + " a=" + aCount
+                            + " blocks=" + blockCount);
+                }
+                long[] arr = aCount >= FastSnapshot.MIN_PAGE_A_FOR_DENSE ? new long[FastSnapshot.PAGE_CELLS] : null;
+                if (arr != null) {
+                    Arrays.fill(arr, -1L);
+                }
+                int pageX = (page % h.pagesX) << 4;
+                int pageRest = page / h.pagesX;
+                int pageZ = (pageRest % h.pagesZ) << 4;
+                int pageY = (pageRest / h.pagesZ) << 4;
+                int[] blockIds = new int[blockCount];
+                int sum = 0;
+                for (int k = 0; k < blockCount; k++) {
+                    int owner = bb.getInt();
+                    int cellCount = bb.getInt();
+                    if (owner < 0 || owner >= G || cellCount <= 0 || sum + cellCount > aCount) {
+                        throw new IllegalArgumentException("invalid block owner/count in page " + page);
+                    }
+                    int b = e.blockNextId++;
+                    if (b >= B) {
+                        throw new IllegalArgumentException("block count exceeds header");
+                    }
+                    e.ensureBlockCapacity(b);
+                    long[] cellArr = new long[cellCount];
+                    int bbPos = bb.position();
+                    bb.asShortBuffer().get(localBuf, 0, cellCount);
+                    bb.position(bbPos + 2 * cellCount);
+                    for (int i = 0; i < cellCount; i++) {
+                        int li = localBuf[i] & 0xffff;
+                        if (li >= FastSnapshot.PAGE_CELLS) {
+                            throw new IllegalArgumentException("invalid local index " + li + " in page " + page);
+                        }
+                        long p = BinaryStarMap.pack(pageX + (li & 15), pageY + ((li >>> 8) & 15),
+                                pageZ + ((li >>> 4) & 15));
+                        if (arr != null) {
+                            if (arr[li] != -1L) {
+                                throw new IllegalArgumentException("duplicate A cell " + p + " in fast snapshot");
+                            }
+                            arr[li] = encode(b, i);
+                        } else {
+                            if (e.a.containsKey(p)) {
+                                throw new IllegalArgumentException("duplicate A cell " + p + " in fast snapshot");
+                            }
+                            e.a.put(p, encode(b, i));
+                        }
+                        cellArr[i] = p;
+                    }
+                    LongList cells = new LongList(cellArr, cellCount);
+                    e.blockOwner[b] = owner;
+                    e.blockPage[b] = page;
+                    e.blockCells[b] = cells;
+                    e.blockNext[b] = -1;
+                    e.blockPrev[b] = -1;
+                    e.blockAdj[b] = null;
+                    e.blockOpenKnown[b] = 0;
+                    e.blockUnknown[b] = cellCount;
+                    int tail = e.gBlockTail[owner];
+                    if (tail < 0) {
+                        e.gBlockHead[owner] = b;
+                        e.gBlockTail[owner] = b;
+                    } else {
+                        e.blockNext[tail] = b;
+                        e.blockPrev[b] = tail;
+                        e.gBlockTail[owner] = b;
+                    }
+                    e.gSize[owner] += cellCount;
+                    blockIds[k] = b;
+                    sum += cellCount;
+                    e.liveBlockCount++;
+                }
+                if (sum != aCount) {
+                    throw new IllegalArgumentException("page " + page + " cell sum " + sum + " != aCount " + aCount);
+                }
+                if (arr != null) {
+                    e.a.installDensePage(page, arr, aCount);
+                }
+                e.pageBlocks[page] = new PageBlocks(blockIds, aCount);
+                e.markAdjDirty(page);
+                totalCells += aCount;
+            }
+            if (e.blockNextId != B || e.liveBlockCount != B) {
+                throw new IllegalArgumentException("block count mismatch: read " + e.blockNextId + " expected " + B);
+            }
+            if (e.a.size() != meta.aCount || totalCells != meta.aCount) {
+                throw new IllegalArgumentException("A count mismatch: index=" + e.a.size() + " cells=" + totalCells
+                        + " expected=" + meta.aCount);
+            }
+            int liveGroups = 0;
+            for (int g = 0; g < G; g++) {
+                if (e.gSize[g] <= 0) {
+                    throw new IllegalArgumentException("empty group " + g + " in fast snapshot");
+                }
+                liveGroups++;
+            }
+            if (liveGroups != G || e.activeGroups != 0) {
+                // activeGroups is set below; the check above catches empty groups.
+            }
+            e.activeGroups = G;
+            e.nextGroupId = G;
+            e.revision = meta.revision;
+            long phaseFill = System.nanoTime();
+            FastSnapshot.lastLoadPhaseNanos = new long[]{phaseRead - phase0, phaseCrc - phaseRead,
+                    phaseMap - phaseCrc, phaseFill - phaseMap, phaseFill - phase0};
+            return new FastSnapshot.Loaded(e, meta);
+        } catch (java.nio.BufferUnderflowException ex) {
+            throw new IOException("truncated fast snapshot", ex);
+        } catch (RuntimeException ex) {
+            throw new IOException("invalid fast snapshot: " + ex.getMessage(), ex);
+        }
     }
 
     private void buildComponent(long start) {

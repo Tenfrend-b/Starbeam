@@ -2,6 +2,9 @@ package dev.starbeam.standalone;
 
 import dev.starbeam.engine.runtime.SealQueryResult;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -499,6 +502,99 @@ public final class StandaloneService implements AutoCloseable {
         bridge.wake();
     }
 
+    // ------------------------------------------------------------------
+    // fast snapshots: save (non-destructive) / load / unload (pure release)
+    // ------------------------------------------------------------------
+
+    /** File name used inside a snapshot directory for a region: {@code <regionId>.sbsnap}. */
+    public static String snapshotFileName(String regionId) {
+        return regionId + ".sbsnap";
+    }
+
+    /**
+     * Saves one fast snapshot per selected region into {@code dir} as
+     * {@code <regionId>.sbsnap}. Saving is non-destructive: each region stays loaded at the same
+     * engine/revision/epoch, queued and pending bridge edits are not drained, and a user pause is
+     * preserved. The bridge is deliberately not woken here.
+     */
+    public List<StandaloneRegion.FastSaveResult> saveSnapshot(String regionId, Path dir) throws IOException {
+        if (dir == null) {
+            throw new IllegalArgumentException("snapshot directory required");
+        }
+        List<StandaloneRegion> targets = selected(regionId);
+        Path base = dir.toAbsolutePath().normalize();
+        Files.createDirectories(base);
+        List<StandaloneRegion.FastSaveResult> out = new ArrayList<>();
+        for (StandaloneRegion r : targets) {
+            out.add(r.saveFastSnapshot(base.resolve(snapshotFileName(r.id()))));
+        }
+        return out;
+    }
+
+    /**
+     * Loads {@code <regionId>.sbsnap} for each selected region from {@code dir}. All selected files
+     * must exist before the first region is touched. Each region load is individually atomic (see
+     * {@link StandaloneRegion#loadFastSnapshot(Path)}); the event bridge is woken afterwards so
+     * pending positions in loaded regions can be diffed.
+     */
+    public List<StandaloneRegion.FastLoadResult> loadSnapshot(String regionId, Path dir) throws IOException {
+        if (dir == null) {
+            throw new IllegalArgumentException("snapshot directory required");
+        }
+        List<StandaloneRegion> targets = selected(regionId);
+        Path base = dir.toAbsolutePath().normalize();
+        for (StandaloneRegion r : targets) {
+            Path p = base.resolve(snapshotFileName(r.id()));
+            if (!Files.isRegularFile(p)) {
+                throw new IOException("no fast snapshot for region " + r.id() + " at " + p);
+            }
+        }
+        List<StandaloneRegion.FastLoadResult> out = new ArrayList<>();
+        for (StandaloneRegion r : targets) {
+            out.add(r.loadFastSnapshot(base.resolve(snapshotFileName(r.id()))));
+        }
+        bridge.wake();
+        return out;
+    }
+
+    /**
+     * Pure unload: closes the runtime and releases the engine/map for each selected region. Writes
+     * nothing to disk, saves nothing and leaves the virtual world classification untouched. The
+     * event bridge is not woken; pending positions for unloaded regions are handled by the normal
+     * tick/drain policy on the next flush.
+     */
+    public List<StandaloneRegion.UnloadResult> unload(String regionId) {
+        List<StandaloneRegion.UnloadResult> out = new ArrayList<>();
+        for (StandaloneRegion r : selected(regionId)) {
+            out.add(r.unload());
+        }
+        return out;
+    }
+
+    /**
+     * Convenience only: saves all selected regions first (so a save failure leaves every region
+     * loaded), then performs the separate pure {@link #unload(String)}. The returned results
+     * describe the saves; unloading is pure release.
+     */
+    public List<StandaloneRegion.FastSaveResult> saveSnapshotAndUnload(String regionId, Path dir) throws IOException {
+        List<StandaloneRegion.FastSaveResult> saved = saveSnapshot(regionId, dir);
+        for (StandaloneRegion r : selected(regionId)) {
+            r.unload();
+        }
+        return saved;
+    }
+
+    /** Region ids that currently have a loaded runtime, in configuration order. */
+    public List<String> loadedRegionIds() {
+        List<String> out = new ArrayList<>();
+        for (StandaloneRegion r : regions.values()) {
+            if (r.loaded()) {
+                out.add(r.id());
+            }
+        }
+        return out;
+    }
+
     /**
      * Region ids whose runtime is currently rebuilding its baseline ({@code RESYNCING}), in
      * configuration order. A queue-full fence recovers automatically from the virtual world; this
@@ -621,7 +717,7 @@ public final class StandaloneService implements AutoCloseable {
     public void close() {
         for (StandaloneRegion r : regions.values()) {
             try {
-                r.runtime().close();
+                r.unload();
             } catch (Throwable ignored) {
             }
         }

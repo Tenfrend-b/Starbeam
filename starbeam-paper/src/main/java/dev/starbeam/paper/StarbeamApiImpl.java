@@ -220,6 +220,41 @@ final class StarbeamApiImpl implements StarbeamAPI {
     }
 
     @Override
+    public RegionInfo saveRegion(String regionId) {
+        service.saveRegion(regionId);
+        StarbeamService.Region r = service.regionById(regionId);
+        return r == null ? null : regionInfo(r);
+    }
+
+    @Override
+    public List<RegionInfo> saveAllRegions() {
+        service.saveAllRegions();
+        List<RegionInfo> out = new ArrayList<>();
+        for (StarbeamService.Region r : service.regions()) {
+            if (r.service != null) {
+                out.add(regionInfo(r));
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public List<RegionInfo> saveRegionsOwnedBy(UUID playerId) {
+        service.saveRegionsOwnedBy(playerId);
+        List<RegionInfo> out = new ArrayList<>();
+        String owner = playerId == null ? null : playerId.toString();
+        if (owner == null) {
+            return out;
+        }
+        for (StarbeamService.Region r : service.regions()) {
+            if (r.service != null && r.owner != null && r.owner.equalsIgnoreCase(owner)) {
+                out.add(regionInfo(r));
+            }
+        }
+        return out;
+    }
+
+    @Override
     public RegionInfo unloadRegion(String regionId) {
         service.unloadRegion(regionId);
         StarbeamService.Region r = service.regionById(regionId);

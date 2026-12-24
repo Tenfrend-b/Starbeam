@@ -1,0 +1,9 @@
+starbeam-core          files= 2 tests=   9 fail=0 err=0 skip=0
+starbeam-seal          files= 0 tests=   0 fail=0 err=0 skip=0
+starbeam-reference     files= 1 tests=  12 fail=0 err=0 skip=0
+starbeam-engine        files=27 tests= 191 fail=0 err=0 skip=0
+starbeam-bridge        files= 3 tests=  20 fail=0 err=0 skip=0
+starbeam-standalone    files= 7 tests=  40 fail=0 err=0 skip=0
+starbeam-paper         files= 7 tests=  29 fail=0 err=0 skip=0
+starbeam-platform      files=11 tests=  47 fail=0 err=0 skip=0
+TOTAL tests=348 fail=0 err=0 skip=0

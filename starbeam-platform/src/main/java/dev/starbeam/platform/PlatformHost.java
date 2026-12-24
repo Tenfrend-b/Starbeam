@@ -1,6 +1,7 @@
 package dev.starbeam.platform;
 
 import dev.starbeam.engine.BinaryStarMap;
+import dev.starbeam.engine.FastSnapshot;
 import dev.starbeam.engine.SealEngine;
 import dev.starbeam.engine.SealEngine.EngineChange;
 import dev.starbeam.engine.runtime.SealQueryResult;
@@ -13,6 +14,11 @@ import dev.starbeam.platform.api.PlatformVerdict;
 import dev.starbeam.platform.api.PlatformWorld;
 import dev.starbeam.platform.api.StarbeamPlatformAPI;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -30,10 +36,15 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <h2>Data flow</h2>
  * <ul>
- *   <li>{@link #start()} scans the whole world through the takeover oracles or
- *       {@link PlatformWorld#isPassable} into a fresh {@link BinaryStarMap}, builds a
- *       {@link SealEngine} and {@code rebuildIndexFromMap()}, and starts the {@link StarbeamRuntime}
- *       worker (or {@code resync}s an existing runtime).</li>
+ *   <li>{@link #start()} first tries the configured {@code .sbsnap} fast snapshot (when its
+ *       world/origin/domain/policy/island metadata matches and no takeover oracle is active): it
+ *       installs the snapshot's already-indexed engine and starts the {@link StarbeamRuntime} worker
+ *       at the snapshot's epoch/revision. Otherwise (missing/mismatch/corrupt, or takeover mode) it
+ *       scans the whole world through the takeover oracles or {@link PlatformWorld#isPassable} into a
+ *       fresh {@link BinaryStarMap}, builds a {@link SealEngine} and {@code rebuildIndexFromMap()},
+ *       and starts the worker. Explicit {@link #resyncNow()}/{@link #tick()} rescans always use the
+ *       live world/oracle, never the snapshot. {@link #exportFastSnapshot(Path)} writes a snapshot
+ *       non-destructively from the published engine without releasing the host.</li>
  *   <li>{@link #notifyBlockChanged}/{@link #notifyBlocksChanged} only record region-local positions in
  *       a coalescing pending set (position -&gt; notification sequence). No world read and no engine
  *       write happens in a notification.</li>
@@ -85,6 +96,10 @@ import java.util.concurrent.locks.ReentrantLock;
  * responsibility).</p>
  */
 public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
+    /** {@link #lastBuild()} value after a cold load from a {@code .sbsnap} fast snapshot. */
+    public static final String BUILD_FAST_SNAPSHOT = "fast-snapshot";
+    /** {@link #lastBuild()} value after a full world/oracle baseline scan. */
+    public static final String BUILD_BASELINE = "baseline";
     private static final int MAX_DIM = 1024;
     private static final int[] NO_GROUPS = new int[0];
 
@@ -163,6 +178,30 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     private long oracleErrors;
     private long oracleNanos;
     private String lastOracleError;
+
+    // cold-load / non-destructive fast-snapshot diagnostics (guarded by lock unless volatile)
+    private String lastBuild = "-";
+    private long lastLoadMillis = -1L;
+    private boolean loadedFromFastSnapshot;
+    private String lastSnapshotNote = "-";
+    private long lastSnapshotSaveMillis = -1L;
+    private long lastSnapshotSaveBytes = -1L;
+    private long lastSnapshotSaveRevision = -1L;
+    private long lastSnapshotSaveEpoch = -1L;
+    private long lastSnapshotLoadBytes = -1L;
+    private final Object snapshotSaveLock = new Object();
+    /** Test hook invoked after the worker is paused and the host lock released, before the write. */
+    private volatile Runnable snapshotSaveHook;
+    /** True while a fast snapshot export is in progress: tick() must not rescan/submit against it. */
+    private boolean snapshotExporting;
+
+    /**
+     * Outcome of a non-destructive fast snapshot export: the file replaced atomically, bytes written
+     * (including the header/trailer), elapsed time and the published revision/epoch captured.
+     */
+    public record SnapshotWrite(Path file, long bytes, long millis, long revision, long epoch,
+                                int groups, int blocks, long aCount) {
+    }
 
     /**
      * Creates a host for one region. Does not scan or start any thread until {@link #start()}.
@@ -264,18 +303,139 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
             if (started) {
                 return;
             }
+            long t0 = System.nanoTime();
             boolean ok;
-            try {
-                ok = rebuildBaselineLocked();
-            } catch (RuntimeException | Error e) {
-                lastFailure = "BASELINE_FAILED: " + e;
-                rescanRequested = false;
-                throw e;
+            boolean fromSnapshot = false;
+            if (takeoverActive) {
+                // A snapshot only records the "+takeover" policy bit, not which oracle set produced it:
+                // takeover mode must always re-classify through the live oracle chain.
+                lastSnapshotNote = "skipped: takeover oracle active";
+                ok = false;
+            } else {
+                try {
+                    ok = tryStartFromFastSnapshotLocked();
+                    fromSnapshot = ok;
+                } catch (Throwable t) {
+                    lastSnapshotNote = "failed: " + t;
+                    ok = false;
+                }
             }
             if (!ok) {
-                throw new IllegalStateException("baseline resync could not be installed: " + lastFailure);
+                try {
+                    ok = rebuildBaselineLocked();
+                } catch (RuntimeException | Error e) {
+                    lastFailure = "BASELINE_FAILED: " + e;
+                    rescanRequested = false;
+                    throw e;
+                }
+                if (!ok) {
+                    throw new IllegalStateException("baseline resync could not be installed: " + lastFailure);
+                }
             }
+            loadedFromFastSnapshot = fromSnapshot;
+            lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             lastFailure = null;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Cold-load attempt used by {@link #start()} before the world/oracle baseline scan. The file is
+     * read and validated against this host's world, origin, domain, policy and island metadata; a
+     * missing file, mismatch, or any read/CRC/structure error simply returns false so the caller
+     * falls back to {@link #rebuildBaselineLocked()}. Nothing is installed on failure.
+     */
+    private boolean tryStartFromFastSnapshotLocked() {
+        Path file = config.fastSnapshotFile();
+        if (file == null) {
+            lastSnapshotNote = "disabled (no fast snapshot path)";
+            return false;
+        }
+        if (!Files.isRegularFile(file)) {
+            lastSnapshotNote = "missing: " + file;
+            return false;
+        }
+        long t0 = System.nanoTime();
+        try {
+            FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(file);
+            String mismatch = validateFastSnapshotMeta(header);
+            if (mismatch != null) {
+                lastSnapshotNote = "mismatch: " + mismatch + " (" + file + ")";
+                return false;
+            }
+            long bytes = Files.size(file);
+            FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(file);
+            FastSnapshot.Meta meta = loaded.meta();
+            mismatch = validateFastSnapshotMeta(meta);
+            if (mismatch != null) {
+                lastSnapshotNote = "mismatch after read: " + mismatch + " (" + file + ")";
+                return false;
+            }
+            long epoch0 = Math.max(1L, meta.epoch);
+            long rev0 = Math.max(0L, meta.revision);
+            StarbeamRuntime rt = new StarbeamRuntime(loaded.engine(), epoch0, meta.policy,
+                    config.queueCapacity(), rev0, recoverySource());
+            runtime = rt;
+            epoch = epoch0;
+            rescanRequested = false;
+            inflight = null;
+            started = true;
+            lastFailure = null;
+            lastBuild = BUILD_FAST_SNAPSHOT;
+            lastSnapshotNote = "loaded: " + file;
+            lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
+            lastSnapshotLoadBytes = bytes;
+            return true;
+        } catch (Throwable t) {
+            lastSnapshotNote = "failed: " + t + " (" + file + ")";
+            return false;
+        }
+    }
+
+    /** Null when the snapshot metadata matches this host; otherwise a short mismatch description. */
+    private String validateFastSnapshotMeta(FastSnapshot.Meta m) {
+        if (m == null) {
+            return "null metadata";
+        }
+        if (!worldName.equals(m.world)) {
+            return "world " + m.world + " != " + worldName;
+        }
+        if (m.originX != config.originX() || m.originY != config.originY() || m.originZ != config.originZ()) {
+            return "origin (" + m.originX + "," + m.originY + "," + m.originZ + ") != ("
+                    + config.originX() + "," + config.originY() + "," + config.originZ() + ")";
+        }
+        if (m.sizeX != sx || m.sizeY != sy || m.sizeZ != sz) {
+            return "domain " + m.sizeX + "x" + m.sizeY + "x" + m.sizeZ + " != " + sx + "x" + sy + "x" + sz;
+        }
+        String expectedPolicy = expectedPolicy();
+        if (m.policy == null || !expectedPolicy.equals(m.policy)) {
+            return "policy " + m.policy + " != " + expectedPolicy;
+        }
+        String expectedIsland = config.islandId() == null || config.islandId().isBlank()
+                ? "-" : config.islandId();
+        String gotIsland = m.island == null || m.island.isBlank() ? "-" : m.island;
+        if (!expectedIsland.equals(gotIsland)) {
+            return "island " + gotIsland + " != " + expectedIsland;
+        }
+        if (m.revision < 0L) {
+            return "negative revision " + m.revision;
+        }
+        if (m.epoch < 0L) {
+            return "negative epoch " + m.epoch;
+        }
+        return null;
+    }
+
+    private String expectedPolicy() {
+        return config.policyVersion() + (takeoverActive ? "+takeover" : "");
+    }
+
+    /** True after a successful {@link #start()} (still true when the runtime later fails). */
+    public boolean isStarted() {
+        lock.lock();
+        try {
+            return started;
         } finally {
             lock.unlock();
         }
@@ -308,6 +468,10 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         lock.lock();
         try {
             if (closed) {
+                return false;
+            }
+            if (snapshotExporting) {
+                // Edits notified during a save wait in pending/bridge and are diffed after the save ends.
                 return false;
             }
             ticks++;
@@ -533,6 +697,216 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         }
         if (rt != null) {
             rt.close();
+        }
+    }
+
+    /**
+     * Non-destructively writes a self-contained fast snapshot of this host's current published
+     * (applied) engine. The runtime worker is paused with the reference-counted
+     * {@link StarbeamRuntime#pauseWorker()} for the duration of the write, so a user/test pause
+     * already in effect stays in effect after the call; a concurrent {@link #tick()} is deferred and
+     * notifications collected during the save stay pending until the save ends. The engine, map,
+     * pending set, revision and epoch are not modified and the region stays loaded.
+     *
+     * <p>If accepted-but-unapplied work exists (e.g. a user-paused worker), the snapshot contains
+     * the last <b>published/applied</b> state and its matching revision; the queued batch remains in
+     * memory and applies after the pause is released. The file is written to a sibling staging file
+     * and atomically moved over {@code target} only after the exported revision is verified to still
+     * be the published one, so a failure leaves any previous snapshot intact and the worker resumed.
+     * Because the worker is paused, no new apply can start; an apply already in flight when the pause
+     * begins either finishes first (detected and retried) or is serialized behind the engine monitor.</p>
+     *
+     * @param target snapshot file to replace (parent directories are created)
+     * @return the bytes, elapsed milliseconds and published revision/epoch captured
+     * @throws IOException when the host is not running, the runtime is not RUNNING, or the write fails
+     */
+    public SnapshotWrite exportFastSnapshot(Path target) throws IOException {
+        if (target == null) {
+            throw new IllegalArgumentException("target");
+        }
+        synchronized (snapshotSaveLock) {
+            long t0 = System.nanoTime();
+            StarbeamRuntime rt;
+            boolean paused = false;
+            lock.lock();
+            try {
+                if (closed) {
+                    throw new IOException("host is closed");
+                }
+                if (!started || runtime == null) {
+                    throw new IOException("host is not started");
+                }
+                rt = runtime;
+                if (rt.status() != StarbeamRuntime.Status.RUNNING) {
+                    throw new IOException("runtime is not RUNNING: " + rt.status());
+                }
+                if (rescanRequested) {
+                    throw new IOException("baseline rescan pending; save after the resync completes");
+                }
+                // Reference-counted pause: a user pause already in effect is preserved.
+                rt.pauseWorker();
+                paused = true;
+                snapshotExporting = true;
+            } catch (IOException e) {
+                if (paused) {
+                    runtime.resumeWorker();
+                    snapshotExporting = false;
+                }
+                throw e;
+            } catch (Throwable t) {
+                if (paused) {
+                    runtime.resumeWorker();
+                    snapshotExporting = false;
+                }
+                throw new IOException("fast snapshot pause failed: " + t, t);
+            } finally {
+                lock.unlock();
+            }
+
+            Path abs = target.toAbsolutePath();
+            Path dir = abs.getParent();
+            Path staging = abs.resolveSibling(abs.getFileName().toString() + ".pending");
+            try {
+                if (dir != null) {
+                    Files.createDirectories(dir);
+                }
+                Files.deleteIfExists(staging);
+                IOException last = null;
+                Runnable hook = snapshotSaveHook;
+                boolean hookRan = false;
+                int attempts = 0;
+                while (attempts < 4) {
+                    attempts++;
+                    StarbeamRuntime.PublishedState pub = rt.published();
+                    if (pub == null || pub.engine() != rt.engine() || pub.revision() != rt.appliedRevision()) {
+                        last = new IOException("no consistent published state: " + rt.statsLine());
+                        sleepBriefly(attempts);
+                        continue;
+                    }
+                    FastSnapshot.Meta meta = snapshotMeta(pub);
+                    if (hook != null && !hookRan) {
+                        hookRan = true;
+                        hook.run();
+                    }
+                    SealEngine eng = pub.engine();
+                    synchronized (eng) {
+                        eng.exportFastSnapshot(staging, meta);
+                    }
+                    if (rt.acceptedRevision() > rt.appliedRevision()) {
+                        // An apply that was already past the pause gate may have mutated the engine and
+                        // still be about to publish: give its commit a moment before comparing revisions.
+                        sleepBriefly(2);
+                    }
+                    // The engine we serialized must still be the published state. If an apply that
+                    // was already in flight committed during the write, retry with the new state.
+                    StarbeamRuntime.PublishedState after = rt.published();
+                    if (after != null && after.engine() == pub.engine() && after.revision() == pub.revision()
+                            && rt.appliedRevision() == pub.revision()) {
+                        moveAtomically(staging, abs);
+                        long bytes = Files.size(abs);
+                        long ms = (System.nanoTime() - t0) / 1_000_000L;
+                        lock.lock();
+                        try {
+                            lastSnapshotSaveMillis = ms;
+                            lastSnapshotSaveBytes = bytes;
+                            lastSnapshotSaveRevision = meta.revision;
+                            lastSnapshotSaveEpoch = meta.epoch;
+                            lastSnapshotNote = "saved: " + abs;
+                        } finally {
+                            lock.unlock();
+                        }
+                        return new SnapshotWrite(abs, bytes, ms, meta.revision, meta.epoch,
+                                meta.groupCount, meta.blockCount, meta.aCount);
+                    }
+                    last = new IOException("runtime advanced during snapshot export (captured rev="
+                            + pub.revision() + ", applied=" + rt.appliedRevision() + ")");
+                    sleepBriefly(attempts);
+                }
+                throw last != null ? last : new IOException("fast snapshot export did not converge");
+            } catch (IOException e) {
+                lock.lock();
+                try {
+                    lastSnapshotNote = "save failed: " + e;
+                } finally {
+                    lock.unlock();
+                }
+                throw e;
+            } catch (Throwable t) {
+                IOException e = new IOException("fast snapshot save failed: " + t, t);
+                lock.lock();
+                try {
+                    lastSnapshotNote = "save failed: " + e;
+                } finally {
+                    lock.unlock();
+                }
+                throw e;
+            } finally {
+                try {
+                    Files.deleteIfExists(staging);
+                    Files.deleteIfExists(staging.resolveSibling(staging.getFileName().toString() + ".tmp"));
+                } catch (Throwable ignored) {
+                }
+                lock.lock();
+                try {
+                    if (paused) {
+                        rt.resumeWorker();
+                    }
+                    snapshotExporting = false;
+                } finally {
+                    lock.unlock();
+                }
+            }
+        }
+    }
+
+    /** Alias of {@link #exportFastSnapshot(Path)} for callers using the platform save naming. */
+    public SnapshotWrite saveFastSnapshot(Path target) throws IOException {
+        return exportFastSnapshot(target);
+    }
+
+    /**
+     * Non-destructively saves to {@link PlatformConfig#fastSnapshotFile()}.
+     *
+     * @throws IOException when no snapshot path is configured or the export fails
+     */
+    public SnapshotWrite saveFastSnapshot() throws IOException {
+        Path target = config.fastSnapshotFile();
+        if (target == null) {
+            throw new IOException("no fast snapshot file configured for this host");
+        }
+        return exportFastSnapshot(target);
+    }
+
+    /** Builds the fast snapshot metadata for a published state from this host's config/domain. */
+    private FastSnapshot.Meta snapshotMeta(StarbeamRuntime.PublishedState pub) {
+        FastSnapshot.Meta meta = new FastSnapshot.Meta();
+        meta.world = worldName;
+        meta.originX = config.originX();
+        meta.originY = config.originY();
+        meta.originZ = config.originZ();
+        meta.sizeX = sx;
+        meta.sizeY = sy;
+        meta.sizeZ = sz;
+        meta.revision = pub.revision();
+        meta.epoch = pub.epoch();
+        meta.policy = pub.policyVersion();
+        meta.island = config.islandId() == null || config.islandId().isBlank() ? "-" : config.islandId();
+        return meta;
+    }
+
+    private static void moveAtomically(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void sleepBriefly(int attempt) {
+        try {
+            Thread.sleep(Math.min(20L, 1L + attempt));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -852,6 +1226,7 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
             inflight = null;
             started = true;
             lastFailure = null;
+            lastBuild = BUILD_BASELINE;
             rescans++;
             return true;
         }
@@ -1203,6 +1578,9 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                     + " rejectedSubmits=" + rejectedSubmits + " overloads=" + overloads
                     + " syncFailures=" + syncFailures + " lastScanMs=" + lastScanMillis
                     + " lastBatchRev=" + lastBatchRevision
+                    + " lastBuild=" + lastBuild + " lastLoadMs=" + lastLoadMillis
+                    + " snapshotSaveMs=" + lastSnapshotSaveMillis + " snapshotBytes=" + lastSnapshotSaveBytes
+                    + " snapshotRev=" + lastSnapshotSaveRevision + " snapshotNote=" + lastSnapshotNote
                     + " lastFailure=" + (lastFailure == null ? "-" : lastFailure)
                     + " | " + oracleStatsLocked();
         } finally {
@@ -1263,6 +1641,105 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         } finally {
             lock.unlock();
         }
+    }
+
+    /** How the current baseline was built: {@link #BUILD_FAST_SNAPSHOT}, {@link #BUILD_BASELINE} or {@code -}. */
+    public String lastBuild() {
+        lock.lock();
+        try {
+            return lastBuild;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Duration of the last {@link #start()} (fast snapshot read/install + runtime start, or baseline scan). */
+    public long lastLoadMillis() {
+        lock.lock();
+        try {
+            return lastLoadMillis;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** True when the last successful {@link #start()} installed the baseline from a fast snapshot. */
+    public boolean loadedFromFastSnapshot() {
+        lock.lock();
+        try {
+            return loadedFromFastSnapshot;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Outcome of the most recent fast snapshot cold-load attempt (loaded/missing/mismatch/failed/skipped). */
+    public String lastSnapshotNote() {
+        lock.lock();
+        try {
+            return lastSnapshotNote;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Bytes read by the last successful fast snapshot cold load, or -1. */
+    public long lastSnapshotLoadBytes() {
+        lock.lock();
+        try {
+            return lastSnapshotLoadBytes;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Elapsed milliseconds of the last successful {@link #exportFastSnapshot(Path)}, or -1. */
+    public long lastSnapshotSaveMillis() {
+        lock.lock();
+        try {
+            return lastSnapshotSaveMillis;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Bytes written by the last successful {@link #exportFastSnapshot(Path)}, or -1. */
+    public long lastSnapshotSaveBytes() {
+        lock.lock();
+        try {
+            return lastSnapshotSaveBytes;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Published revision captured by the last successful {@link #exportFastSnapshot(Path)}, or -1. */
+    public long lastSnapshotSaveRevision() {
+        lock.lock();
+        try {
+            return lastSnapshotSaveRevision;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Published epoch captured by the last successful {@link #exportFastSnapshot(Path)}, or -1. */
+    public long lastSnapshotSaveEpoch() {
+        lock.lock();
+        try {
+            return lastSnapshotSaveEpoch;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Test hook: runs once inside {@link #exportFastSnapshot(Path)} after the worker pause is in
+     * effect and the host lock has been released, before the snapshot is serialized. Used to hold a
+     * save open while another thread notifies edits; production callers leave it null.
+     */
+    void setSnapshotSaveHook(Runnable hook) {
+        this.snapshotSaveHook = hook;
     }
 
     /** Alias of {@link #stats()} for status-command style callers. */

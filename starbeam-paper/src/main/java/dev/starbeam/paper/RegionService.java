@@ -1,6 +1,7 @@
 package dev.starbeam.paper;
 
 import dev.starbeam.engine.BinaryStarMap;
+import dev.starbeam.engine.FastSnapshot;
 import dev.starbeam.engine.GroupArchive;
 import dev.starbeam.engine.SealEngine;
 import dev.starbeam.engine.SealEngine.EngineChange;
@@ -51,6 +52,29 @@ public final class RegionService {
     }
 
     /**
+     * Result of a non-destructive fast-snapshot save. {@code millis} is the wall time of the whole
+     * save call, {@code bytes} the size of the atomically written file ({@code -1} when not
+     * available). A failed save never unloads or mutates the engine/runtime; {@code saved == false}
+     * and {@code error} describes the failure.
+     */
+    public record FastSaveResult(boolean saved, long millis, long bytes, long revision, long epoch,
+                                 String file, String error) {
+        public static FastSaveResult failure(Path file, long millis, String error) {
+            return new FastSaveResult(false, millis, -1L, -1L, -1L,
+                    file == null ? "-" : file.toString(), error == null ? "unknown" : error);
+        }
+
+        /** One-line human readable description for logs/commands/tests. */
+        public String describe() {
+            if (saved) {
+                return "fast snapshot saved: bytes=" + bytes + " ms=" + millis + " rev=" + revision
+                        + " epoch=" + epoch + " file=" + file;
+            }
+            return "fast snapshot save FAILED (region remains loaded; worker queue resumed): " + error;
+        }
+    }
+
+    /**
      * Outcome of one event-bridge sync call for this region. {@link #deferred} and {@link #rejected}
      * are positions the caller must keep/retry; the rest have been handled (or were already in the
      * desired state).
@@ -86,6 +110,16 @@ public final class RegionService {
     private int originX, originY, originZ;
     private BentoBoxHook.IslandInfo island;
     private long scanMillis;
+    private long fastLoadMillis = -1L;
+    private long lastLoadMillis = -1L;
+    private long lastSaveMillis = -1L;
+    private long lastSaveBytes = -1L;
+    /**
+     * Package-private test seam, invoked after the internal pause is held and before the published
+     * state is captured. Allows tests to deterministically submit/queue an edit "during" a save.
+     * Production code never sets it.
+     */
+    private volatile Runnable fastSnapshotPauseHook;
     private long lastBatchAtMillis;
     private String lastBuild = "-";
     private SealEngine.BatchResult lastResult;
@@ -265,6 +299,30 @@ public final class RegionService {
         return scanMillis;
     }
 
+    /** Wall time of the last successful fast-snapshot cold load; {@code -1} when not used. */
+    public long fastLoadMillis() {
+        return fastLoadMillis;
+    }
+
+    /** Wall time of the last init load path (fast snapshot, sbm warm load or baseline scan). */
+    public long lastLoadMillis() {
+        return lastLoadMillis;
+    }
+
+    /** Wall time of the last fast-snapshot save attempt (success or failure). */
+    public long lastSaveMillis() {
+        return lastSaveMillis;
+    }
+
+    /** Bytes of the last successful fast-snapshot save, or {@code -1}. */
+    public long lastSaveBytes() {
+        return lastSaveBytes;
+    }
+
+    void setFastSnapshotPauseHook(Runnable hook) {
+        this.fastSnapshotPauseHook = hook;
+    }
+
     public long lastBatchAtMillis() {
         return lastBatchAtMillis;
     }
@@ -339,11 +397,105 @@ public final class RegionService {
                 plugin.getLogger().warning("BentoBox available but no island at scan center; using configured origin");
             }
         }
+        // Fast snapshot is the primary cold-load path: self-contained map + complete A/group/block
+        // layout, no index rebuild and no world scan. Any mismatch/corruption falls through to the
+        // legacy .sbm warm-load (when enabled) and finally to a full baseline scan.
+        if (tryFastSnapshotLoad()) {
+            return runtime != null;
+        }
         if (cfg.sbmWarmLoad && trySbmWarmLoad()) {
             return runtime != null;
         }
         rebuildBaseline();
         return runtime != null;
+    }
+
+    /**
+     * Host-side validation of a fast snapshot header against this region binding. Returns a
+     * mismatch description, or {@code null} when the snapshot may be installed.
+     */
+    private String fastSnapshotMismatch(FastSnapshot.Meta m) {
+        if (m == null) {
+            return "missing metadata";
+        }
+        if (m.world == null || !m.world.equals(cfg.world)) {
+            return "world " + m.world + " != " + cfg.world;
+        }
+        if (m.originX != originX || m.originY != originY || m.originZ != originZ) {
+            return "origin (" + m.originX + "," + m.originY + "," + m.originZ + ") != ("
+                    + originX + "," + originY + "," + originZ + ")";
+        }
+        if (m.sizeX != cfg.domainSizeX || m.sizeY != cfg.domainSizeY || m.sizeZ != cfg.domainSizeZ) {
+            return "domain " + m.sizeX + "x" + m.sizeY + "x" + m.sizeZ + " != "
+                    + cfg.domainSizeX + "x" + cfg.domainSizeY + "x" + cfg.domainSizeZ;
+        }
+        String policy = effectivePolicy();
+        if (m.policy == null || !m.policy.equals(policy)) {
+            return "policy " + m.policy + " != " + policy;
+        }
+        if (m.revision < 0 || m.epoch < 0) {
+            return "negative revision/epoch (rev=" + m.revision + ", epoch=" + m.epoch + ")";
+        }
+        if (epoch > 0 && m.epoch < epoch) {
+            return "epoch regressed: snapshot " + m.epoch + " < current " + epoch;
+        }
+        return null;
+    }
+
+    /**
+     * Cold-loads the region from {@link #fastSnapshotFile()} when present and matching. The engine
+     * is installed as-is (topology/adjacency are derived lazily by the engine; no
+     * {@code rebuildIndexFromMap}), the runtime starts at the snapshot revision and the persisted
+     * epoch is adopted without ever moving the region epoch backwards.
+     */
+    private boolean tryFastSnapshotLoad() {
+        if (takeoverActive()) {
+            plugin.getLogger().info("fast-snapshot load skipped: takeover oracle active, scanning world through oracle");
+            return false;
+        }
+        Path target = fastSnapshotFile();
+        if (!Files.isRegularFile(target)) {
+            plugin.getLogger().info("fast-snapshot load: snapshot not found at " + target + ", trying fallback");
+            return false;
+        }
+        long t0 = System.nanoTime();
+        try {
+            FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(target);
+            String mismatch = fastSnapshotMismatch(header);
+            if (mismatch != null) {
+                plugin.getLogger().warning("fast-snapshot rejected (" + mismatch + "): " + target
+                        + "; trying legacy warm-load/baseline");
+                return false;
+            }
+            FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(target);
+            mismatch = fastSnapshotMismatch(loaded.meta());
+            if (mismatch != null) {
+                plugin.getLogger().warning("fast-snapshot rejected after read (" + mismatch + "): " + target);
+                return false;
+            }
+            SealEngine fresh = loaded.engine();
+            long newEpoch = Math.max(epoch, loaded.meta().epoch);
+            StarbeamRuntime newRuntime = new StarbeamRuntime(fresh, newEpoch, effectivePolicy(),
+                    cfg.runtimeQueueCapacity, loaded.meta().revision);
+            map = fresh.map();
+            engine = fresh;
+            epoch = newEpoch;
+            runtime = newRuntime;
+            lastASnapshot = fresh.aCount();
+            lastGroupsSnapshot = fresh.activeGroups();
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            fastLoadMillis = ms;
+            lastLoadMillis = ms;
+            lastBuild = "fast-snapshot";
+            plugin.getLogger().info("fast-snapshot load OK: revision=" + loaded.meta().revision
+                    + " epoch=" + newEpoch + " A=" + fresh.aCount() + " groups=" + fresh.activeGroups()
+                    + " loadMs=" + ms + " file=" + target + " " + runtime.statsLine());
+            return runtime != null;
+        } catch (Throwable t) {
+            plugin.getLogger().warning("fast-snapshot rejected (" + t + "): " + target
+                    + "; trying legacy warm-load/baseline");
+            return false;
+        }
     }
 
     /** Optional warm-load: validated .sbm only; any mismatch/corruption falls back to a world scan. */
@@ -357,6 +509,7 @@ public final class RegionService {
             plugin.getLogger().info("sbm warm-load: archive not found, using world scan");
             return false;
         }
+        long t0 = System.nanoTime();
         try {
             LoadedSector sector = SbmV2Reader.read(target, fingerprint(), LoadOptions.defaults());
             ArchiveMetadata m = sector.metadata();
@@ -374,8 +527,20 @@ public final class RegionService {
             runtime = new StarbeamRuntime(loaded, epoch, effectivePolicy(), cfg.runtimeQueueCapacity,
                     m.revision());
             lastBuild = "sbm-warm-load";
+            lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             plugin.getLogger().info("sbm warm-load OK: revision=" + m.revision() + " generation=" + m.generation()
                     + " A=" + loaded.aCount() + " groups=" + loaded.activeGroups() + " " + runtime.statsLine());
+            // Migrate a legacy .sbm-only installation: persist the equivalent fast snapshot so the
+            // next cold load skips the index rebuild. Best effort; the warm load already succeeded.
+            try {
+                FastSaveResult migrated = saveFastSnapshot();
+                if (!migrated.saved()) {
+                    plugin.getLogger().warning("sbm warm-load OK but fast snapshot write failed: "
+                            + migrated.describe());
+                }
+            } catch (Throwable t) {
+                plugin.getLogger().warning("sbm warm-load OK but fast snapshot write failed: " + t);
+            }
             return true;
         } catch (Throwable t) {
             plugin.getLogger().warning("sbm warm-load rejected (falling back to world scan): " + t);
@@ -529,6 +694,9 @@ public final class RegionService {
             plugin.getLogger().info("Runtime baseline resync -> rev=" + rev + " " + runtime.statsLine());
         }
         lastBuild = "baseline";
+        lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
+        // The baseline was rebuilt from the live world, so any older fast snapshot is stale.
+        invalidateFastSnapshot("baseline rebuilt");
     }
 
     /**
@@ -1286,6 +1454,53 @@ public final class RegionService {
         return new File(plugin.getDataFolder(), cfg.sbmFile).toPath().toAbsolutePath().normalize();
     }
 
+    /**
+     * Stable fast-snapshot path: same directory as the region's .sbm file and the same base name
+     * with a {@code .sbsnap} suffix. Single mode: {@code starmap/domain.sbm -> starmap/domain.sbsnap};
+     * region mode: {@code starmap/regions/<regionId>/domain.sbm -> .../domain.sbsnap}. The region
+     * id is already part of the directory, so the file is unique per region.
+     */
+    public static Path resolveFastSnapshotFile(JavaPlugin plugin, DomainConfig cfg) {
+        Path sbm = new File(plugin.getDataFolder(), cfg.sbmFile).toPath().toAbsolutePath().normalize();
+        String name = sbm.getFileName().toString();
+        String snapName = name.endsWith(".sbm")
+                ? name.substring(0, name.length() - ".sbm".length()) + ".sbsnap"
+                : name + ".sbsnap";
+        return sbm.resolveSibling(snapName);
+    }
+
+    public Path fastSnapshotFile() {
+        return resolveFastSnapshotFile(plugin, cfg);
+    }
+
+    /** Best-effort removal of this region's fast snapshot and its atomic-write temp file. */
+    public static boolean deleteFastSnapshot(JavaPlugin plugin, DomainConfig cfg) {
+        Path target = resolveFastSnapshotFile(plugin, cfg);
+        try {
+            boolean deleted = Files.deleteIfExists(target);
+            Files.deleteIfExists(target.resolveSibling(target.getFileName().toString() + ".tmp"));
+            return deleted;
+        } catch (IOException e) {
+            plugin.getLogger().warning("could not delete fast snapshot " + target + ": " + e);
+            return false;
+        }
+    }
+
+    public boolean deleteFastSnapshot() {
+        return deleteFastSnapshot(plugin, cfg);
+    }
+
+    private void invalidateFastSnapshot(String reason) {
+        Path target = fastSnapshotFile();
+        if (!Files.exists(target) && !Files.exists(target.resolveSibling(target.getFileName().toString() + ".tmp"))) {
+            return;
+        }
+        boolean deleted = deleteFastSnapshot();
+        if (deleted) {
+            plugin.getLogger().info("fast snapshot invalidated (" + reason + "): " + target);
+        }
+    }
+
     private static byte[] sha256(String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -1318,6 +1533,126 @@ public final class RegionService {
                 .worldDurableSequence(epoch)
                 .writerBuildHash(sha256("starbeam-0.1.0"))
                 .build();
+    }
+
+    /**
+     * Pause the runtime worker for a snapshot capture and return the published state that is
+     * consistent with the current engine contents.
+     *
+     * <p>{@code pauseWorker()} prevents new apply commands from starting, but a batch that was
+     * already taken by the worker may still be applying. Phase 1 waits for such an in-flight apply
+     * to release the engine monitor; phase 2 gives the worker a moment to publish its new applied
+     * revision if an apply was in flight. When nothing is accepted-but-unapplied the published
+     * state is returned immediately. Queued commands stay queued (the worker remains paused).</p>
+     */
+    private static StarbeamRuntime.PublishedState waitForPublishedAfterPause(StarbeamRuntime rt) {
+        SealEngine eng = rt.engine();
+        StarbeamRuntime.PublishedState pub = rt.published();
+        if (pub != null && pub.engine() == eng && rt.acceptedRevision() == rt.appliedRevision()) {
+            return pub;
+        }
+        long appliedBefore = rt.appliedRevision();
+        synchronized (eng) {
+            // Waits for an in-flight apply (which holds the engine monitor) to finish mutating.
+        }
+        StarbeamRuntime.PublishedState last = rt.published();
+        for (int i = 0; i < 100; i++) {
+            last = rt.published();
+            boolean consistent = last != null && last.engine() == eng
+                    && last.revision() == rt.appliedRevision()
+                    && rt.status() == StarbeamRuntime.Status.RUNNING;
+            if (consistent && rt.appliedRevision() != appliedBefore) {
+                return last; // an in-flight apply finished and published its revision
+            }
+            if (consistent && i >= 2) {
+                return last; // no in-flight apply: the outstanding work is queued behind the pause
+            }
+            try {
+                Thread.sleep(1L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return last != null ? last : rt.published();
+    }
+
+    /**
+     * Non-destructive fast-snapshot save (save-only lifecycle path; does not unload or mutate the
+     * engine). Pauses the runtime with the reference-counted internal pause so a user pause is
+     * never cleared, captures a consistent engine/revision/epoch from
+     * {@link StarbeamRuntime#published()}, writes the self-contained {@code .sbsnap} atomically and
+     * resumes the worker in {@code finally}. While paused, new edits accepted by the runtime queue
+     * are not applied; they run after the pause is released. On failure the worker is still
+     * resumed, the region stays loaded and any previous snapshot file is left untouched (the engine
+     * writes temp+rename). Returns the save duration, bytes and captured revision/epoch.
+     */
+    public synchronized FastSaveResult saveFastSnapshot() {
+        Path target = fastSnapshotFile();
+        long t0 = System.nanoTime();
+        StarbeamRuntime rt = runtime;
+        if (rt == null || engine == null || !ready()) {
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            String reason = "not running: " + (rt == null ? "runtime=null" : rt.statsLine());
+            lastSaveBytes = -1L;
+            return FastSaveResult.failure(target, ms, reason);
+        }
+        boolean paused = false;
+        try {
+            rt.pauseWorker();
+            paused = true;
+            Runnable pauseHook = fastSnapshotPauseHook;
+            if (pauseHook != null) {
+                pauseHook.run();
+            }
+            StarbeamRuntime.PublishedState pub = waitForPublishedAfterPause(rt);
+            if (pub == null || pub.engine() == null) {
+                throw new IOException("no published engine state to snapshot");
+            }
+            if (pub.engine() != rt.engine() || rt.status() != StarbeamRuntime.Status.RUNNING) {
+                throw new IOException("runtime state changed during snapshot pause (" + rt.statsLine() + ")");
+            }
+            SealEngine snapEngine = pub.engine();
+            long revision = pub.revision();
+            long snapEpoch = Math.max(epoch, pub.epoch());
+            if (snapEpoch > epoch) {
+                epoch = snapEpoch;
+            }
+            FastSnapshot.Meta meta = new FastSnapshot.Meta();
+            meta.world = cfg.world;
+            meta.originX = originX;
+            meta.originY = originY;
+            meta.originZ = originZ;
+            meta.sizeX = cfg.domainSizeX;
+            meta.sizeY = cfg.domainSizeY;
+            meta.sizeZ = cfg.domainSizeZ;
+            meta.revision = revision;
+            meta.epoch = snapEpoch;
+            meta.policy = pub.policyVersion() == null ? effectivePolicy() : pub.policyVersion();
+            meta.island = island == null ? "-" : island.toString();
+            snapEngine.exportFastSnapshot(target, meta);
+            long bytes = Files.isRegularFile(target) ? Files.size(target) : -1L;
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            lastSaveBytes = bytes;
+            return new FastSaveResult(true, ms, bytes, revision, snapEpoch, target.toString(), null);
+        } catch (Throwable t) {
+            // Atomic export leaves the previous snapshot intact on failure; clean the temp sibling.
+            try {
+                Files.deleteIfExists(target.resolveSibling(target.getFileName().toString() + ".tmp"));
+            } catch (Throwable ignored) {
+            }
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            lastSaveBytes = -1L;
+            plugin.getLogger().warning("fast snapshot save failed (" + target + "): " + t);
+            return FastSaveResult.failure(target, ms, t.getClass().getSimpleName() + ": " + t.getMessage());
+        } finally {
+            if (paused) {
+                rt.resumeWorker();
+            }
+        }
     }
 
     public synchronized String saveSbm() throws IOException {
@@ -1438,6 +1773,15 @@ public final class RegionService {
             restamped = saveSbm();
         } catch (Throwable t) {
             restamped = "warning: could not restamp .sbm: " + t;
+        }
+        // Keep the fast snapshot aligned with the state just installed from .sbm.
+        try {
+            FastSaveResult snapped = saveFastSnapshot();
+            if (!snapped.saved()) {
+                plugin.getLogger().warning("sbm loaded but fast snapshot refresh failed: " + snapped.describe());
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("sbm loaded but fast snapshot refresh failed: " + t);
         }
         return "sbm loaded: revision=" + m.revision() + " generation=" + m.generation() + " A=" + loaded.aCount()
                 + " groups=" + loaded.activeGroups() + " runtimeRev=" + rev + " epoch=" + newEpoch
@@ -1695,18 +2039,29 @@ public final class RegionService {
         if (runtime.status() != StarbeamRuntime.Status.RUNNING) {
             return "runtime not running: " + runtime.statsLine();
         }
-        runtime.pauseWorker();
-        try {
-            GroupArchive.loadInto(engine, ar);
-            runtime.resumeWorker();
-            long rev = runtime.resync(engine, epoch, effectivePolicy(), 5000);
-            return "archive loaded: groups=" + ar.groups.size() + " revision=" + ar.revision
-                    + " runtimeRev=" + rev + " engine " + engine.statsLine();
-        } catch (IllegalArgumentException e) {
-            return "archive load rejected (baseline mismatch?): " + e.getMessage();
-        } finally {
-            runtime.resumeWorker();
-        }
+            runtime.pauseWorker();
+            try {
+                GroupArchive.loadInto(engine, ar);
+                // Explicit resync is processed by the worker even while paused; keep the internal
+                // pause held until the archive state is installed, then resume exactly once in
+                // finally (reference-counted: a user pause is never cleared).
+                long rev = runtime.resync(engine, epoch, effectivePolicy(), 5000);
+                // Keep the fast snapshot aligned with the archive state just installed.
+                try {
+                    FastSaveResult snapped = saveFastSnapshot();
+                    if (!snapped.saved()) {
+                        plugin.getLogger().warning("archive loaded but fast snapshot refresh failed: " + snapped.describe());
+                    }
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("archive loaded but fast snapshot refresh failed: " + t);
+                }
+                return "archive loaded: groups=" + ar.groups.size() + " revision=" + ar.revision
+                        + " runtimeRev=" + rev + " engine " + engine.statsLine();
+            } catch (IllegalArgumentException e) {
+                return "archive load rejected (baseline mismatch?): " + e.getMessage();
+            } finally {
+                runtime.resumeWorker();
+            }
     }
 
     // ------------------------------------------------------------------

@@ -118,6 +118,9 @@ public final class StandaloneShell {
                 case "verify" -> verify(t);
                 case "save" -> save(t);
                 case "load" -> load(t);
+                case "savefast" -> saveFast(t);
+                case "loadfast" -> loadFast(t);
+                case "unload" -> unload(t);
                 case "batch" -> batch(t);
                 case "stress" -> stress(t);
                 default -> fail("unknown command '" + t[0] + "' (type 'help')");
@@ -205,6 +208,9 @@ public final class StandaloneShell {
                   verify [regionId|all]            engine.verify() + oracle partition comparison
                   save [dir]                       save group archive(s) + .sbm snapshot(s) (default workDir)
                   load [dir]                       load .sbm snapshot(s) + group archive(s) from dir
+                  savefast [dir] [region]          non-destructive fast snapshot (<region>.sbsnap); stays loaded
+                  loadfast [dir] [region]          cold-load fast snapshot(s) from dir (world sync, no index rebuild)
+                  unload [region]                  pure unload: close/release runtime+engine+map, no save, no write
                   batch <n> [seed]                 n random direct edits in one batch per region (timed)
                   stress <n> [seed]                n random event toggles + ticks, then drain (timed)
                   status                           world/regions/runtime/bridge/backlog summary
@@ -466,6 +472,33 @@ public final class StandaloneShell {
         }
         service.bridge().wake();
         out.println("loaded from " + dir + " | pending=" + service.bridge().pendingSize());
+    }
+
+    private void saveFast(String[] t) throws IOException {
+        Path dir = archiveDir(t);
+        String regionId = t.length > 2 ? t[2] : null;
+        for (StandaloneRegion.FastSaveResult r : service.saveSnapshot(regionId, dir)) {
+            out.println(r.summary());
+        }
+        out.println("fast-saved to " + dir + " | loaded=" + service.loadedRegionIds());
+    }
+
+    private void loadFast(String[] t) throws IOException {
+        Path dir = archiveDir(t);
+        String regionId = t.length > 2 ? t[2] : null;
+        for (StandaloneRegion.FastLoadResult r : service.loadSnapshot(regionId, dir)) {
+            out.println(r.summary());
+        }
+        out.println("fast-loaded from " + dir + " | loaded=" + service.loadedRegionIds()
+                + " pending=" + service.bridge().pendingSize());
+    }
+
+    private void unload(String[] t) {
+        String regionId = t.length > 1 ? t[1] : null;
+        for (StandaloneRegion.UnloadResult r : service.unload(regionId)) {
+            out.println(r.summary());
+        }
+        out.println("loaded regions: " + service.loadedRegionIds());
     }
 
     private int[] randomCovered(Random rnd) {
