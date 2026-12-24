@@ -63,6 +63,10 @@ public final class StandaloneMain {
                     ExtremeBench.Config cfg = extremeConfig(args);
                     return ExtremeBench.run(out, cfg) ? 0 : 1;
                 }
+                case "extreme-cube", "r512-cube", "r512-triple", "extreme3" -> {
+                    ExtremeBench.Config cfg = extremeConfig(args);
+                    return ExtremeBench.runCube(out, cfg) ? 0 : 1;
+                }
                 case "serve", "shell", "interactive" -> {
                     return session(args, out, err, null);
                 }
@@ -102,7 +106,8 @@ public final class StandaloneMain {
                   smoke         end-to-end self-check (build/split/restore/archive/deferred-edit); exit 0 on pass
                   bench         small/large standalone timings (build, direct/bridge toggles, coalesced burst, archive)
                   geometries    per-geometry CSV over the 17 standard benchmark-suite geometries (box5..shell200, ...)
-                  extreme       R512 torus extreme (standalone-only; 1024^3, outer radius 512, ~2.5M A cells); run with -Xmx4g
+                  extreme       R512 torus extreme (standalone-only; 1024^3, tube 32, centreline 479, outer radius 512, ~9.69M A cells); run with -Xmx4g
+                  extreme-cube  R512^3 three orthogonal tori extreme (XY/XZ/YZ, R=479, r=32, 28,016,376 A cells, barrier-default solid rock); run with -Xmx6g/8g
                   serve         interactive line-mode shell (set/break/notify/status/query/save/load/quit + room/tick/...)
                   run <file>    execute a script file of shell commands
                   version       print the standalone host version
@@ -138,9 +143,9 @@ public final class StandaloneMain {
                   --queue <n> / --timeout-ms <n>
                   (large geometries benefit from -Xmx3G; shell200 is the heaviest)
 
-                extreme options (R512 torus, standalone-only, full 1024^3 domain, outer radius 512):
+                extreme options (R512 torus, standalone-only, full 1024^3 domain, tube radius 32, centreline 479, outer radius 512):
                   --world open|solid|both   open-world thin shell = PRIMARY (default: both = open + solid contrast)
-                                            open: passable world + 1-cell shell barrier (~274k); solid: barrier-default rock (~1.07B)
+                                            open: passable world + 1-cell shell barrier (524,544); solid: barrier-default rock (~1.06B)
                   --out <csv>         primary CSV (default r512-openworld-extreme.csv)
                   --md <md>           primary MD (both: combined report, default r512-extreme.md; single: <out>.md)
                   --solid-out <csv>   solid-rock CSV (default r512-solidrock-extreme.csv)
@@ -153,8 +158,21 @@ public final class StandaloneMain {
                   --no-resync         skip the final full resyncBaseline() stage
                   --no-gc             do not force GC between stages for heap readings
                   Run: java -Xmx4g -jar Starbeam-1.1-standalone.jar extreme --world both --out results/r512-openworld-extreme.csv --md results/r512-extreme.md --solid-out results/r512-solidrock-extreme.csv --solid-md results/r512-solidrock-extreme.md
-                  Stages: baseline full rebuild -> single A- -> cut z=511 plane (two cross-sections, 2 groups)
+                  Stages: baseline full rebuild -> false-split wall (outer cross-section only, 3,228 cells, 1 group / splits=0)
+                          -> restore wall -> single A- -> cut z=511 plane (two cross-sections, 6,456 cells, 2 groups / splits=1)
                           -> restore cuts (merge) -> heal single -> full resyncBaseline; all verified + sampled.
+
+                extreme-cube options (R512^3: XY/XZ/YZ tori, R=479, r=32, 28,016,376 A cells, barrier-default solid rock;
+                                      open-world thin shell is NOT used because it makes engine A 39,167,712 via extra star-closed cells):
+                  --out <csv>         CSV output path (default r512-cube-extreme.csv)
+                  --md <md>           MD output path (default <out>.md)
+                  --samples <n>       independent formula sample size per stage (default 20000)
+                  --timeout-ms <n>    per-edit await timeout (default 180000; use 600000 for 28M A)
+                  --no-resync / --no-gc
+                  Run: java -Xmx6g -jar Starbeam-1.1-standalone.jar extreme-cube --out results/r512-cube-extreme.csv --md results/r512-cube-extreme.md
+                  Stages: baseline -> single A- -> junction false-split (remove XY∩XZ overlap, 350,528 cells, 1 group / splits=0)
+                          -> restore junction -> cut z=511 plane (192,580 cells, 2 groups / splits=1)
+                          -> restore cut -> heal single -> full resyncBaseline; all verified + sampled.
                 """);
     }
 

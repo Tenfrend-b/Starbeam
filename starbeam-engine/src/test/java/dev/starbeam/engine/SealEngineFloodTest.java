@@ -254,8 +254,10 @@ class SealEngineFloodTest {
         assertEquals(1, r3.removedA);
         assertEquals(1, r3.splits);
         assertEquals(1, r3.floodRuns);
+        assertEquals(1, r3.twoWayShortCircuits, "single-cell door close uses the two-way closed-side short-circuit");
         assertEquals(0, r3.fallbackFloods);
-        assertEquals(5508, r3.floodVisitedCells, "true split visits every survivor");
+        assertEquals(2592, r3.floodVisitedCells,
+                "two-way short-circuit fully explores only the 2592-cell side; the 2916-cell remainder is implicit");
         assertEquals(2, r3.groupsAfter);
         assertEquals(5508, r3.aAfter);
         assertArrayEquals(new int[]{2592, 2916},

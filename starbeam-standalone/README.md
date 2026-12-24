@@ -172,10 +172,10 @@ the archive only restores groups over the existing baseline.
 `VirtualWorld` is a dense classification grid (one `BitSet` per Y layer; supports the full
 1024³ maximum; sparse exceptions stay sparse). Two storage conventions share the same exception
 bitset: **passable-default** (normal rooms/benchmarks, and the R512 open-world primary: a bit marks
-a barrier — for open-world R512 only the 273,688-cell 1-cell shell is a barrier) and
+a barrier — for open-world R512 only the 524,544-cell 1-cell shell is a barrier) and
 **barrier-default** (`VirtualWorld.barrierCube`, used for the R512 solid-rock contrast: a bit marks
-a passable A exception — a 1024³ world with 2.5M A cells only allocates the 32 Y layers that
-contain A, ≈4 MB). The region baseline scans
+a passable A exception — a 1024³ world with ~9.69M A cells only allocates the 64 Y layers that
+contain A, ≈8 MB). The region baseline scans
 `forEachException`, so neither convention ever walks all 1024³ cells. For a barrier-default map,
 `StandaloneRegion.buildBaseline` calls `BinaryStarMap.rebuildSummariesFromPages()` once after
 carving passable cells: a fresh ALL_BARRIER map has sentinel X-line barrier summaries
@@ -287,7 +287,7 @@ for several shapes) and a shell200 `WAIT_TIMEOUT` artifact (`engine_ms=0` in tha
 is clean and is what the README/CSV cite. Still a single run on a shared 16-CPU box — re-run quiet
 for final performance claims.
 
-### R512 torus extreme (`extreme`, standalone-only; 1024³, outer radius 512) — open-world primary + solid-rock contrast
+### R512 torus extreme (`extreme`, standalone-only; 1024³, tube radius 32, outer radius 512) — open-world primary + solid-rock contrast
 
 Files: `results/r512-extreme.md` (combined main report: both representations + full tables),
 `results/r512-openworld-extreme.csv/.md` (**PRIMARY**, open-world thin shell),
@@ -296,37 +296,54 @@ of the open-world primary CSV), `results/r512-extreme.log` (console). Run:
 `java -Xmx4g -jar Starbeam-1.1-standalone.jar extreme --world both --samples 20000 --out
 results/r512-openworld-extreme.csv --md results/r512-extreme.md --solid-out
 results/r512-solidrock-extreme.csv --solid-md results/r512-solidrock-extreme.md [--provenance …]`
-(`--world open|solid|both`, default both). These are the final A+-fixed results (jar `C85D464C…`,
-engine `31E58568…`, 19:34:38–19:35:43); no Minecraft/Paper involved.
+(`--world open|solid|both`, default both; no Minecraft/Paper involved).
 
-**Geometry convention (outer radius 512).** Full `1024^3` domain, cell centres at integer
+> **2026-12-24 update — tube radius 32 / centreline 479 / false-split / R512³.**
+> The R512 geometry now uses **R=479, r=32** (outer radius 512 = 479+32+1); the `extreme` stage list
+> adds `false_split_wall`/`restore_wall` (outer z=511 cross-section only, 3,228 cells → one group,
+> `splits=0`). A new `extreme-cube` command runs the R512³ shape (three orthogonal tori, 6
+> intersections, **28,016,376 A** cells, barrier-default solid rock; analytic 1-cell shell
+> 1,483,392 for reference). Current exact counts:
+> **A=9,689,320**, shell=**524,544**, two-cut `z=511`=**6,456** (3,228 inner + 3,228 outer), post-cut
+> groups **[4,838,203, 4,844,660]** with the single A− active. **The measured tables and timing
+> analysis below are the historical r=16 run (jar `C85D464C…`, engine `31E58568…`,
+> 19:34:38–19:35:43); an r=32 rerun is still pending — do not mix those timings with the new
+> geometry.** `R512TorusTest` now has 7 tests (including a 48³ real-engine ring that verifies the
+> false-split wall and true two-section cut); `R512TripleTorusTest` has 2 analytic tests.
+
+**Geometry convention (current: tube radius 32, outer radius 512).** Full `1024^3` domain, cell centres at integer
 coordinates, continuous centre `(511.5, 511.5, 511.5)`. Ring in the XZ plane at `y=511.5`;
-**centreline radius 495**, circular tube **radius 16**; cell is A iff
-`(sqrt((x-511.5)^2+(z-511.5)^2) - 495)^2 + (y-511.5)^2 <= 16^2`. A radial extent 479..511; with
-the 1-cell shell the outer radius is **512**. **Interpretation note:** if “大环半径 512” were the
-*centreline* radius, the tube would span radial 496..528 and with its shell reach 529 > 512 (half
-the 1024 domain), so the ring would be cut by the domain boundary and could not be a complete
-closed torus. We therefore use the **outer-radius-512** convention (495 + 16 + 1).
+**centreline radius 479**, circular tube **radius 32**; cell is A iff
+`(sqrt((x-511.5)^2+(z-511.5)^2) - 479)^2 + (y-511.5)^2 <= 32^2`. A radial extent 447..511
+(cell-centre rho 447.006..510.996); with the 1-cell shell the outer radius is **512**. **Interpretation
+note:** if “大环半径 512” were the *centreline* radius with tube 32, the tube would span radial
+480..544; at x=1023 (rho=511.5) the radial offset would be -0.5, so that domain-boundary cell
+would be A and the outer 1-cell shell would be lost. We therefore use the **outer-radius-512**
+convention (479 + 32 + 1); R=480 would already put A on the boundary.
 
 **Two world representations, same torus A set:**
 - **Open-world / thin shell — PRIMARY.** World passable by default (open air); barrier only in the
-  1-cell-thick shell = the **273,688** non-A cells 6-adjacent to A (`isShell`); the other
-  **1,070,961,880** cells are passable open air. This matches Paper/V11Bench real builds: open air
+  1-cell-thick shell = the **524,544** non-A cells 6-adjacent to A (`isShell`); the other
+  **1,063,527,960** cells are passable open air. This matches Paper/V11Bench real builds: open air
   around a thin-walled ring room. Open-air non-A cells are not star-closed; engine A is exactly the
   torus (checked by uniform sampling and explicit open-air/hole probes).
 - **Solid rock / barrier-default — CONTRAST.** World barrier by default; only torus A passable, so
-  **1,071,235,568** barrier cells (“a ring carved inside solid rock”). This was the first R512
+  **1,064,052,504** barrier cells (“a ring carved inside solid rock”). This was the first R512
   convention; its baseline is dominated by barrier density / engine candidate scanning rather
   than the ring algorithm, so it is kept as a contrast only.
 
-**Counts.** A = **2,506,256** cells (two independent enumerations, matches world exception counts);
-cut = every A cell on plane `z=511`: **1,624** cells = two tube cross-sections (812 at the inner
-crossing x≈16.5, 812 at the outer crossing x≈1006.5). Cutting severs the tube at two cross-sections
-→ two sealed arcs of **[1,251,503, 1,253,128]** (sum 2,504,631 = A − 1 single − 1,624 cut); restoring
-the slab merges them into one group of 2,506,255; healing the single cell `(1006,511,510)` returns
-to 2,506,256. Source/query cell `(511,511,1006)`.
+**Counts (current r=32).** A = **9,689,320** cells (two independent enumerations, matches world
+exception counts); **false-split wall** = outer z=511 cross-section only (`x>512`) = **3,228** cells:
+blocking it leaves A=9,686,092, **one group**, `splits=0` (the two sides connect around the other
+side of the ring); cut = every A cell on plane `z=511`: **6,456** cells = two tube cross-sections
+(3,228 at the inner crossing x≈32.5, x=1..64; 3,228 at the outer crossing x≈990.5, x=959..1022).
+Cutting severs the tube at two cross-sections → two sealed arcs; with the single A− active the
+sorted sizes are **[4,838,203, 4,844,660]** (sum 9,682,863 = A − 1 single − 6,456 cut); restoring the
+slab merges them into one group of 9,689,319; healing the single cell `(1006,511,510)` returns to
+9,689,320. Source/query cell `(511,511,1006)`. The optional “one-cell bridge” near-split blocks all
+z=511 A cells except `(34,511,511)` (6,455 cells) → A=9,682,865, still one group, `splits=0`.
 
-**Final A+-fixed run (engine `31E58568…`, jar `C85D464C…`, `-Xmx4g`, shared machine, 19:34:38–19:35:43):**
+**Historical r=16 run (engine `31E58568…`, jar `C85D464C…`, `-Xmx4g`, shared machine, 19:34:38–19:35:43); kept for reference only — re-run pending for r=32:**
 
 | stage | ops | total_ms | engine_ms | verify_ms | A | groups | group sizes | open/ver/orc/samp | heap MB |
 |---|---:|---:|---:|---:|---:|---:|---|---|---:|
@@ -378,8 +395,51 @@ sampling and small real-engine instances of both the barrier-default baseline an
 from edit/rebuild times.
 
 **Caveats.** Standalone-only; single run on a shared 16-CPU machine (other agents active); treat
-absolute times as order-of-magnitude (the open-vs-solid baseline gap is structural: 273,688 vs
-1,071,235,568 barrier cells, not noise). R512 does not use archives (a 2.5M-A group archive would
+absolute times as order-of-magnitude (the open-vs-solid baseline gap is structural: 524,544 vs
+1,064,052,504 barrier cells, not noise). R512 does not use archives (a 9.69M-A group archive would
 be huge); group archive/`.sbm` paths remain covered by the other benchmarks/tests. Grape /
 square-ring / circular-ring / sphere(D16–200) are bench-expand `Round2Bench` shapes and are not
 duplicated in standalone.
+
+**Bounded r=32 validation runs (2026-12-24, shared 16-CPU machine, temp outputs; not the final
+20k-sample/full-resync runs):** `extreme --world open --samples 2000 --no-resync` at `-Xmx4g`
+(jar `54AB0FE4…`) completed 7 stages in **37.14 s**: baseline 1.62 s (verify 5.32 s),
+`false_split_wall` 267 ms (engine 257 ms) → A=9,686,092, **1 group, splits=0**, verify/oracle/sample
+OK; `restore_wall` 13.85 ms; `single_a_minus` 0.68 ms; `cut_two_sections` 69.05 ms (engine
+66.34 ms) → A=9,682,863, **2 groups [4,838,203, 4,844,660], splits=1**; `restore_cuts` 29.44 ms;
+`heal_single` 0.56 ms; live heap 261–262 MB. `extreme-cube --samples 200 --no-resync` at `-Xmx5g`
+(barrier-default solid rock; jar `4721F879…`) completed 7 stages in **129.17 s**: baseline 24.27 s
+(verify 14.45 s), `junction_false_split` 2.78 s (engine 2.63 s) → A=27,665,847, **1 group,
+splits=0**, `cut_plane_z511` 1.42 s (engine 1.35 s) → A=27,823,795, **2 groups
+[13,815,608, 14,008,187], splits=1**; live heap 778–803 MB; all verify/oracle/sample=1. An
+open-world thin-shell attempt on R512³ gave baseline A=39,167,712 (vs union 28,016,376), which is
+why the cube benchmark uses barrier-default solid rock (see below).
+
+### R512³ extreme-cube (`extreme-cube` / `r512-cube`, standalone-only; 1024³, tube radius 32, barrier-default solid rock)
+
+`extreme-cube` runs three orthogonal tori (XY, XZ, YZ planes) with the same centre `(511.5, 511.5,
+511.5)`, `R=479`, `r=32`, in the full `1024^3` domain. Equal radii are forced by wanting pairwise
+centreline intersections at a common centre; the six centreline crossings are `(c±R,c,c)`,
+`(c,c±R,c)`, `(c,c,c±R)`. Exact counts (analytic enumeration + independent BFS, `R512TripleTorusTest`):
+
+- each torus A = 9,689,320; pairwise overlap = **350,528** cells each (mask 3/5/6); **triple overlap = 0**;
+  union **A = 28,016,376** = 3×9,689,320 − 3×350,528; open-world 1-cell shell = **1,483,392**;
+  baseline one sealed group. **World representation: barrier-default solid rock** (passable exceptions
+  exactly equal to A, so engine A = union A = 28,016,376; all 1,045,725,448 non-A cells are barrier).
+  In a passable-default thin-shell world the engine's A would be 39,167,712 (28,016,376 union +
+  11,151,336 extra star-closed open-air cells between the orthogonal tori), so solid rock is required
+  to keep the requested 28,016,376 A and the junction/cut expectations exact.
+- `z=511` cut cells = **192,580** (XY-only 179,668 + XY∩XZ 6,456 + XY∩YZ 6,456; all belong to T_XY);
+  blocking them → A=27,823,795 with single A− active, **2 groups [13,815,608, 14,008,187]**, `splits=1`.
+- source/query `(850,850,520)`, single A− `(850,850,521)` (both XY-only, z>511).
+- **junction false-split:** removing all `XY∩XZ` overlap cells (350,528) removes one edge of the K3
+  link graph; the union remains **1 group** (`splits=0`) via YZ. Restore → one group.
+- optional deep probes (not run by default): remove all pairwise-overlap cells (1,051,584) → 12 equal
+  groups of 2,247,066; isolate XY (701,056 cells) → 6 groups (4×2,247,066 + 2×9,163,528).
+
+Run: `java -Xmx6g -jar Starbeam-1.1-standalone.jar extreme-cube --out results/r512-cube-extreme.csv
+--md results/r512-cube-extreme.md [--samples 20000 --timeout-ms 600000]`. Barrier-default solid rock
+only (deep probes intentionally not run by default). Stages: baseline → single A− →
+junction_false_split → restore_junction → cut_plane_z511 → restore_cut → heal_single → resync_full.
+Full run time is expected to be several minutes (not yet measured); unit tests cover the exact
+counts and the ring false-split/true-split engine path at 48³.

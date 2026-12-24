@@ -170,6 +170,14 @@ public final class SealEngine {
     private int[] blockPrev = new int[256];
     private int[] blockNext = new int[256];
     private int[][] blockAdj = new int[256][];
+    /**
+     * Per-block summary of the lazy c(p) cache: {@code blockOpenKnown} counts A cells with known
+     * positive c(p); {@code blockUnknown} counts A cells whose c(p) is unknown (-1 or sparse page).
+     * Cells with known c(p)==0 are counted by neither. Both zero means a block provably has no
+     * open contribution, so isOpen may skip its cells; unknown cells are resolved lazily.
+     */
+    private int[] blockOpenKnown = new int[256];
+    private int[] blockUnknown = new int[256];
     private int[] freeBlocks = new int[64];
     private int freeBlockCount;
     private int[] blockFloodStamp = new int[256];
@@ -341,6 +349,8 @@ public final class SealEngine {
         blockNext = Arrays.copyOf(blockNext, newCap);
         Arrays.fill(blockNext, old, newCap, -1);
         blockAdj = Arrays.copyOf(blockAdj, newCap);
+        blockOpenKnown = Arrays.copyOf(blockOpenKnown, newCap);
+        blockUnknown = Arrays.copyOf(blockUnknown, newCap);
         blockFloodStamp = Arrays.copyOf(blockFloodStamp, newCap);
         blockFloodClass = Arrays.copyOf(blockFloodClass, newCap);
     }
@@ -428,6 +438,8 @@ public final class SealEngine {
         blockPage[id] = page;
         blockCells[id] = new LongList(cells, n);
         blockAdj[id] = null;
+        blockOpenKnown[id] = 0;
+        blockUnknown[id] = n;
         blockPrev[id] = -1;
         blockNext[id] = -1;
         liveBlockCount++;
@@ -448,6 +460,8 @@ public final class SealEngine {
         blockPage[b] = -1;
         blockCells[b] = null;
         blockAdj[b] = null;
+        blockOpenKnown[b] = 0;
+        blockUnknown[b] = 0;
         blockPrev[b] = -1;
         blockNext[b] = -1;
         liveBlockCount--;
@@ -588,6 +602,66 @@ public final class SealEngine {
         return compCount;
     }
 
+    /**
+     * Recomputes the per-block c(p) summary for every block of one page from the current cache
+     * state. Used after a page is re-partitioned/re-blocked or receives new A cells; fast A-
+     * removals keep their counters incrementally and do not call this. A sparse page has no
+     * per-cell c(p) cache, so all its cells count as unknown.
+     */
+    private void rebuildBlockCounters(int page) {
+        PageBlocks pb = pageBlocks[page];
+        if (pb == null) {
+            return;
+        }
+        boolean cached = a.hasContribCache(page);
+        int[] ids = pb.blockIds;
+        for (int c = 0; c < ids.length; c++) {
+            recountBlock(ids[c], cached);
+        }
+    }
+
+    /** Recomputes the c(p) summary for only the blocks changed by an incremental A+ page update. */
+    private void rebuildBlockCounters(int page, LongList changed) {
+        if (changed == null || changed.isEmpty()) {
+            return;
+        }
+        boolean cached = a.hasContribCache(page);
+        long[] raw = changed.raw();
+        for (int i = 0; i < changed.size(); i++) {
+            int b = (int) raw[i];
+            if (b < 0 || b >= blockNextId || blockPage[b] != page || blockCells[b] == null) {
+                continue;
+            }
+            recountBlock(b, cached);
+        }
+    }
+
+    private void recountBlock(int b, boolean cached) {
+        LongList m = blockCells[b];
+        if (m == null) {
+            blockOpenKnown[b] = 0;
+            blockUnknown[b] = 0;
+            return;
+        }
+        int pos = 0, unknown = 0;
+        long[] raw = m.raw();
+        int n = m.size();
+        if (!cached) {
+            unknown = n;
+        } else {
+            for (int i = 0; i < n; i++) {
+                int cv = a.getContrib(raw[i]);
+                if (cv < 0) {
+                    unknown++;
+                } else if (cv > 0) {
+                    pos++;
+                }
+            }
+        }
+        blockOpenKnown[b] = pos;
+        blockUnknown[b] = unknown;
+    }
+
     private void markAdjDirty(int page) {
         if (!pageAdjDirty[page]) {
             pageAdjDirty[page] = true;
@@ -703,11 +777,24 @@ public final class SealEngine {
                 int from = offs[c];
                 int to = offs[c + 1];
                 long[] global = new long[to - from];
+                int pos = 0;
+                int unknown = 0;
                 for (int j = from; j < to; j++) {
-                    global[j - from] = packLocal(page, cells[j]);
+                    long gp = packLocal(page, cells[j]);
+                    global[j - from] = gp;
+                    // c(p) values are per cell and survive re-partitioning; summarize them in
+                    // the same pass instead of walking the new blocks a second time.
+                    int cv = a.getContrib(gp);
+                    if (cv < 0) {
+                        unknown++;
+                    } else if (cv > 0) {
+                        pos++;
+                    }
                 }
                 int b = newBlock(page, owners[c], global, global.length);
                 blockIds[c] = b;
+                blockOpenKnown[b] = pos;
+                blockUnknown[b] = unknown;
                 for (int j = 0; j < global.length; j++) {
                     a.put(global[j], encode(b, j));
                 }
@@ -938,6 +1025,8 @@ public final class SealEngine {
                     // only) and append the new cells. Old cells of the survivor are untouched.
                     int sb = pb.blockIds[survivorNode];
                     LongList sCells = blockCells[sb];
+                    int absorbedOpen = 0;
+                    int absorbedUnknown = 0;
                     for (int c = ho; c >= 0; c = nextOld[c]) {
                         if (c == survivorNode) {
                             continue;
@@ -952,6 +1041,8 @@ public final class SealEngine {
                             a.put(mraw[j], encode(sb, start + j));
                         }
                         rewritten += mn;
+                        absorbedOpen += blockOpenKnown[b];
+                        absorbedUnknown += blockUnknown[b];
                         freeBlock(b);
                         // The freed id may be reused by a new block later in this same page; keep
                         // it out of blockToNode and out of the surviving-old-ids filter.
@@ -961,12 +1052,18 @@ public final class SealEngine {
                         }
                         absorbedIds.add(b);
                     }
+                    int appended = 0;
                     for (int i = hn; i >= 0; i = nextNew[i]) {
                         long p = fresh.get(i);
                         int idx = sCells.size();
                         sCells.add(p);
                         a.put(p, encode(sb, idx));
                         rewritten++;
+                        appended++;
+                    }
+                    if (absorbedOpen != 0 || absorbedUnknown != 0 || appended != 0) {
+                        blockOpenKnown[sb] += absorbedOpen;
+                        blockUnknown[sb] += absorbedUnknown + appended;
                     }
                 }
             }
@@ -1078,6 +1175,7 @@ public final class SealEngine {
                 }
             }
             pageBlocks[page] = new PageBlocks(blockIds, total);
+            rebuildBlockCounters(page);
         }
         // Adjacency is built lazily per page (only pages a flood actually expands). Baseline
         // rebuild / archive import therefore do not pay an O(A) adjacency pass up front.
@@ -1095,6 +1193,8 @@ public final class SealEngine {
             blockPage[b] = -1;
             blockCells[b] = null;
             blockAdj[b] = null;
+            blockOpenKnown[b] = 0;
+            blockUnknown[b] = 0;
             blockPrev[b] = -1;
             blockNext[b] = -1;
         }
@@ -1515,7 +1615,24 @@ public final class SealEngine {
         if (openValid[g]) {
             return openFlag[g];
         }
+        // Fast layer: any block with a known positive c(p) proves OPEN without touching cells.
         for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            if (blockOpenKnown[blk] > 0) {
+                openFlag[g] = true;
+                openValid[g] = true;
+                return true;
+            }
+        }
+        // Slow layer: only blocks containing unknown c(p) cells need cell inspection. Blocks
+        // whose c(p) cells are all known zero are skipped wholesale. Dense pages cache newly
+        // computed contributions and shrink blockUnknown; sparse pages have no c(p) cache, so
+        // their cells are recomputed here (they are bounded by the dense-promotion threshold).
+        for (int blk = gBlockHead[g]; blk >= 0; blk = blockNext[blk]) {
+            if (blockUnknown[blk] == 0) {
+                continue;
+            }
+            int page = blockPage[blk];
+            boolean cached = page >= 0 && a.hasContribCache(page);
             LongList m = blockCells[blk];
             long[] raw = m.raw();
             for (int i = 0, n = m.size(); i < n; i++) {
@@ -1523,7 +1640,13 @@ public final class SealEngine {
                 int c = a.getContrib(p);
                 if (c < 0) {
                     c = contribution(p);
-                    a.setContrib(p, c);
+                    if (cached) {
+                        a.setContrib(p, c);
+                        blockUnknown[blk]--;
+                        if (c > 0) {
+                            blockOpenKnown[blk]++;
+                        }
+                    }
                 }
                 if (c > 0) {
                     openFlag[g] = true;
@@ -1535,6 +1658,37 @@ public final class SealEngine {
         openFlag[g] = false;
         openValid[g] = true;
         return false;
+    }
+
+    /**
+     * Sufficient O(1) condition for a single barrier-to-air edit (A+) to leave the surrounding
+     * group(s) SEALED: all six neighbours are in-domain and are either barriers or A cells of
+     * groups whose verdict cache currently holds SEALED. At least one A neighbour is required so
+     * the edit is a group append/merge (not an isolated new pocket). Under this condition the
+     * removed barrier becomes star-closed, no old A cell loses star-closure, and no passable
+     * boundary is created; merging only sealed groups stays sealed.
+     */
+    private boolean preservesSealedOnBreak(long v) {
+        boolean anyA = false;
+        for (int d = 0; d < 6; d++) {
+            long q = neighbor(v, d);
+            if (q < 0) {
+                return false;
+            }
+            if (map.isBarrier(q)) {
+                continue;
+            }
+            long av = a.get(q, MISSING);
+            if (av == MISSING) {
+                return false; // passable non-A (open boundary / open vacuum)
+            }
+            int g = ownerOfValue(av);
+            if (g < 0 || !live(g) || !openValid[g] || openFlag[g]) {
+                return false;
+            }
+            anyA = true;
+        }
+        return anyA;
     }
 
     /** Number of neighbours of A cell p that are outside the domain or non-A PASSABLE cells. */
@@ -1857,6 +2011,12 @@ public final class SealEngine {
         public int fastNegated;
         /** Single-A- group removals where the witness was inconclusive and the exact path ran. */
         public int fastNegationMisses;
+        /** Single-A+ (barrier removed) edits whose new merged group was proven to stay SEALED. */
+        public int fastBreakSealed;
+        /** Single-cell block-graph splits proven two-way by the closed-side short-circuit. */
+        public int twoWayShortCircuits;
+        /** Multi-cell barrier-removal batches proven to merge only cached-SEALED groups. */
+        public int fastBatchBreakSealed;
         /** Path B ownership metrics: pages re-partitioned / cells whose block value was rewritten. */
         public int ownerPagesReblocked;
         public long ownerCellsReblocked;
@@ -1906,6 +2066,23 @@ public final class SealEngine {
             return result;
         }
         result.changes = changes.size();
+
+        // Single barrier-removal (A+ / "break block") verdict fast path. If every in-domain
+        // neighbour is either a barrier or A of a group whose cached verdict is already SEALED,
+        // turning this barrier into air cannot expose the group(s) to open vacuum: v itself is
+        // forced star-closed, all old A cells keep their closure, and any merges only join sealed
+        // groups. This is an O(1) sufficient condition on the six face neighbours; candidate
+        // evaluation below remains authoritative and the fast path only applies when it confirms
+        // plus={v}, minus=empty. Topology still goes through the normal exact A+ path.
+        final long singleBreakCell;
+        final boolean singleBreakCandidate;
+        if (toggles.size() == 1 && !toggles.get(0).barrier) {
+            singleBreakCell = BinaryStarMap.pack(toggles.get(0).x, toggles.get(0).y, toggles.get(0).z);
+            singleBreakCandidate = preservesSealedOnBreak(singleBreakCell);
+        } else {
+            singleBreakCell = -1L;
+            singleBreakCandidate = false;
+        }
 
         LongList plus = new LongList();
         LongList minus = new LongList();
@@ -2032,6 +2209,57 @@ public final class SealEngine {
             lastRemovedA += minus.size();
         }
 
+        final boolean fastBreakSingle = singleBreakCandidate && minus.isEmpty() && plus.size() == 1
+                && plus.get(0) == singleBreakCell;
+        // Pure A-removal (all toggled cells were A and become barriers; no new A cells) leaves the
+        // cached c(p) of every surviving A cell unchanged: an A neighbour and a barrier neighbour
+        // both contribute 0 to c(p). Removed cells are dropped from their block summaries in
+        // removeA. The fast break paths below likewise replace barriers by enclosed A cells and
+        // leave all surviving c(p) values unchanged. Skip the conservative 7-cell invalidation
+        // sweeps in these cases.
+        final boolean pureARemoval = plus.isEmpty() && !minus.isEmpty() && minus.size() == toggles.size();
+
+        // Multi-cell "break blocks" verdict fast path (pure barrier-removal batch). When every
+        // toggle becomes an A cell (plus.size == toggles.size), no old A cell loses closure
+        // (minus empty), and every neighbour of every new A cell is either an old barrier or A
+        // of a cached-SEALED group, the whole batch only fills enclosed pockets/merges sealed
+        // groups: every resulting group containing a plus cell is SEALED. This generalises the
+        // single-cell six-neighbour break witness to a batch (e.g. an internal wall plane).
+        boolean batchBreakCandidate = false;
+        if (toggles.size() > 1 && purePassableBatch && !plus.isEmpty()
+                && minus.isEmpty() && plus.size() == toggles.size()) {
+            LongSet plusSet = new LongSet(plus.size() * 2 + 4);
+            for (int i = 0; i < plus.size(); i++) {
+                plusSet.add(plus.get(i));
+            }
+            boolean ok = true;
+            outer:
+            for (int i = 0; i < plus.size(); i++) {
+                long p = plus.get(i);
+                for (int d = 0; d < 6; d++) {
+                    long q = neighbor(p, d);
+                    if (q < 0) {
+                        ok = false;
+                        break outer;
+                    }
+                    long av = a.get(q, MISSING);
+                    if (av != MISSING) {
+                        int ng = ownerOfValue(av);
+                        if (ng < 0 || !live(ng) || !openValid[ng] || openFlag[ng]) {
+                            ok = false;
+                            break outer;
+                        }
+                    } else if (!map.isBarrier(q) && !plusSet.contains(q)) {
+                        // A passable non-A neighbour (open vacuum/cavity): the new A cell would
+                        // create an open boundary. A toggled barrier that becomes A is in plusSet.
+                        ok = false;
+                        break outer;
+                    }
+                }
+            }
+            batchBreakCandidate = ok;
+        }
+
         final int oldNextGroupId = nextGroupId;
         final boolean[] wasOpenValid = Arrays.copyOf(openValid, oldNextGroupId);
         final boolean[] wasOpenFlag = Arrays.copyOf(openFlag, oldNextGroupId);
@@ -2068,21 +2296,31 @@ public final class SealEngine {
         }
         for (int g = 0; g < oldNextGroupId; g++) {
             if (affected[g] && oldSizeSnapshot[g] > 0) {
-                openValid[g] = false;
-                openFlag[g] = false;
+                // In a barrier-placement-only batch old A only shrinks (and may split); a
+                // previously cached SEALED group cannot become OPEN even if new A cells appear
+                // elsewhere from the placement. Keep its verdict valid. Non-affected groups are
+                // untouched as before.
+                if (!(placementBatch && wasOpenValid[g] && !wasOpenFlag[g])) {
+                    openValid[g] = false;
+                    openFlag[g] = false;
+                }
                 result.bDirtyGroups++;
             }
         }
 
         // Invalidate cached per-cell contributions only around changed A membership / map classes.
-        for (EngineChange c : toggles) {
-            invalidateContribAround(BinaryStarMap.pack(c.x, c.y, c.z));
-        }
-        for (int i = 0; i < plus.size(); i++) {
-            invalidateContribAround(plus.get(i));
-        }
-        for (int i = 0; i < minus.size(); i++) {
-            invalidateContribAround(minus.get(i));
+        // The three exact fast cases above preserve every surviving c(p), so only removed cells
+        // need their summary entry dropped (in removeA).
+        if (!(pureARemoval || fastBreakSingle || batchBreakCandidate)) {
+            for (EngineChange c : toggles) {
+                invalidateContribAround(BinaryStarMap.pack(c.x, c.y, c.z));
+            }
+            for (int i = 0; i < plus.size(); i++) {
+                invalidateContribAround(plus.get(i));
+            }
+            for (int i = 0; i < minus.size(); i++) {
+                invalidateContribAround(minus.get(i));
+            }
         }
 
         long mutateT0 = System.nanoTime();
@@ -2090,7 +2328,7 @@ public final class SealEngine {
         try {
             // Deletions first (flood/split), then additions (components + A-A contact merges).
             if (!minus.isEmpty()) {
-                removeA(minus, result);
+                removeA(minus, result, placementBatch);
             }
             if (!plus.isEmpty()) {
                 addA(plus, result);
@@ -2103,6 +2341,25 @@ public final class SealEngine {
             rebuildIndexFromMap();
         }
         result.mutateNanos = System.nanoTime() - mutateT0;
+        if (fastBreakSingle && !result.fallbackUsed) {
+            int g = aGroup(singleBreakCell);
+            if (g >= 0 && live(g)) {
+                openValid[g] = true;
+                openFlag[g] = false;
+                result.fastBreakSealed++;
+            }
+        }
+        if (batchBreakCandidate && !result.fallbackUsed) {
+            LongSet done = new LongSet(16);
+            for (int i = 0; i < plus.size(); i++) {
+                int g = aGroup(plus.get(i));
+                if (g >= 0 && live(g) && done.add(g)) {
+                    openValid[g] = true;
+                    openFlag[g] = false;
+                    result.fastBatchBreakSealed++;
+                }
+            }
+        }
         if (allBarrierToggles && !result.fallbackUsed) {
             // Adding barriers can never open a previously SEALED, size-preserving group.
             for (int g = 0; g < oldNextGroupId; g++) {
@@ -2207,12 +2464,55 @@ public final class SealEngine {
     }
 
     private void invalidateContribAround(long p) {
-        a.invalidateContrib(p);
+        invalidateContribCell(p);
         for (int d = 0; d < 6; d++) {
             long q = neighbor(p, d);
             if (q >= 0) {
-                a.invalidateContrib(q);
+                invalidateContribCell(q);
             }
+        }
+    }
+
+    /**
+     * Invalidates c(p) for one page cell and moves an existing A cell's summary entry from
+     * known (positive/zero) to unknown. Idempotent for already-unknown cells and harmless for
+     * non-A cells; sparse pages have no per-cell cache and are left alone.
+     */
+    private void invalidateContribCell(long p) {
+        int page = a.pageOf(p);
+        if (a.hasContribCache(page)) {
+            long v = a.get(p, MISSING);
+            if (v != MISSING) {
+                int b = tagOf(v);
+                if (b >= 0 && b < blockOpenKnown.length && blockCells[b] != null) {
+                    int c = a.getContrib(p);
+                    if (c >= 0) {
+                        if (c > 0) {
+                            blockOpenKnown[b]--;
+                        }
+                        blockUnknown[b]++;
+                    }
+                }
+            }
+        }
+        a.invalidateContrib(p);
+    }
+
+    /** Removes a detached A cell from its old block's c(p) summary before a.remove(p). */
+    private void dropCellContribution(long p, int b) {
+        if (b < 0 || b >= blockOpenKnown.length) {
+            return;
+        }
+        int page = a.pageOf(p);
+        if (a.hasContribCache(page)) {
+            int c = a.getContrib(p);
+            if (c < 0) {
+                blockUnknown[b]--;
+            } else if (c > 0) {
+                blockOpenKnown[b]--;
+            }
+        } else {
+            blockUnknown[b]--;
         }
     }
 
@@ -2251,7 +2551,7 @@ public final class SealEngine {
         }
     }
 
-    private void removeA(LongList minus, BatchResult result) {
+    private void removeA(LongList minus, BatchResult result, boolean placementBatch) {
         // Group removed cells by old group. AIndex / blocks are still in the old state.
         Map<Integer, LongList> byGroup = new HashMap<>();
         LongSet touched = new LongSet(Math.max(16, minus.size() * 2));
@@ -2276,6 +2576,7 @@ public final class SealEngine {
             int last = cells.size() - 1;
             long moved = cells.get(last);
             cells.removeSwap(idx);
+            dropCellContribution(p, b);
             a.remove(p);
             if (moved != p) {
                 a.put(moved, encode(b, idx));
@@ -2355,11 +2656,11 @@ public final class SealEngine {
             freeGroup(g);
         }
         for (PendingRemoval pr : pending) {
-            processRemovalGroup(pr.g, pr.removed, result);
+            processRemovalGroup(pr.g, pr.removed, result, placementBatch);
         }
     }
 
-    private void processRemovalGroup(int g, LongList removed, BatchResult result) {
+    private void processRemovalGroup(int g, LongList removed, BatchResult result, boolean placementBatch) {
         result.splitAttempts++;
         int survivors = gSize[g];
         if (survivors <= 0) {
@@ -2374,8 +2675,14 @@ public final class SealEngine {
             compSizes = out.compSizes;
         } else {
             // Large groups: split detection is a traversal of the block (local-component) graph.
-            FloodOutcome out = floodBlockGraph(g, removed, result);
+            FloodOutcome out = removed.size() == 1
+                    ? floodBlockGraphSingleCell(g, removed.get(0), result)
+                    : floodBlockGraph(g, removed, result);
             if (out.earlyStop) {
+                return;
+            }
+            if (out.twoWay) {
+                commitTwoWaySplit(g, out, survivors, result, placementBatch);
                 return;
             }
             compBlocks = out.compBlocks;
@@ -2398,6 +2705,9 @@ public final class SealEngine {
             }
         }
         result.splits++;
+        // Pure barrier placement cannot turn a cached SEALED group into OPEN; if the pre-edit
+        // cache was a valid SEALED verdict, every split child inherits that exact verdict.
+        final boolean keepSealed = placementBatch && openValid[g] && !openFlag[g];
         int k = compBlocks.length;
         int baseI = 0;
         for (int i = 1; i < k; i++) {
@@ -2416,15 +2726,17 @@ public final class SealEngine {
             gBlockHead[id] = -1;
             gBlockTail[id] = -1;
             gSize[id] = 0;
-            openValid[id] = false;
+            openValid[id] = keepSealed;
             openFlag[id] = false;
             ids[i] = id;
             activeGroups++;
             result.bDirtyGroups++;
         }
         gSize[g] = compSizes[baseI];
-        openValid[g] = false;
-        openFlag[g] = false;
+        if (!keepSealed) {
+            openValid[g] = false;
+            openFlag[g] = false;
+        }
         // The only per-split ownership work: move each non-base component's blocks to its new
         // group (O(#blocks)). No cell's AIndex value changes and no member list is rebuilt.
         long movedBlocks = 0;
@@ -2442,6 +2754,80 @@ public final class SealEngine {
             gSize[id] = compSizes[i];
         }
         result.ownerBlockRelabels += movedBlocks;
+    }
+
+    /**
+     * Commits a proven two-component split when the short-circuit has fully explored one closed
+     * side C1 and the other side is implicitly "all remaining blocks of g". Whole blocks move;
+     * no cell values or block adjacency are rewritten. Largest side keeps the old group id
+     * (ties keep C1, matching the first-maximum rule of the full path).
+     */
+    private void commitTwoWaySplit(int g, FloodOutcome out, int survivors, BatchResult result,
+                                   boolean placementBatch) {
+        int[] c1 = out.closedBlocks;
+        int c1Size = out.closedSize;
+        int c1Tok = out.closedMarkToken;
+        if (c1 == null || c1Size <= 0 || c1Size >= survivors) {
+            throw new IllegalStateException("invalid two-way split sizes: g=" + g + " c1=" + c1Size + " survivors=" + survivors);
+        }
+        long check = 0;
+        for (int b : c1) {
+            if (b < 0 || b >= blockNextId || blockOwner[b] != g || blockCells[b] == null
+                    || blockFloodStamp[b] != c1Tok) {
+                throw new IllegalStateException("invalid closed-side block " + b + " for group " + g);
+            }
+            check += blockCells[b].size();
+        }
+        if (check != c1Size) {
+            throw new IllegalStateException("closed-side size mismatch: sum=" + check + " expected=" + c1Size);
+        }
+        int rSize = survivors - c1Size;
+        final boolean keepSealed = placementBatch && openValid[g] && !openFlag[g];
+        result.splits++;
+        int newId = allocGroupId();
+        ensureGroupCapacity(newId);
+        gBlockHead[newId] = -1;
+        gBlockTail[newId] = -1;
+        gSize[newId] = 0;
+        openValid[newId] = keepSealed;
+        openFlag[newId] = false;
+        activeGroups++;
+        result.bDirtyGroups++;
+
+        boolean keepC1 = c1Size >= rSize;
+        long moved = 0;
+        if (keepC1) {
+            // C1 keeps old gid; scan g's block list once and move every non-C1 block.
+            for (int b = gBlockHead[g]; b != -1; ) {
+                int next = blockNext[b];
+                if (blockFloodStamp[b] != c1Tok) {
+                    unlinkBlock(b);
+                    appendBlockToGroup(newId, b);
+                    moved++;
+                }
+                b = next;
+            }
+            gSize[g] = c1Size;
+            gSize[newId] = rSize;
+        } else {
+            // C1 is smaller: move only its known blocks; the remainder stays on g.
+            for (int b : c1) {
+                unlinkBlock(b);
+                appendBlockToGroup(newId, b);
+                moved++;
+            }
+            gSize[g] = rSize;
+            gSize[newId] = c1Size;
+        }
+        if (!keepSealed) {
+            openValid[g] = false;
+            openFlag[g] = false;
+        } else {
+            openValid[g] = true;
+            openFlag[g] = false;
+        }
+        result.ownerBlockRelabels += moved;
+        result.twoWayShortCircuits++;
     }
 
     /**
@@ -2545,21 +2931,53 @@ public final class SealEngine {
     // ------------------------------------------------------------------
     private static final class FloodOutcome {
         final boolean earlyStop;
+        /** True when a single-cell block-graph flood proved exactly two components. */
+        final boolean twoWay;
+        /** Blocks of the fully explored closed side C1 (non-null iff twoWay). */
+        final int[] closedBlocks;
+        final int closedSize;
+        /** blockFloodStamp token marking C1 blocks (nonzero iff twoWay). */
+        final int closedMarkToken;
         final int[][] compBlocks;
         final int[] compSizes;
 
         FloodOutcome(boolean earlyStop, int[][] compBlocks, int[] compSizes) {
             this.earlyStop = earlyStop;
+            this.twoWay = false;
+            this.closedBlocks = null;
+            this.closedSize = 0;
+            this.closedMarkToken = 0;
             this.compBlocks = compBlocks;
             this.compSizes = compSizes;
+        }
+
+        private FloodOutcome(int[] closedBlocks, int closedSize, int closedMarkToken) {
+            this.earlyStop = false;
+            this.twoWay = true;
+            this.closedBlocks = closedBlocks;
+            this.closedSize = closedSize;
+            this.closedMarkToken = closedMarkToken;
+            this.compBlocks = null;
+            this.compSizes = null;
+        }
+
+        static FloodOutcome twoWay(int[] closedBlocks, int closedSize, int closedMarkToken) {
+            return new FloodOutcome(closedBlocks, closedSize, closedMarkToken);
         }
     }
 
     private int beginFlood(BatchResult result) {
         result.floodRuns++;
+        return nextFloodToken();
+    }
+
+    /** Allocates a fresh non-zero flood token, resetting every token-stamped array on wrap. */
+    private int nextFloodToken() {
         floodToken++;
-        if (floodToken == 0) {
+        if (floodToken == Integer.MAX_VALUE || floodToken <= 0) {
             Arrays.fill(pageFloodToken, 0);
+            Arrays.fill(blockFloodStamp, 0);
+            Arrays.fill(blockFloodClass, 0);
             floodToken = 1;
         }
         return floodToken;
@@ -2664,6 +3082,250 @@ public final class SealEngine {
             classes--;
             return true;
         }
+    }
+
+    /**
+     * Single-cell block-graph split detection with an exact two-way short-circuit.
+     *
+     * <p>After removing one A cell v, every component of the surviving group must contain at
+     * least one surviving face neighbour of v (a seed; at most six, deduplicated to blocks).
+     * Explore one component C1 completely from one seed. Let U be the seeds not in C1:
+     * U empty proves no split; |U|==1 proves exactly two components without exploring the
+     * remainder; if |U|>=2, a multi-source DSU flood only over U proves two components as soon
+     * as all seeds in U are connected. Otherwise U exploration exhausts and yields the full
+     * exact partition. Multi-way cases (e.g. a four-way crossroads) never satisfy either
+     * two-way criterion and therefore return all components.</p>
+     */
+    private FloodOutcome floodBlockGraphSingleCell(int g, long v, BatchResult result) {
+        long floodT0 = System.nanoTime();
+        int[] seeds = new int[6];
+        int m = 0;
+        for (int d = 0; d < 6; d++) {
+            long n = neighbor(v, d);
+            if (n < 0) {
+                continue;
+            }
+            long av = a.get(n, MISSING);
+            if (av == MISSING) {
+                continue;
+            }
+            int b = tagOf(av);
+            if (b < 0 || b >= blockNextId || blockOwner[b] != g) {
+                continue;
+            }
+            boolean dup = false;
+            for (int i = 0; i < m; i++) {
+                if (seeds[i] == b) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                seeds[m++] = b;
+            }
+        }
+        if (m == 0) {
+            // Defensive: no surviving neighbour (should not occur for a live connected group).
+            return floodBlockGraph(g, new LongList(new long[]{v}, 1), result);
+        }
+        int c1Tok = beginFlood(result);
+        int uTok = nextFloodToken();
+        LongList pages = new LongList(16);
+        if (m == 1) {
+            noteVisitedBlock(seeds[0], c1Tok, pages, result);
+            warmTopology(pages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        // Correctness-neutral heuristic: probe the smallest seed block first, which usually is
+        // the small tent/pocket side of a asymmetric split. Ties keep direction order.
+        int s0 = seeds[0];
+        for (int i = 1; i < m; i++) {
+            if (blockCells[seeds[i]].size() < blockCells[s0].size()) {
+                s0 = seeds[i];
+            }
+        }
+        int[] stamp = blockFloodStamp;
+        int[] cls = blockFloodClass;
+        LongList c1 = new LongList(Math.max(16, gSize[g] / 256 + 8));
+        LongList q = new LongList(Math.max(16, gSize[g] / 64 + 8));
+        stamp[s0] = c1Tok;
+        q.add(s0);
+        c1.add(s0);
+        int reached = 1; // s0 is a seed
+        long c1Size = 0;
+        // Phase 1: fully explore C1 from s0, ignoring other seeds as fronts.
+        for (int h = 0; h < q.size(); h++) {
+            int b = (int) q.get(h);
+            noteVisitedBlock(b, c1Tok, pages, result);
+            long bs = blockCells[b].size();
+            c1Size += bs;
+            result.floodVisitedCells += bs;
+            result.floodBulkComponents++;
+            int page = blockPage[b];
+            PageBlocks pb = page < 0 ? null : pageBlocks[page];
+            if (pb != null && pb.compCount() == 1) {
+                result.floodBulkPages++;
+            }
+            long adjT0 = System.nanoTime();
+            ensurePageAdjacency(page);
+            result.ownerAdjacencyNanos += System.nanoTime() - adjT0;
+            int[] adj = blockAdj[b];
+            if (adj == null) {
+                continue;
+            }
+            for (int nb : adj) {
+                if (nb < 0 || nb >= blockNextId || blockOwner[nb] != g || stamp[nb] == c1Tok) {
+                    continue;
+                }
+                stamp[nb] = c1Tok;
+                q.add(nb);
+                c1.add(nb);
+                boolean isSeed = false;
+                for (int i = 0; i < m; i++) {
+                    if (seeds[i] == nb) {
+                        isSeed = true;
+                        break;
+                    }
+                }
+                if (isSeed) {
+                    reached++;
+                    if (reached == m) {
+                        // All seeds are in C1; every component must contain a seed -> no split.
+                        warmTopology(pages, result);
+                        result.ownerFloodNanos += System.nanoTime() - floodT0;
+                        return new FloodOutcome(true, null, null);
+                    }
+                }
+            }
+        }
+        // Queue drained: C1 is exactly the component of s0.
+        int uCount = m - reached;
+        if (uCount <= 0) {
+            warmTopology(pages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return new FloodOutcome(true, null, null);
+        }
+        int[] c1Arr = new int[c1.size()];
+        for (int i = 0; i < c1Arr.length; i++) {
+            c1Arr[i] = (int) c1.get(i);
+        }
+        if (uCount == 1) {
+            // Exactly one seed outside C1: the remainder contains exactly one component.
+            warmTopology(pages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return FloodOutcome.twoWay(c1Arr, (int) c1Size, c1Tok);
+        }
+        // Phase 2 (CRC): flood only the remaining seeds U. If all of them become connected,
+        // the remainder is one component (two total). If they remain in several classes, this
+        // phase explores all of U exactly and yields the full partition (multi-way case).
+        BlockDsu dsu = new BlockDsu();
+        LongList uq = new LongList(64);
+        LongList uVisited = new LongList(64);
+        for (int i = 0; i < m; i++) {
+            int s = seeds[i];
+            if (stamp[s] == c1Tok) {
+                continue;
+            }
+            int c = dsu.newClass();
+            stamp[s] = uTok;
+            cls[s] = c;
+            uq.add(s);
+            uVisited.add(((long) c << 32) | (s & 0xFFFFFFFFL));
+            noteVisitedBlock(s, c1Tok, pages, result);
+        }
+        for (int h = 0; h < uq.size() && dsu.classes > 1; h++) {
+            int b = (int) uq.get(h);
+            int bcls = dsu.find(cls[b]);
+            noteVisitedBlock(b, c1Tok, pages, result);
+            result.floodVisitedCells += blockCells[b].size();
+            result.floodBulkComponents++;
+            int page = blockPage[b];
+            PageBlocks pb = page < 0 ? null : pageBlocks[page];
+            if (pb != null && pb.compCount() == 1) {
+                result.floodBulkPages++;
+            }
+            long adjT0 = System.nanoTime();
+            ensurePageAdjacency(page);
+            result.ownerAdjacencyNanos += System.nanoTime() - adjT0;
+            int[] adj = blockAdj[b];
+            if (adj == null) {
+                continue;
+            }
+            for (int nb : adj) {
+                if (nb < 0 || nb >= blockNextId || blockOwner[nb] != g || stamp[nb] == c1Tok) {
+                    continue;
+                }
+                if (stamp[nb] != uTok) {
+                    int rr = dsu.find(bcls);
+                    stamp[nb] = uTok;
+                    cls[nb] = rr;
+                    uq.add(nb);
+                    uVisited.add(((long) rr << 32) | (nb & 0xFFFFFFFFL));
+                } else {
+                    int other = dsu.find(cls[nb]);
+                    if (dsu.union(bcls, other)) {
+                        bcls = dsu.find(bcls);
+                        if (dsu.classes == 1) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (dsu.classes == 1) {
+            warmTopology(pages, result);
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return FloodOutcome.twoWay(c1Arr, (int) c1Size, c1Tok);
+        }
+        // Full multi-way partition: C1 is component 0; bucket the U blocks by DSU root.
+        int[] rootComp = new int[dsu.initialClasses];
+        Arrays.fill(rootComp, -1);
+        int compN = 1;
+        long[] uRaw = uVisited.raw();
+        int un = uVisited.size();
+        for (int i = 0; i < un; i++) {
+            long code = uRaw[i];
+            int root = dsu.find((int) (code >>> 32));
+            if (rootComp[root] < 0) {
+                rootComp[root] = compN++;
+            }
+        }
+        int[] counts = new int[compN];
+        int[] sizes = new int[compN];
+        counts[0] = c1Arr.length;
+        for (int i = 0; i < c1Arr.length; i++) {
+            sizes[0] += blockCells[c1Arr[i]].size();
+        }
+        for (int i = 0; i < un; i++) {
+            long code = uRaw[i];
+            int ci = rootComp[dsu.find((int) (code >>> 32))];
+            counts[ci]++;
+            sizes[ci] += blockCells[(int) code].size();
+        }
+        long covered = 0;
+        for (int s : sizes) {
+            covered += s;
+        }
+        if (covered != gSize[g]) {
+            result.ownerFloodNanos += System.nanoTime() - floodT0;
+            return floodBlockGraph(g, new LongList(new long[]{v}, 1), result);
+        }
+        int[][] compBlocks = new int[compN][];
+        for (int i = 0; i < compN; i++) {
+            compBlocks[i] = new int[counts[i]];
+        }
+        System.arraycopy(c1Arr, 0, compBlocks[0], 0, c1Arr.length);
+        int[] cur = new int[compN];
+        cur[0] = c1Arr.length;
+        for (int i = 0; i < un; i++) {
+            long code = uRaw[i];
+            int ci = rootComp[dsu.find((int) (code >>> 32))];
+            compBlocks[ci][cur[ci]++] = (int) code;
+        }
+        warmTopology(pages, result);
+        result.ownerFloodNanos += System.nanoTime() - floodT0;
+        return new FloodOutcome(false, compBlocks, sizes);
     }
 
     /**

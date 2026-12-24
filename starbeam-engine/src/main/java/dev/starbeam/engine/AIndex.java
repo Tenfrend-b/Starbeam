@@ -113,6 +113,11 @@ final class AIndex {
         return c[localOf(p)];
     }
 
+    /** True when this page keeps a per-cell c(p) cache (i.e. is promoted to the dense layout). */
+    boolean hasContribCache(int page) {
+        return contribDense[page] != null;
+    }
+
     void setContrib(long p, int value) {
         int page = pageOf(p);
         byte[] c = contribDense[page];

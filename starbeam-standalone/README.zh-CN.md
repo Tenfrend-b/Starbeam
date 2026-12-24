@@ -100,7 +100,7 @@ quit
 
 ### 虚拟世界与几何目录
 
-`VirtualWorld` 是一个密集分类网格（每个 Y 层一个 `BitSet`；支持完整的 1024³ 上限；稀疏例外保持稀疏）。两种存储约定共用同一个例外位集：**passable-default**（常规房间/基准，以及 R512 open-world 主口径：置位表示屏障 —— 对 open-world R512，只有 273,688 格的 1 格厚外壳是屏障）与 **barrier-default**（`VirtualWorld.barrierCube`，用于 R512 solid-rock 对照：置位表示一个可通行的 A 例外 —— 一个含 2.5M 个 A 格的 1024³ 世界只分配包含 A 的 32 个 Y 层，≈4 MB）。区域基线扫描 `forEachException`，因此两种约定都不会遍历全部 1024³ 格。对于 barrier-default 星图，`StandaloneRegion.buildBaseline` 在切出可通行格后调用一次 `BinaryStarMap.rebuildSummariesFromPages()`：全新的 ALL_BARRIER 星图带有哨兵 X 线屏障摘要（`min=1024, max=-1`），而 `setBarrier(false)` 不会收缩它们，因此 `rebuildIndexFromMap()` 否则找不到任何星封候选并报告 A=0（已在 `R512TorusTest.barrierDefaultVirtualWorld...` 中复现并修复）。
+`VirtualWorld` 是一个密集分类网格（每个 Y 层一个 `BitSet`；支持完整的 1024³ 上限；稀疏例外保持稀疏）。两种存储约定共用同一个例外位集：**passable-default**（常规房间/基准，以及 R512 open-world 主口径：置位表示屏障 —— 对 open-world R512，只有 524,544 格的 1 格厚外壳是屏障）与 **barrier-default**（`VirtualWorld.barrierCube`，用于 R512 solid-rock 对照以及 R512³：置位表示一个可通行的 A 例外 —— 一个含 ~9.69M 个 A 格的 1024³ 世界只分配包含 A 的 64 个 Y 层，≈8 MB）。区域基线扫描 `forEachException`，因此两种约定都不会遍历全部 1024³ 格。对于 barrier-default 星图，`StandaloneRegion.buildBaseline` 在切出可通行格后调用一次 `BinaryStarMap.rebuildSummariesFromPages()`：全新的 ALL_BARRIER 星图带有哨兵 X 线屏障摘要（`min=1024, max=-1`），而 `setBarrier(false)` 不会收缩它们，因此 `rebuildIndexFromMap()` 否则找不到任何星封候选并报告 A=0（已在 `R512TorusTest.barrierDefaultVirtualWorld...` 中复现并修复）。
 
 `GeometryCatalog` 在域坐标中复现 17 个标准基准套件几何（box5/8/10/12/16/18/32、shell64/128/200、hall_x/y/z、sphere9、utube、net4、dumbbell），来源于 `benchmark-suite/harness/src/main/java/bench/Geometry.java`，并在每次运行时自检已发布的 barrier/interior/topSkin 计数。新的用户形状 **grape / square-ring / circular-ring / sphere(D16–200)** 由基准套件的 `Round2Bench`（bench-expand）覆盖，此处不做重复；R512 通过 `extreme`（见下文）单独提供，不在这份 17 几何 CSV 中。
 
@@ -163,20 +163,30 @@ quit
 
 `toggle_baseline`（20 次事件操作：topSkin[c%N] break+place，无积压）：所有形状均干净 —— 每个几何总耗时 26.3–56.5 ms，p50 1.02–2.44 ms，p95 2.0–5.6 ms，引擎时间总计 1.3–35.6 ms；`batches=20`，基线状态恢复，`sealed=1`，执行处 `verify_ok=1`（`shell128`/`shell200` 跳过 verify，内部 > 500k）。`shell128` p50 2.05 / p95 4.41 ms；`shell200` p50 2.44 / p95 4.76 ms。`toggle_coalesced`：21 次事件 → 2 个批次，总耗时 1.94–11.73 ms，基线恢复，sealed。完整的逐几何行位于 `results/standalone-geometries.csv`。`shell200` 是重负载用例（整轮运行 40.1 s；build_batch 13.48 s；archive/verify 如前所述跳过）。这是 A+ 已修复 jar 上的 **19:37:05 重跑**（`--toggles 10 --timeout-ms 180000`）：19:34:04 使用默认 30 s 等待的首轮撞上了共享机器停顿（若干形状的 toggle p50 出现约 15 ms 的平台期）与 shell200 `WAIT_TIMEOUT` 伪影（该轮 `engine_ms=0`）；重跑干净，README/CSV 引用的就是该轮结果。这仍是在共享的 16-CPU 机器上的单次运行 —— 如需最终性能结论，请在空闲环境重跑。
 
-### R512 圆环极端测试（`extreme`，仅 standalone；1024³，外半径 512）—— open-world 主口径 + solid-rock 对照
+### R512 圆环极端测试（`extreme`，仅 standalone；1024³，圆管半径 32，外半径 512）—— open-world 主口径 + solid-rock 对照
 
-文件：`results/r512-extreme.md`（合并主报告：两种表示 + 完整表格）、`results/r512-openworld-extreme.csv/.md`（**主口径**，open-world 薄壳）、`results/r512-solidrock-extreme.csv/.md`（对照，实心岩石）、`results/r512-extreme.csv`（open-world 主口径 CSV 的副本）、`results/r512-extreme.log`（控制台）。运行：`java -Xmx4g -jar Starbeam-1.1-standalone.jar extreme --world both --samples 20000 --out results/r512-openworld-extreme.csv --md results/r512-extreme.md --solid-out results/r512-solidrock-extreme.csv --solid-md results/r512-solidrock-extreme.md [--provenance …]`（`--world open|solid|both`，默认 both）。这些是最终 A+ 已修复结果（jar `C85D464C…`，引擎 `31E58568…`，19:34:38–19:35:43）；不涉及 Minecraft/Paper。
+文件：`results/r512-extreme.md`（合并主报告：两种表示 + 完整表格）、`results/r512-openworld-extreme.csv/.md`（**主口径**，open-world 薄壳）、`results/r512-solidrock-extreme.csv/.md`（对照，实心岩石）、`results/r512-extreme.csv`（open-world 主口径 CSV 的副本）、`results/r512-extreme.log`（控制台）。运行：`java -Xmx4g -jar Starbeam-1.1-standalone.jar extreme --world both --samples 20000 --out results/r512-openworld-extreme.csv --md results/r512-extreme.md --solid-out results/r512-solidrock-extreme.csv --solid-md results/r512-solidrock-extreme.md [--provenance …]`（`--world open|solid|both`，默认 both）；不涉及 Minecraft/Paper。
 
-**几何约定（外半径 512）。** 完整 `1024^3` 域，格中心位于整数坐标，连续中心为 `(511.5, 511.5, 511.5)`。环位于 `y=511.5` 的 XZ 平面；**中心线半径 495**，圆管**半径 16**；格为 A 当且仅当 `(sqrt((x-511.5)^2+(z-511.5)^2) - 495)^2 + (y-511.5)^2 <= 16^2`。A 的径向范围为 479..511；加上 1 格厚外壳后，外半径为 **512**。**解释说明：** 如果“大环半径 512”指的是*中心线*半径，圆管将覆盖径向 496..528，加上外壳达到 529 > 512（是 1024 域的一半），于是环会被域边界切断，无法成为完整的闭合圆环。因此我们采用**外半径 512**的约定（495 + 16 + 1）。
+> **2026-12-24 更新 —— 圆管半径 32 / 中心线 479 / false-split / R512³。**
+> R512 几何现在使用 **R=479, r=32**（外半径 512 = 479+32+1）；`extreme` 阶段新增
+> `false_split_wall`/`restore_wall`（仅外侧 z=511 截面，3,228 格 → 仍 1 群，`splits=0`）。新命令
+> `extreme-cube` 运行 R512³（三个正交圆环、6 个交点、**28,016,376 A**，barrier-default 实心岩石；解析 1 格外壳 1,483,392 仅供参照）。
+> 当前精确计数：**A=9,689,320**、shell=**524,544**、`z=511` 两截面 cut=**6,456**（3,228 内 + 3,228 外）、
+> 带单格 A− 的切割后群 **[4,838,203, 4,844,660]**。**下面的实测表格与耗时分析是历史 r=16 运行
+> （jar `C85D464C…`，引擎 `31E58568…`，19:34:38–19:35:43）；r=32 重跑仍待完成，请勿把旧耗时当作
+> 新几何的结果。** `R512TorusTest` 现有 7 项测试（含 48³ 真实引擎小环，验证 false-split 墙与真实两截面
+> 切割）；`R512TripleTorusTest` 2 项解析测试。
+
+**几何约定（当前：圆管半径 32，外半径 512）。** 完整 `1024^3` 域，格中心位于整数坐标，连续中心为 `(511.5, 511.5, 511.5)`。环位于 `y=511.5` 的 XZ 平面；**中心线半径 479**，圆管**半径 32**；格为 A 当且仅当 `(sqrt((x-511.5)^2+(z-511.5)^2) - 479)^2 + (y-511.5)^2 <= 32^2`。A 的径向范围为 447..511（格中心 rho 447.006..510.996）；加上 1 格厚外壳后，外半径为 **512**。**解释说明：** 如果“大环半径 512”指的是*中心线*半径且 r=32，圆管将覆盖径向 480..544；x=1023（rho=511.5）的径向偏移为 -0.5，该域边界格会成为 A，外壳丢失。因此采用**外半径 512** 的约定（479 + 32 + 1）；R=480 已经会让 A 碰到边界。
 
 **两种世界表示，同一个圆环 A 集：**
 
-- **Open-world / 薄壳 —— 主口径。** 世界默认可通行（开放空气）；屏障仅存在于 1 格厚的外壳中 = 与 A 6 邻接的 **273,688** 个非 A 格（`isShell`）；其余 **1,070,961,880** 格均为可通行的开放空气。这与 Paper/V11Bench 的真实构建一致：薄壁环形房间周围是开放空气。开放空气中的非 A 格不是星封的；引擎的 A 恰好就是圆环（通过均匀采样与显式的开放空气/孔洞探针检查）。
-- **Solid rock / barrier-default —— 对照。** 世界默认是屏障；只有圆环 A 可通行，因此有 **1,071,235,568** 个屏障格（“在实心岩石中雕出的环”）。这是最初的 R512 约定；其基线主要受屏障密度 / 引擎候选扫描支配，而非圆环算法，因此仅作为对照保留。
+- **Open-world / 薄壳 —— 主口径。** 世界默认可通行（开放空气）；屏障仅存在于 1 格厚的外壳中 = 与 A 6 邻接的 **524,544** 个非 A 格（`isShell`）；其余 **1,063,527,960** 格均为可通行的开放空气。
+- **Solid rock / barrier-default —— 对照。** 世界默认是屏障；只有圆环 A 可通行，因此有 **1,064,052,504** 个屏障格。
 
-**计数。** A = **2,506,256** 格（两次独立枚举，与世界例外计数一致）；cut = 平面 `z=511` 上的每个 A 格：**1,624** 格 = 两个圆管截面（内交点 x≈16.5 处 812 格，外交点 x≈1006.5 处 812 格）。切割在两个截面处截断圆管 → 两个密封弧，大小为 **[1,251,503, 1,253,128]**（合计 2,504,631 = A − 1 个单格 − 1,624 个 cut）；恢复该厚板会将它们合并为一个 2,506,255 格的群；修复单格 `(1006,511,510)` 后恢复为 2,506,256。源/查询格 `(511,511,1006)`。
+**计数（当前 r=32）。** A = **9,689,320** 格（两次独立枚举，与世界例外计数一致）；**false-split 墙** = 仅外侧 z=511 截面（`x>512`）= **3,228** 格：阻挡后 A=9,686,092，**仍 1 群**，`splits=0`（墙两侧经环的另一侧连通）；cut = 平面 `z=511` 上的每个 A 格：**6,456** 格 = 两个圆管截面（内交点 x≈32.5 处 3,228 格，x=1..64；外交点 x≈990.5 处 3,228 格，x=959..1022）。切割在两个截面处截断圆管 → 两个密封弧；带单格 A− 时排序后大小为 **[4,838,203, 4,844,660]**（合计 9,682,863 = A − 1 个单格 − 6,456 个 cut）；恢复该厚板后合并为 9,689,319 格的一群；修复单格 `(1006,511,510)` 后恢复为 9,689,320。源/查询格 `(511,511,1006)`。可选“单格桥”near-split：除 `(34,511,511)` 外阻挡所有 z=511 的 A 格（6,455 格）→ A=9,682,865，仍 1 群，`splits=0`。
 
-**最终 A+ 已修复运行（引擎 `31E58568…`，jar `C85D464C…`，`-Xmx4g`，共享机器，19:34:38–19:35:43）：**
+**历史 r=16 运行（引擎 `31E58568…`，jar `C85D464C…`，`-Xmx4g`，共享机器，19:34:38–19:35:43）；仅作参考，r=32 重跑待完成：**
 
 | 阶段 | ops | total_ms | engine_ms | verify_ms | A | groups | 群大小 | open/ver/orc/samp | 堆 MB |
 |---|---:|---:|---:|---:|---:|---:|---|---|---:|
@@ -199,4 +209,17 @@ quit
 
 **每个阶段的独立验证（两种变体；`--samples 20000`，seed 42）：** (a) `engine.aCount()` = 公式计数减去阶段编辑；(b) `activeGroups()` 与每个 `sizeOf(g)` = 预期大小（切割后的弧大小）；(c) 所有群 `!isOpen`，源查询为 `Current SEALED` 且大小符合预期；(d) `SealEngine.verify()` OK **且** `currentPartition == oraclePartition`；(e) 公式采样：20,000 个均匀域格 + 20,000 个蓄水池抽样的 A 格（每个也按纯公式星封：每条轴向射线都必须到达屏障 —— open-world 中为外壳/阶段屏障，solid 中为任意非 A 格）+ 18 个显式探针格（single/cut/域名边缘/孔洞/开放空气）+ 切割平面格（cut 时全部 1,624 格，否则抽样 64 格）；**普通阶段每阶段 60,148 项检查，cut 阶段 63,244 项，`isA` 与屏障分类均为 0 不一致**，两种变体皆是如此。`R512TorusTest`（5 项测试，约 0.8 s）重跑公式计数/cut 弧/外壳计数/星封闭合采样，以及 barrier-default 基线与 open-world（薄壳 + 开放空气）基线在小型真实引擎实例上的运行。`verify` 每阶段耗时约 1.4–4.2 s，与编辑/重建时间分开报告。
 
-**注意事项。** 仅限 standalone；在共享的 16-CPU 机器上的单次运行（其他 agent 同时活动）；请将绝对耗时视为数量级参考（open 与 solid 的基线差距是结构性的：273,688 vs 1,071,235,568 个屏障格，而非噪声）。R512 不使用归档（2.5M-A 的群归档会非常大）；群归档/`.sbm` 路径仍由其他基准/测试覆盖。Grape / square-ring / circular-ring / sphere(D16–200) 是 bench-expand 的 `Round2Bench` 形状，不在 standalone 中重复。
+**注意事项。** 仅限 standalone；在共享的 16-CPU 机器上的单次运行（其他 agent 同时活动）；请将绝对耗时视为数量级参考（open 与 solid 的基线差距是结构性的：524,544 vs 1,064,052,504 个屏障格，而非噪声）。R512 不使用归档（9.69M-A 的群归档会非常大）；群归档/`.sbm` 路径仍由其他基准/测试覆盖。Grape / square-ring / circular-ring / sphere(D16–200) 是 bench-expand 的 `Round2Bench` 形状，不在 standalone 中重复。
+
+### R512³ extreme-cube（`extreme-cube` / `r512-cube`，仅 standalone；1024³，圆管半径 32，barrier-default 实心岩石）
+
+`extreme-cube` 运行三个正交圆环（XY、XZ、YZ 平面），同一中心 `(511.5, 511.5, 511.5)`，`R=479`、`r=32`。等半径是同一中心两两中心线相交的必要条件；六个中心线交点为 `(c±R,c,c)`、`(c,c±R,c)`、`(c,c,c±R)`。精确计数（解析枚举 + 独立 BFS，`R512TripleTorusTest`）：
+
+- 每个圆环 A = 9,689,320；两两重叠各 **350,528** 格（mask 3/5/6）；**三重交集 = 0**；并集 **A = 28,016,376** = 3×9,689,320 − 3×350,528；基线 1 个密封群；解析 1 格外壳 1,483,392。
+- **世界表示：barrier-default 实心岩石**（passable 例外恰为 A，因此引擎 A = 并集 A = 28,016,376；其余 1,045,725,448 个非 A 格全为屏障）。若使用 passable-default 薄壳，引擎 A 会变成 **39,167,712**（并集 + 11,151,336 个被三个正交圆环挡住六向射线的额外星封格），因此 R512³ 必须采用实心岩石才能保持 28,016,376 的 A 计数与精确的 junction/cut 预期。
+- `z=511` cut 格 = **192,580**（XY-only 179,668 + XY∩XZ 6,456 + XY∩YZ 6,456，全部属于 T_XY）；带单格 A− 时全部阻挡 → A=27,823,795，**2 群 [13,815,608, 14,008,187]**，`splits=1`。
+- 源/查询 `(850,850,520)`，单格 A− `(850,850,521)`（均为 XY-only，z>511）。
+- **junction false-split：** 移除所有 `XY∩XZ` 重叠格（350,528）只去掉 K3 的一条边，并集仍为 **1 群**（经 YZ 连通），`splits=0`；恢复后回到 1 群。
+- 可选深层探针（默认不运行）：移除全部两两重叠格（1,051,584）→ 12 个大小均为 2,247,066 的群；隔离 XY（701,056 格）→ 6 群（4×2,247,066 + 2×9,163,528）。
+
+运行：`java -Xmx6g -jar Starbeam-1.1-standalone.jar extreme-cube --out results/r512-cube-extreme.csv --md results/r512-cube-extreme.md [--samples 20000 --timeout-ms 600000]`。阶段：baseline → single A− → junction_false_split → restore_junction → cut_plane_z511 → restore_cut → heal_single → resync_full。28M A + 1.045B 屏障的完整运行预计需数分钟（尚未测量）；单元测试覆盖精确计数与小环 48³ 上的真实引擎 false-split/true-split 路径。

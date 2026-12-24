@@ -1,0 +1,13 @@
+IsOpenSplitBench independent audit
+cases=10 raw_rows=132696
+
+shell200_interior_cycle: rows=2000 ops=interior_put,interior_remove total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell200_shadow_cycle: rows=2000 ops=shadow_break,shadow_repair total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell200_door_cycle: rows=2000 ops=door_close,door_open total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell200_wall_perblock_build: rows=39204 ops=wall_perblock_build total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell200_wall_perblock_destroy: rows=39204 ops=wall_perblock_destroy total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+box32_random_place: rows=1500 ops=random_place total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell64_random_place: rows=600 ops=random_place total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell64_shell_perblock_build: rows=23064 ops=shell_perblock_build total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell64_shell_perblock_destroy: rows=23064 ops=shell_perblock_destroy total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
+shell200_wall_batch_cycle: rows=60 ops=wall_batch_break,wall_batch_build total_identity_bad=0 cached_after_bad=0 expected_bad=0 java_summary_match=OK log_failures0=True log_verifyOk=True
