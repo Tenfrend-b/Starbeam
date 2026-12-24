@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -147,27 +148,76 @@ class FastSnapshotScaleTest {
                 assertEquals("air-only-v1", rs.runtime().policyVersion());
                 assertTrue(rs.quiescent());
 
-                // Saving the large loaded state must stay non-destructive and write its bytes.
+                // Dual save of the large loaded state: hot .sbsnap + gzip .sbsnap.gz in one pause,
+                // non-destructive and still loaded.
                 long engineRev = rs.engine().revision();
                 long tSave0 = System.nanoTime();
-                RegionService.FastSaveResult save = rs.saveFastSnapshot();
+                RegionService.DualSaveResult save = rs.saveFastSnapshotDual();
                 long saveMs = (System.nanoTime() - tSave0) / 1_000_000L;
                 assertTrue(save.saved(), save.describe());
                 assertEquals(engineRev, rs.engine().revision());
                 assertEquals(expectedA, rs.engine().aCount());
                 assertEquals(rooms, rs.engine().activeGroups());
-                assertTrue(save.bytes() > 0);
-                assertEquals(Files.size(snap), save.bytes());
+                assertFalse(rs.runtime().isWorkerPaused());
+                assertEquals(0, rs.runtime().workerPauseDepth());
+                assertTrue(save.rawBytes() > 0);
+                assertTrue(save.archiveBytes() > 0);
+                assertEquals(Files.size(snap), save.rawBytes());
+                Path snapGz = rs.fastSnapshotArchiveFile();
+                assertEquals(Files.size(snapGz), save.archiveBytes());
+                assertTrue(save.archiveBytes() < save.rawBytes(), "gzip alias should compress the snapshot");
+
+                long tGzRead0 = System.nanoTime();
+                FastSnapshot.Loaded gzDirect = SealEngine.readFastSnapshot(snapGz);
+                long gzipDirectReadMs = (System.nanoTime() - tGzRead0) / 1_000_000L;
+                assertEquals(expectedA, gzDirect.engine().aCount());
+                assertEquals(rooms, gzDirect.engine().activeGroups());
+                assertEquals(42, gzDirect.engine().revision());
+                assertEquals(5, gzDirect.meta().epoch);
 
                 System.out.printf(Locale.ROOT,
                         "FAST_SNAPSHOT_SCALE domain=%dx%dx%d rooms=%d A=%d groups=%d bytes=%d "
-                                + "buildMs=%d exportMs=%d directReadMs=%d initMs=%d fastLoadMs=%d saveMs=%d%n",
+                                + "buildMs=%d exportMs=%d directReadMs=%d initMs=%d fastLoadMs=%d "
+                                + "source=%s gzipArchiveBytes=%d gzipDirectReadMs=%d%n",
                         size, size, size, rooms, expectedA, rooms, bytes, tBuild / 1_000_000L, exportMs,
-                        readMs, initMs, rs.fastLoadMillis(), saveMs);
+                        readMs, initMs, rs.fastLoadMillis(), rs.fastLoadSource(), save.archiveBytes(),
+                        gzipDirectReadMs);
 
+                // Delete the hot file and cold-load the same domain from .sbsnap.gz; it must also
+                // be <3s and then materialise the hot file again.
                 rs.runtime().close();
+                Files.delete(snap);
+                assertFalse(Files.exists(snap));
+                long tGzInit0 = System.nanoTime();
+                RegionService gzRs = new RegionService(h.plugin, cfg, new BentoBoxHook());
+                assertTrue(gzRs.init(), "RegionService.init should cold-load the R" + size + " gzip archive");
+                long gzipInitMs = (System.nanoTime() - tGzInit0) / 1_000_000L;
+                assertEquals("fast-snapshot", gzRs.lastBuild());
+                assertEquals("gzip", gzRs.fastLoadSource());
+                assertTrue(gzRs.fastLoadMillis() >= 0);
+                assertEquals(expectedA, gzRs.engine().aCount());
+                assertEquals(rooms, gzRs.engine().activeGroups());
+                assertEquals(42, gzRs.runtime().appliedRevision());
+                assertEquals(5, gzRs.runtime().epoch());
+                assertTrue(gzRs.quiescent());
+                assertTrue(Files.isRegularFile(snap), "gzip cold load must materialize the hot .sbsnap");
+                assertEquals(save.rawBytes(), Files.size(snap));
+                assertTrue(Files.isRegularFile(snapGz), "gzip archive must remain after cold load");
+
+                System.out.printf(Locale.ROOT,
+                        "FAST_SNAPSHOT_DUAL_SCALE domain=%dx%dx%d rooms=%d A=%d groups=%d rawBytes=%d "
+                                + "archiveBytes=%d ratio=%.3f rawMs=%d gzipMs=%d saveTotalMs=%d "
+                                + "gzipDirectReadMs=%d gzipInitMs=%d gzipFastLoadMs=%d%n",
+                        size, size, size, rooms, expectedA, rooms, save.rawBytes(), save.archiveBytes(),
+                        (double) save.archiveBytes() / (double) save.rawBytes(), save.rawMillis(),
+                        save.archiveMillis(), saveMs, gzipDirectReadMs, gzipInitMs, gzRs.fastLoadMillis());
+                gzRs.runtime().close();
+
                 assertTrue(readMs < 3000, "R" + size + " direct readFastSnapshot was " + readMs + "ms");
                 assertTrue(initMs < 3000, "R" + size + " RegionService fast init was " + initMs + "ms");
+                assertTrue(gzipDirectReadMs < 3000, "R" + size + " direct gzip readFastSnapshot was "
+                        + gzipDirectReadMs + "ms");
+                assertTrue(gzipInitMs < 3000, "R" + size + " gzip RegionService init was " + gzipInitMs + "ms");
             }
         }
     }

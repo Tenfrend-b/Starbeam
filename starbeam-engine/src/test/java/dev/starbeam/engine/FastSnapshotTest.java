@@ -6,10 +6,19 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+
+import dev.starbeam.engine.archive.ArchiveMetadata;
+import dev.starbeam.engine.archive.ArchiveWriteResult;
+import dev.starbeam.engine.archive.LoadedSector;
+import dev.starbeam.engine.archive.PolicyFingerprint;
+import dev.starbeam.engine.archive.SaveOptions;
+import dev.starbeam.engine.archive.SbmV2Reader;
+import dev.starbeam.engine.archive.SbmV2Writer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -245,5 +254,109 @@ class FastSnapshotTest {
         Path junk = dir.resolve("junk.sbsnap");
         Files.writeString(junk, "not a snapshot");
         assertThrows(IOException.class, () -> SealEngine.readFastSnapshotMeta(junk));
+    }
+
+    @Test
+    void compressedArchiveRoundTripAndBothFormatsLoad(@TempDir Path dir) throws Exception {
+        BinaryStarMap m = new BinaryStarMap(32, 32, 32);
+        for (int y = 6; y < 18; y++) {
+            for (int z = 6; z < 18; z++) {
+                for (int x = 6; x < 18; x++) {
+                    boolean shell = x == 6 || x == 17 || y == 6 || y == 17 || z == 6 || z == 17;
+                    if (shell) {
+                        m.setBarrier(x, y, z, true);
+                    }
+                }
+            }
+        }
+        m.rebuildSummariesFromPages();
+        SealEngine control = new SealEngine(m);
+        control.rebuildIndexFromMap();
+        control.applyChanges(List.of(SealEngine.EngineChange.passable(6, 8, 8)));
+        assertTrue(control.verify().ok);
+        Path raw = dir.resolve("state.sbsnap");
+        Path gz = dir.resolve("state.sbsnap.gz");
+        control.exportFastSnapshot(raw, meta(m, "compressed"));
+        long rawBytes = Files.size(raw);
+        FastSnapshot.gzipFile(raw, gz);
+        long gzBytes = Files.size(gz);
+        assertTrue(gzBytes < rawBytes, "compressed archive should be smaller: " + gzBytes + " vs " + rawBytes);
+        FastSnapshot.Meta gzMeta = SealEngine.readFastSnapshotMeta(gz);
+        assertEquals("compressed", gzMeta.world);
+        assertEquals(control.aCount(), gzMeta.aCount);
+        SealEngine fromGz = SealEngine.readFastSnapshot(gz).engine();
+        compareEngines(control, fromGz, "load from gzip archive");
+        // expanded raw archive must be byte-identical to the original raw snapshot
+        Path raw2 = dir.resolve("expanded.sbsnap");
+        FastSnapshot.gunzipFile(gz, raw2);
+        assertArrayEquals(Files.readAllBytes(raw), Files.readAllBytes(raw2));
+        compareEngines(control, SealEngine.readFastSnapshot(raw2).engine(), "expanded raw archive");
+    }
+
+    /**
+     * Bidirectional conversion between FastSnapshot and the legacy archive pair
+     * (SBM v2 StarMap archive + GroupArchive v2). The legacy pair is written from a
+     * FastSnapshot-loaded engine; a fresh engine is then restored from SBM + GroupArchive without
+     * rebuildIndexFromMap, and exported back to FastSnapshot.
+     */
+    @Test
+    void fastSnapshotConvertsBothWaysWithLegacySbmAndGroupArchive(@TempDir Path dir) throws Exception {
+        BinaryStarMap m = new BinaryStarMap(32, 32, 32);
+        for (int y = 5; y < 15; y++) {
+            for (int z = 5; z < 15; z++) {
+                for (int x = 5; x < 15; x++) {
+                    if (x == 5 || x == 14 || y == 5 || y == 14 || z == 5 || z == 14) {
+                        m.setBarrier(x, y, z, true);
+                    }
+                }
+            }
+        }
+        m.setBarrier(20, 20, 20, false); // isolated single A cell, small/sparse page path
+        m.rebuildSummariesFromPages();
+        SealEngine control = new SealEngine(m);
+        control.rebuildIndexFromMap();
+        control.applyChanges(List.of(SealEngine.EngineChange.passable(5, 8, 8)));
+        assertTrue(control.verify().ok);
+        Path snap = dir.resolve("source.sbsnap");
+        control.exportFastSnapshot(snap, meta(m, "legacy-convert"));
+        SealEngine fromSnap = SealEngine.readFastSnapshot(snap).engine();
+        compareEngines(control, fromSnap, "fast snapshot source");
+
+        // (1) FastSnapshot -> legacy SBM v2 map archive + GroupArchive v2 text.
+        byte[] z32 = new byte[32];
+        byte[] z16 = new byte[16];
+        ArchiveMetadata sbmMeta = ArchiveMetadata.builder().sector(0, 0, 0).revision(9).generation(2)
+                .policyHash(z32).mappingHash(z32).worldOrigin(0, 0, 0).worldKey(z16)
+                .writerSessionId(1).worldDurableToken(z16).worldDurableSequence(2).writerBuildHash(z32).build();
+        Path sbm = dir.resolve("legacy.sbm");
+        ArchiveWriteResult wr = SbmV2Writer.write(sbm, fromSnap.map(), sbmMeta, SaveOptions.rawOnly());
+        assertTrue(wr.bytesWritten() > 0);
+        GroupArchive.Archive ar = GroupArchive.export(fromSnap, null);
+        ar.world = "legacy-convert";
+        ar.originX = 0;
+        ar.originY = 0;
+        ar.originZ = 0;
+        ar.sizeX = 32;
+        ar.sizeY = 32;
+        ar.sizeZ = 32;
+        ar.revision = 9;
+        ar.epoch = 2;
+        ar.policyVersion = "test-policy";
+        Path group = dir.resolve("legacy-groups.tsv");
+        Files.writeString(group, GroupArchive.format(ar), StandardCharsets.UTF_8);
+
+        // (2) Legacy archives -> fresh engine without rebuildIndexFromMap -> FastSnapshot again.
+        LoadedSector sector = SbmV2Reader.read(sbm, new PolicyFingerprint(z32, z32));
+        SealEngine legacy = new SealEngine(sector.map());
+        GroupArchive.loadInto(legacy, GroupArchive.parse(Files.readString(group, StandardCharsets.UTF_8)));
+        compareEngines(control, legacy, "legacy SBM+GroupArchive restore");
+        Path snap2 = dir.resolve("converted.sbsnap");
+        FastSnapshot.Meta meta2 = meta(m, "legacy-convert");
+        meta2.revision = 9;
+        meta2.epoch = 2;
+        legacy.exportFastSnapshot(snap2, meta2);
+        SealEngine fromLegacy = SealEngine.readFastSnapshot(snap2).engine();
+        compareEngines(control, fromLegacy, "legacy -> FastSnapshot conversion");
+        assertEquals(9, fromLegacy.revision());
     }
 }

@@ -1,13 +1,15 @@
 # Repeatable cold-load benchmark runner for the standalone lifecycle
 # (saveFastSnapshot non-destructive / pure unload / loadFastSnapshot).
 # Run from anywhere:  powershell -NoProfile -ExecutionPolicy Bypass -File benchmark-suite/results/v1.1/load-fast/run-cold-load.ps1
+# Dual archive run (hot .sbsnap + gzip .sbsnap.gz; delete hot then cold-load gz): add -Dual
 # Optional overrides: -Cases 16cube,32cube -Samples 8 -Xmx -Xmx1g -OutDir <dir>
 # Set COLD_LOAD_REBUILD=1 to force `mvn ... package` before running.
 param(
     [string]$Cases = 'all',
     [int]$Samples = 64,
     [string]$Xmx = '-Xmx5g',
-    [string]$OutDir = $PSScriptRoot
+    [string]$OutDir = $PSScriptRoot,
+    [switch]$Dual
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -26,7 +28,12 @@ $snap = Join-Path $root 'starbeam-standalone\target\cold-load-snaps'
 $argsList = @(
     '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', $Xmx,
     '-cp', $jar, 'dev.starbeam.standalone.ColdLoadBench',
-    '--cases', $Cases, '--samples', "$Samples",
+    '--cases', $Cases, '--samples', "$Samples"
+)
+if ($Dual) {
+    $argsList += '--dual'
+}
+$argsList += @(
     '--snap-dir', $snap,
     '--out', $out, '--md', $md
 )

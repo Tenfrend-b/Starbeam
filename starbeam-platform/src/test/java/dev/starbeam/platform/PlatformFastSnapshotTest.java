@@ -108,6 +108,42 @@ class PlatformFastSnapshotTest {
         assertEquals(50, max);
     }
 
+    /** Hot and gzip snapshots must carry identical metadata and expand to byte-identical raw files. */
+    private static void assertDualPairMatches(Path hot, Path gz, Path scratchDir) throws Exception {
+        assertTrue(Files.isRegularFile(hot), "hot snapshot exists: " + hot);
+        assertTrue(Files.isRegularFile(gz), "gzip snapshot archive exists: " + gz);
+        FastSnapshot.Meta hm = SealEngine.readFastSnapshotMeta(hot);
+        FastSnapshot.Meta gm = SealEngine.readFastSnapshotMeta(gz);
+        assertEquals(hm.world, gm.world);
+        assertEquals(hm.originX, gm.originX);
+        assertEquals(hm.originY, gm.originY);
+        assertEquals(hm.originZ, gm.originZ);
+        assertEquals(hm.sizeX, gm.sizeX);
+        assertEquals(hm.sizeY, gm.sizeY);
+        assertEquals(hm.sizeZ, gm.sizeZ);
+        assertEquals(hm.revision, gm.revision);
+        assertEquals(hm.epoch, gm.epoch);
+        assertEquals(hm.policy, gm.policy);
+        assertEquals(hm.island, gm.island);
+        assertEquals(hm.groupCount, gm.groupCount);
+        assertEquals(hm.blockCount, gm.blockCount);
+        assertEquals(hm.aCount, gm.aCount);
+        Path raw = scratchDir.resolve("expanded-" + System.nanoTime() + ".sbsnap");
+        try {
+            FastSnapshot.gunzipFile(gz, raw);
+            assertArrayEquals(Files.readAllBytes(hot), Files.readAllBytes(raw),
+                    "gunzip(.sbsnap.gz) must reproduce the exact hot .sbsnap bytes");
+        } finally {
+            Files.deleteIfExists(raw);
+        }
+        SealEngine hotEngine = SealEngine.readFastSnapshot(hot).engine();
+        SealEngine gzEngine = SealEngine.readFastSnapshot(gz).engine();
+        assertEquals(hotEngine.aCount(), gzEngine.aCount());
+        assertEquals(hotEngine.activeGroups(), gzEngine.activeGroups());
+        assertEquals(hotEngine.revision(), gzEngine.revision());
+        assertTrue(gzEngine.verify().ok);
+    }
+
     @Test
     void saveRegionIsNonDestructiveKeepsLoadedStateAndAllowsFurtherEdits(@TempDir Path dir) throws Exception {
         start(dir);
@@ -128,12 +164,21 @@ class PlatformFastSnapshotTest {
             assertEquals(120, service.groups().get(0).size());
 
             Path snap = service.fastSnapshotFile("alpha");
+            Path gz = service.fastSnapshotArchiveFile("alpha");
             assertEquals(dir.resolve("regions/alpha/starmap/domain.sbsnap").toAbsolutePath(),
                     snap.toAbsolutePath(), "fast snapshot is region-unique and next to .sbm");
+            assertEquals(dir.resolve("regions/alpha/starmap/domain.sbsnap.gz").toAbsolutePath(),
+                    gz.toAbsolutePath(), "gzip archive is the same name plus .gz");
+            assertEquals(gz.toAbsolutePath(), r.fastSnapshotArchiveFile().toAbsolutePath());
             assertFalse(Files.exists(snap));
+            assertFalse(Files.exists(gz));
             String saved = service.saveRegion("alpha");
             assertTrue(saved.contains("fast snapshot saved"), saved);
+            assertTrue(saved.contains("dual"), saved);
             assertTrue(saved.contains("bytes=" + Files.size(snap)), saved);
+            assertTrue(saved.contains("archiveBytes=" + Files.size(gz)), saved);
+            assertTrue(Files.isRegularFile(gz), "dual save writes the gzip archive too");
+            assertDualPairMatches(snap, gz, dir);
 
             // Still loaded, same host/engine/revision/epoch/state; the save did not mutate memory.
             assertTrue(r.isLoaded());
@@ -156,6 +201,12 @@ class PlatformFastSnapshotTest {
             // Host/region diagnostics and file metadata agree.
             assertEquals(Files.size(snap), h.lastSnapshotSaveBytes());
             assertEquals(Files.size(snap), r.lastFastSnapshotSaveBytes());
+            assertEquals(Files.size(gz), h.lastSnapshotArchiveBytes());
+            assertEquals(Files.size(gz), r.lastFastSnapshotArchiveBytes());
+            assertTrue(h.lastSnapshotArchiveMillis() >= 0);
+            assertTrue(r.lastFastSnapshotArchiveMillis() >= 0);
+            assertTrue(h.lastSnapshotDual());
+            assertTrue(r.lastFastSnapshotDual());
             assertEquals(rev, h.lastSnapshotSaveRevision());
             assertEquals(rev, r.lastFastSnapshotSaveRevision());
             assertEquals(ep, h.lastSnapshotSaveEpoch());
@@ -255,6 +306,9 @@ class PlatformFastSnapshotTest {
             assertEquals(revBefore, meta.revision);
             assertEquals(aBefore, meta.aCount, "snapshot captured the applied state before the queued edit");
             assertEquals(125, aBefore);
+            FastSnapshot.Meta gzMeta = SealEngine.readFastSnapshotMeta(service.fastSnapshotArchiveFile("alpha"));
+            assertEquals(revBefore, gzMeta.revision, "gzip archive captured the same pre-edit published state");
+            assertEquals(aBefore, gzMeta.aCount);
 
             // After the save the queued edit applies through the normal tick/flush path.
             assertTrue(service.flushNow(5000), service.syncBacklogLine());
@@ -308,6 +362,9 @@ class PlatformFastSnapshotTest {
             FastSnapshot.Meta meta = SealEngine.readFastSnapshotMeta(service.fastSnapshotFile("alpha"));
             assertEquals(applied, meta.revision);
             assertEquals(125, meta.aCount, "snapshot holds the published/applied state only");
+            FastSnapshot.Meta gzMeta = SealEngine.readFastSnapshotMeta(service.fastSnapshotArchiveFile("alpha"));
+            assertEquals(applied, gzMeta.revision);
+            assertEquals(125, gzMeta.aCount);
 
             h.resumeWorker();
             assertEquals(0, h.runtime().workerPauseDepth());
@@ -340,8 +397,12 @@ class PlatformFastSnapshotTest {
             String saved = service.saveRegion("alpha");
             assertTrue(saved.contains("fast snapshot saved"), saved);
             Path snap = service.fastSnapshotFile("alpha");
+            Path gz = service.fastSnapshotArchiveFile("alpha");
             long snapSize = Files.size(snap);
             long snapMtime = Files.getLastModifiedTime(snap).toMillis();
+            long gzSize = Files.size(gz);
+            long gzMtime = Files.getLastModifiedTime(gz).toMillis();
+            assertDualPairMatches(snap, gz, dir);
 
             String unloaded = service.unloadRegion("alpha");
             assertTrue(unloaded.contains("region alpha unloaded"), unloaded);
@@ -351,9 +412,13 @@ class PlatformFastSnapshotTest {
             assertFalse(Files.exists(service.archiveFile("alpha")), "pure unload must not write latest.tsv");
             assertFalse(Files.exists(service.sbmFile("alpha")), "pure unload must not write domain.sbm");
             assertTrue(Files.isRegularFile(snap), "pure unload keeps the previously saved snapshot");
+            assertTrue(Files.isRegularFile(gz), "pure unload keeps the previously saved gzip archive");
             assertEquals(snapSize, Files.size(snap), "pure unload must not rewrite the snapshot");
             assertEquals(snapMtime, Files.getLastModifiedTime(snap).toMillis(),
                     "pure unload must not touch the snapshot mtime");
+            assertEquals(gzSize, Files.size(gz), "pure unload must not rewrite the gzip archive");
+            assertEquals(gzMtime, Files.getLastModifiedTime(gz).toMillis(),
+                    "pure unload must not touch the gzip archive mtime");
 
             // Cold load: no archive/SBM exists, so the only possible source is the fast snapshot.
             long t0 = System.nanoTime();
@@ -364,6 +429,7 @@ class PlatformFastSnapshotTest {
             assertTrue(r2.isLoaded());
             assertEquals("fast-snapshot", r2.lastBuild(), "loadRegion must prefer the fast snapshot");
             assertTrue(r2.loadedFromFastSnapshot());
+            assertFalse(r2.loadedFromFastSnapshotArchive(), "hot snapshot was present, so it wins over .gz");
             assertTrue(r2.host().loadedFromFastSnapshot());
             assertEquals("loaded: " + snap.toAbsolutePath(), r2.host().lastSnapshotNote());
             assertTrue(r2.lastLoadMillis() >= 0);
@@ -478,14 +544,17 @@ class PlatformFastSnapshotTest {
         try {
             setDoor(true);
             Path snap = service.fastSnapshotFile("alpha");
+            Path gz = service.fastSnapshotArchiveFile("alpha");
             Path archive = service.archiveFile("alpha");
             Path sbm = service.sbmFile("alpha");
             String res = service.saveAndUnloadRegion("alpha");
             assertTrue(res.contains("region alpha unloaded"), res);
             assertFalse(service.region("alpha").isLoaded());
             assertTrue(Files.isRegularFile(snap), "saveAndUnloadRegion saves the fast snapshot");
+            assertTrue(Files.isRegularFile(gz), "saveAndUnloadRegion saves the gzip fast snapshot archive");
             assertTrue(Files.isRegularFile(archive), "legacy saveAndUnload keeps the group archive");
             assertTrue(Files.isRegularFile(sbm), "legacy saveAndUnload keeps the .sbm");
+            assertDualPairMatches(snap, gz, dir);
             FastSnapshot.Meta meta = SealEngine.readFastSnapshotMeta(snap);
             assertEquals(120, meta.aCount);
             assertEquals(1, meta.groupCount);
@@ -497,11 +566,13 @@ class PlatformFastSnapshotTest {
 
             // With archive/SBM/snapshot files all present, pure unload must not touch any of them.
             long snapMtime = Files.getLastModifiedTime(snap).toMillis();
+            long gzMtime = Files.getLastModifiedTime(gz).toMillis();
             long archiveMtime = Files.getLastModifiedTime(archive).toMillis();
             long sbmMtime = Files.getLastModifiedTime(sbm).toMillis();
             Thread.sleep(30L);
             assertTrue(service.unloadRegion("alpha").contains("region alpha unloaded"));
             assertEquals(snapMtime, Files.getLastModifiedTime(snap).toMillis(), "snapshot mtime unchanged");
+            assertEquals(gzMtime, Files.getLastModifiedTime(gz).toMillis(), "gzip archive mtime unchanged");
             assertEquals(archiveMtime, Files.getLastModifiedTime(archive).toMillis(), "archive mtime unchanged");
             assertEquals(sbmMtime, Files.getLastModifiedTime(sbm).toMillis(), "sbm mtime unchanged");
 
@@ -541,7 +612,11 @@ class PlatformFastSnapshotTest {
             assertTrue(saved.contains("[alpha] fast snapshot saved"), saved);
             assertTrue(saved.contains("[beta] fast snapshot saved"), saved);
             assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/starmap/domain.sbsnap")));
+            assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/starmap/domain.sbsnap.gz")));
             assertTrue(Files.isRegularFile(dir.resolve("regions/beta/starmap/domain.sbsnap")));
+            assertTrue(Files.isRegularFile(dir.resolve("regions/beta/starmap/domain.sbsnap.gz")));
+            assertDualPairMatches(dir.resolve("regions/alpha/starmap/domain.sbsnap"),
+                    dir.resolve("regions/alpha/starmap/domain.sbsnap.gz"), dir);
             assertEquals(2, s.loadedCount(), "saveAllRegions keeps every region loaded");
             assertFalse(Files.exists(s.archiveFile("alpha")));
             assertFalse(Files.exists(s.sbmFile("alpha")));
@@ -554,6 +629,9 @@ class PlatformFastSnapshotTest {
             assertFalse(Files.exists(s.sbmFile("alpha")), "unloadAllRegions is pure unload");
             assertFalse(Files.exists(s.archiveFile("beta")));
             assertFalse(Files.exists(s.sbmFile("beta")));
+            assertTrue(Files.isRegularFile(s.fastSnapshotFile("alpha")), "pure unloadAll keeps saved snapshots");
+            assertTrue(Files.isRegularFile(s.fastSnapshotArchiveFile("alpha")),
+                    "pure unloadAll keeps saved gzip snapshots");
             assertTrue(s.saveRegion("alpha").contains("not loaded"));
             assertTrue(s.saveRegion("no-such").contains("no such region"));
             assertTrue(s.saveAllRegions().contains("no loaded region"));
@@ -743,24 +821,35 @@ class PlatformFastSnapshotTest {
             assertTrue(saved.contains("fast snapshot saved"), saved);
             long saveMs = r.lastFastSnapshotSaveMillis();
             long bytes = r.lastFastSnapshotSaveBytes();
+            long gzBytes = r.lastFastSnapshotArchiveBytes();
+            Path snap = s.fastSnapshotFile("medium");
+            Path gz = s.fastSnapshotArchiveFile("medium");
             assertTrue(bytes > 0);
+            assertTrue(gzBytes > 0);
+            assertTrue(Files.isRegularFile(snap));
+            assertTrue(Files.isRegularFile(gz));
+            assertEquals(bytes, Files.size(snap));
+            assertEquals(gzBytes, Files.size(gz));
+            assertDualPairMatches(snap, gz, dir);
             assertTrue(r.isLoaded(), "save-only keeps the medium region loaded");
             assertEquals(expectedA, r.engine().aCount());
             assertEquals(PlatformVerdict.SEALED, s.query(world, 47, 47, 47).verdict());
 
             s.unloadRegion("medium");
             assertFalse(r.isLoaded());
-            Path snap = s.fastSnapshotFile("medium");
-            assertTrue(Files.isRegularFile(snap));
             assertFalse(Files.exists(s.archiveFile("medium")));
             assertFalse(Files.exists(s.sbmFile("medium")));
 
+            // Delete the hot file: loadRegion must fall back to the gzip archive and materialize hot.
+            Files.delete(snap);
             long t0 = System.nanoTime();
             String loaded = s.loadRegion("medium");
             long coldMs = (System.nanoTime() - t0) / 1_000_000L;
             assertTrue(loaded.contains("region medium loaded"), loaded);
             PlatformRegion r2 = s.region("medium");
             assertTrue(r2.loadedFromFastSnapshot(), r2.host().lastSnapshotNote());
+            assertTrue(r2.loadedFromFastSnapshotArchive(), r2.host().lastSnapshotNote());
+            assertTrue(r2.host().lastSnapshotNote().contains("(gzip)"), r2.host().lastSnapshotNote());
             assertEquals("fast-snapshot", r2.lastBuild());
             assertEquals(expectedA, r2.engine().aCount());
             assertEquals(1, r2.engine().activeGroups());
@@ -768,10 +857,27 @@ class PlatformFastSnapshotTest {
             assertEquals(PlatformVerdict.SEALED, restored.verdict());
             assertEquals(expectedA, restored.groupSize());
             assertTrue(r2.engine().verify().ok);
-            assertTrue(coldMs < 3000L, "medium fast cold load must be < 3s, was " + coldMs + " ms");
+            assertTrue(coldMs < 3000L, "medium gzip cold load must be < 3s, was " + coldMs + " ms");
+            assertTrue(Files.isRegularFile(snap), "gzip cold load materializes the hot snapshot");
+            assertEquals(bytes, Files.size(snap), "materialized hot equals the original hot size");
+            assertDualPairMatches(snap, gz, dir);
             System.out.println("[fast-snapshot] medium 128^3 shell64: A=" + expectedA + " baseline=" + baselineMs
-                    + " ms save=" + saveMs + " ms bytes=" + bytes + " cold=" + coldMs
-                    + " ms hostLoad=" + r2.host().lastLoadMillis() + " ms");
+                    + " ms dualSave=" + saveMs + " ms hotBytes=" + bytes + " gzipBytes=" + gzBytes
+                    + " gzipCold=" + coldMs + " ms hostLoad=" + r2.host().lastLoadMillis() + " ms");
+
+            // Hot is now materialized: a second pure unload -> load should take the hot path again.
+            s.unloadRegion("medium");
+            long tHot = System.nanoTime();
+            String loadedHot = s.loadRegion("medium");
+            long hotColdMs = (System.nanoTime() - tHot) / 1_000_000L;
+            assertTrue(loadedHot.contains("region medium loaded"), loadedHot);
+            PlatformRegion r3 = s.region("medium");
+            assertTrue(r3.loadedFromFastSnapshot());
+            assertFalse(r3.loadedFromFastSnapshotArchive(), "materialized hot snapshot is preferred over .gz");
+            assertTrue(hotColdMs < 3000L, "medium hot cold load must be < 3s, was " + hotColdMs + " ms");
+            assertEquals(expectedA, r3.engine().aCount());
+            System.out.println("[fast-snapshot] medium 128^3 shell64 hot cold=" + hotColdMs
+                    + " ms hostLoad=" + r3.host().lastLoadMillis() + " ms");
 
             // One edit after the fast load still goes through the normal runtime path.
             w.setPassable(16, 47, 47, true); // remove one shell wall cell -> interior opens
@@ -780,8 +886,8 @@ class PlatformFastSnapshotTest {
             PlatformQueryResult opened = s.query(world, 47, 47, 47);
             assertEquals(PlatformVerdict.OPEN, opened.verdict());
             // The 62-cell air column behind the new hole is no longer star-closed.
-            assertEquals(expectedA - 62, r2.engine().aCount());
-            assertTrue(r2.engine().verify().ok);
+            assertEquals(expectedA - 62, r3.engine().aCount());
+            assertTrue(r3.engine().verify().ok);
         } finally {
             s.close();
         }
@@ -797,6 +903,8 @@ class PlatformFastSnapshotTest {
             service.close();
             Path snap = dir.resolve("regions/alpha/starmap/domain.sbsnap");
             assertTrue(Files.isRegularFile(snap), "graceful close saves the fast snapshot when archiveEnabled");
+            assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/starmap/domain.sbsnap.gz")),
+                    "graceful close saves the gzip fast snapshot archive when archiveEnabled");
             assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/latest.tsv")),
                     "graceful close keeps the legacy group archive");
             assertTrue(Files.isRegularFile(dir.resolve("regions/alpha/starmap/domain.sbm")),
@@ -818,6 +926,198 @@ class PlatformFastSnapshotTest {
                 second.close();
             }
             service.close();
+        }
+    }
+
+    @Test
+    void missingOrCorruptHotFallsBackToGzipColdLoadAndMaterializesHot(@TempDir Path dir) throws Exception {
+        start(dir);
+        try {
+            setDoor(true);
+            PlatformRegion r = service.region("alpha");
+            long rev = r.host().revision();
+            long ep = r.epoch();
+            String saved = service.saveRegion("alpha");
+            assertTrue(saved.contains("fast snapshot saved"), saved);
+            Path hot = service.fastSnapshotFile("alpha");
+            Path gz = service.fastSnapshotArchiveFile("alpha");
+            assertDualPairMatches(hot, gz, dir);
+            byte[] hotBytes = Files.readAllBytes(hot);
+            long gzSize = Files.size(gz);
+            assertTrue(gzSize > 0);
+            assertEquals(120, SealEngine.readFastSnapshotMeta(gz).aCount);
+
+            // 1) Hot missing: a pure unload must not create it; loadRegion falls back to .sbsnap.gz.
+            Files.delete(hot);
+            assertTrue(service.unloadRegion("alpha").contains("region alpha unloaded"));
+            assertFalse(Files.exists(hot), "pure unload does not materialize a missing hot snapshot");
+            long t0 = System.nanoTime();
+            String loaded = service.loadRegion("alpha");
+            long gzColdMs = (System.nanoTime() - t0) / 1_000_000L;
+            assertTrue(loaded.contains("region alpha loaded"), loaded);
+            PlatformRegion r2 = service.region("alpha");
+            assertTrue(r2.isLoaded());
+            assertTrue(r2.loadedFromFastSnapshot(), r2.host().lastSnapshotNote());
+            assertTrue(r2.loadedFromFastSnapshotArchive(), r2.host().lastSnapshotNote());
+            assertTrue(r2.host().loadedFromFastSnapshotArchive());
+            assertEquals("fast-snapshot", r2.lastBuild());
+            assertTrue(r2.host().lastSnapshotNote().contains("(gzip)"), r2.host().lastSnapshotNote());
+            assertTrue(r2.host().lastSnapshotNote().contains("hot materialized"), r2.host().lastSnapshotNote());
+            assertEquals(gzSize, r2.host().lastSnapshotLoadBytes());
+            assertEquals(rev, r2.host().revision());
+            assertEquals(ep, r2.epoch());
+            PlatformQueryResult q = service.query(W, 5, 5, 5);
+            assertEquals(PlatformVerdict.OPEN, q.verdict());
+            assertEquals(1, q.groupsTouching().length);
+            assertEquals(120, service.groups().get(0).size());
+            assertTrue(r2.engine().verify().ok);
+            assertTrue(gzColdMs < 3000L, "gzip cold load must be < 3s, was " + gzColdMs + " ms");
+            assertTrue(Files.isRegularFile(hot), "gzip cold load materializes the hot snapshot");
+            assertArrayEquals(hotBytes, Files.readAllBytes(hot), "materialized hot equals the original hot bytes");
+            System.out.println("[fast-snapshot] alpha 32^3 gzip cold load: " + gzColdMs + " ms hostLoad="
+                    + r2.host().lastLoadMillis() + " ms gzBytes=" + gzSize);
+
+            // 2) Hot corrupt: the gzip archive still wins and repairs the hot file.
+            Files.writeString(hot, "corrupt hot snapshot");
+            assertTrue(service.unloadRegion("alpha").contains("region alpha unloaded"));
+            String loaded2 = service.loadRegion("alpha");
+            assertTrue(loaded2.contains("region alpha loaded"), loaded2);
+            PlatformRegion r3 = service.region("alpha");
+            assertTrue(r3.loadedFromFastSnapshot(), r3.host().lastSnapshotNote());
+            assertTrue(r3.loadedFromFastSnapshotArchive(), r3.host().lastSnapshotNote());
+            assertTrue(r3.host().lastSnapshotNote().contains("(gzip)"), r3.host().lastSnapshotNote());
+            assertArrayEquals(hotBytes, Files.readAllBytes(hot), "corrupt hot is repaired from the gzip archive");
+            assertEquals(PlatformVerdict.OPEN, service.query(W, 5, 5, 5).verdict());
+            assertEquals(120, service.groups().get(0).size());
+            assertTrue(r3.engine().verify().ok);
+
+            // 3) Both files corrupt: fall back to the normal world scan, still loaded and consistent.
+            Files.writeString(hot, "junk hot");
+            Files.writeString(gz, "junk gzip");
+            assertTrue(service.unloadRegion("alpha").contains("region alpha unloaded"));
+            String loaded3 = service.loadRegion("alpha");
+            assertTrue(loaded3.contains("region alpha loaded"), loaded3);
+            PlatformRegion r4 = service.region("alpha");
+            assertFalse(r4.loadedFromFastSnapshot());
+            assertFalse(r4.loadedFromFastSnapshotArchive());
+            assertEquals("baseline", r4.lastBuild());
+            assertTrue(r4.host().lastSnapshotNote().startsWith("failed:"), r4.host().lastSnapshotNote());
+            assertTrue(r4.host().lastSnapshotNote().contains("archive failed:"), r4.host().lastSnapshotNote());
+            assertEquals(PlatformVerdict.OPEN, service.query(W, 5, 5, 5).verdict());
+            assertEquals(120, service.groups().get(0).size());
+            assertTrue(r4.engine().verify().ok);
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void dualSaveFailureRollsBackBothFilesAndPreservesUserPause(@TempDir Path dir) throws Exception {
+        start(dir);
+        PlatformRegion r = service.region("alpha");
+        PlatformHost h = r.host();
+        try {
+            setDoor(true);
+            assertTrue(service.saveRegion("alpha").contains("fast snapshot saved"));
+            Path hot = service.fastSnapshotFile("alpha");
+            Path gz = service.fastSnapshotArchiveFile("alpha");
+            assertDualPairMatches(hot, gz, dir);
+            byte[] hotOld = Files.readAllBytes(hot);
+            byte[] gzOld = Files.readAllBytes(gz);
+            long rev = h.revision();
+            long ep = h.epoch();
+            int aCount = h.engine().aCount();
+
+            h.setSnapshotSaveHook(() -> {
+                throw new IllegalStateException("dual-boom");
+            });
+            IOException ex = assertThrows(IOException.class, r::saveFastSnapshotDual);
+            assertTrue(ex.getMessage().contains("dual-boom"), ex.getMessage());
+            assertTrue(r.isLoaded(), "failed dual save keeps the region loaded");
+            assertSame(h, r.host());
+            assertFalse(h.runtime().isWorkerPaused(), "worker resumed after failed dual save");
+            assertEquals(0, h.runtime().workerPauseDepth());
+            assertEquals(rev, h.revision());
+            assertEquals(ep, h.epoch());
+            assertEquals(aCount, h.engine().aCount());
+            assertArrayEquals(hotOld, Files.readAllBytes(hot), "old hot snapshot intact after failed dual save");
+            assertArrayEquals(gzOld, Files.readAllBytes(gz), "old gzip archive intact after failed dual save");
+            assertFalse(Files.exists(hot.resolveSibling("domain.sbsnap.pending")));
+            assertFalse(Files.exists(gz.resolveSibling("domain.sbsnap.gz.pending")));
+            assertFalse(Files.exists(hot.resolveSibling("domain.sbsnap.bak")));
+            assertFalse(Files.exists(gz.resolveSibling("domain.sbsnap.gz.bak")));
+            assertTrue(h.engine().verify().ok);
+            assertEquals(PlatformVerdict.OPEN, service.query(W, 5, 5, 5).verdict());
+
+            // The same failure while a user pause is active must leave the user pause in effect.
+            h.pauseWorker();
+            IOException ex2 = assertThrows(IOException.class, r::saveFastSnapshotDual);
+            assertTrue(ex2.getMessage().contains("dual-boom"), ex2.getMessage());
+            assertTrue(h.runtime().isWorkerPaused(), "user pause preserved after failed dual save");
+            assertEquals(1, h.runtime().workerPauseDepth());
+            assertArrayEquals(hotOld, Files.readAllBytes(hot));
+            assertArrayEquals(gzOld, Files.readAllBytes(gz));
+            h.resumeWorker();
+
+            // Recovery: clear the fault, dual save succeeds and both files are replaced consistently.
+            h.setSnapshotSaveHook(null);
+            String again = r.saveFastSnapshotDual();
+            assertTrue(again.contains("fast snapshot saved") && again.contains("dual"), again);
+            assertDualPairMatches(hot, gz, dir);
+            assertFalse(h.runtime().isWorkerPaused());
+            assertEquals(PlatformVerdict.OPEN, service.query(W, 5, 5, 5).verdict());
+            assertTrue(h.engine().verify().ok);
+        } finally {
+            h.setSnapshotSaveHook(null);
+            h.resumeWorker();
+            service.close();
+        }
+    }
+
+    @Test
+    void dualCommitFailureRestoresThePreviousHotFile(@TempDir Path dir) throws Exception {
+        Path hot = dir.resolve("state.sbsnap");
+        Path gz = dir.resolve("state.sbsnap.gz");
+        PlatformHarness.FakeWorld w = PlatformHarness.sealedBoxWorld();
+        PlatformHost h = new PlatformHost(w, PlatformHarness.config().fastSnapshotFile(hot).build());
+        h.start();
+        try {
+            assertEquals("baseline", h.lastBuild());
+            PlatformHost.DualSnapshotWrite first = h.saveFastSnapshotDual();
+            assertEquals(hot.toAbsolutePath(), first.hotFile());
+            assertEquals(gz.toAbsolutePath(), first.archiveFile());
+            assertTrue(first.hotBytes() > 0);
+            assertTrue(first.archiveBytes() > 0);
+            assertEquals(first.hotBytes(), Files.size(hot));
+            assertEquals(first.archiveBytes(), Files.size(gz));
+            assertTrue(h.lastSnapshotDual());
+            byte[] hotOld = Files.readAllBytes(hot);
+            FastSnapshot.Meta hm = SealEngine.readFastSnapshotMeta(hot);
+            FastSnapshot.Meta gm = SealEngine.readFastSnapshotMeta(gz);
+            assertEquals(hm.revision, gm.revision);
+            assertEquals(hm.aCount, gm.aCount);
+
+            // Force the second commit move (gz target) to fail: replace the archive path with a
+            // non-empty directory. The hot move already succeeded, so rollback must restore old hot.
+            Files.delete(gz);
+            Path blocker = Files.createDirectory(gz);
+            Files.writeString(blocker.resolve("keep.txt"), "x");
+            IOException ex = assertThrows(IOException.class, h::saveFastSnapshotDual);
+            assertNotNull(ex.getMessage());
+            assertTrue(Files.isRegularFile(hot), "hot target exists after rollback");
+            assertArrayEquals(hotOld, Files.readAllBytes(hot), "previous hot snapshot restored after commit failure");
+            assertTrue(Files.isDirectory(gz), "blocked archive target left untouched");
+            assertTrue(Files.isRegularFile(blocker.resolve("keep.txt")));
+            assertFalse(Files.exists(hot.resolveSibling("state.sbsnap.pending")));
+            assertFalse(Files.exists(gz.resolveSibling("state.sbsnap.gz.pending")));
+            assertFalse(Files.exists(hot.resolveSibling("state.sbsnap.bak")));
+            assertFalse(Files.exists(gz.resolveSibling("state.sbsnap.gz.bak")));
+            assertTrue(h.isStarted());
+            assertFalse(h.runtime().isWorkerPaused(), "worker resumed after commit failure");
+            assertTrue(h.engine().verify().ok);
+            assertEquals(PlatformVerdict.SEALED, h.query(5, 5, 5).verdict());
+        } finally {
+            h.close();
         }
     }
 }

@@ -511,6 +511,11 @@ public final class StandaloneService implements AutoCloseable {
         return regionId + ".sbsnap";
     }
 
+    /** Gzip archive file name for a region: {@code <regionId>.sbsnap.gz} (dual mode). */
+    public static String snapshotArchiveFileName(String regionId) {
+        return regionId + ".sbsnap.gz";
+    }
+
     /**
      * Saves one fast snapshot per selected region into {@code dir} as
      * {@code <regionId>.sbsnap}. Saving is non-destructive: each region stays loaded at the same
@@ -532,10 +537,12 @@ public final class StandaloneService implements AutoCloseable {
     }
 
     /**
-     * Loads {@code <regionId>.sbsnap} for each selected region from {@code dir}. All selected files
-     * must exist before the first region is touched. Each region load is individually atomic (see
-     * {@link StandaloneRegion#loadFastSnapshot(Path)}); the event bridge is woken afterwards so
-     * pending positions in loaded regions can be diffed.
+     * Loads the fast snapshot for each selected region from {@code dir}: the hot raw
+     * {@code <regionId>.sbsnap} if present, otherwise the compact archive
+     * {@code <regionId>.sbsnap.gz}. The engine auto-detects gzip, so both forms are cold-loadable
+     * directly. All selected sources must exist before the first region is touched. Each region
+     * load is individually atomic (see {@link StandaloneRegion#loadFastSnapshot(Path)}); the event
+     * bridge is woken afterwards so pending positions in loaded regions can be diffed.
      */
     public List<StandaloneRegion.FastLoadResult> loadSnapshot(String regionId, Path dir) throws IOException {
         if (dir == null) {
@@ -543,18 +550,52 @@ public final class StandaloneService implements AutoCloseable {
         }
         List<StandaloneRegion> targets = selected(regionId);
         Path base = dir.toAbsolutePath().normalize();
+        List<Path> sources = new ArrayList<>();
         for (StandaloneRegion r : targets) {
-            Path p = base.resolve(snapshotFileName(r.id()));
-            if (!Files.isRegularFile(p)) {
-                throw new IOException("no fast snapshot for region " + r.id() + " at " + p);
+            Path raw = base.resolve(snapshotFileName(r.id()));
+            Path gz = base.resolve(snapshotArchiveFileName(r.id()));
+            if (Files.isRegularFile(raw)) {
+                sources.add(raw);
+            } else if (Files.isRegularFile(gz)) {
+                sources.add(gz);
+            } else {
+                throw new IOException("no fast snapshot for region " + r.id() + " at " + raw + " or " + gz);
             }
         }
         List<StandaloneRegion.FastLoadResult> out = new ArrayList<>();
-        for (StandaloneRegion r : targets) {
-            out.add(r.loadFastSnapshot(base.resolve(snapshotFileName(r.id()))));
+        for (int i = 0; i < targets.size(); i++) {
+            out.add(targets.get(i).loadFastSnapshot(sources.get(i)));
         }
         bridge.wake();
         return out;
+    }
+
+    /**
+     * Dual-archive save: for each selected region writes the hot {@code <regionId>.sbsnap} AND the
+     * gzip archive {@code <regionId>.sbsnap.gz} in the same worker-freeze window. The raw snapshot
+     * is the immediate cold-load artifact; the gz archive is the compact archive form (it can be
+     * read directly by {@link #loadSnapshot(String, Path)} or expanded byte-identically with
+     * {@code FastSnapshot.gunzipFile}). Non-destructive: regions stay loaded at the same
+     * engine/revision/epoch; a user pause and queued/pending edits are preserved; the bridge is
+     * not woken.
+     */
+    public List<StandaloneRegion.FastDualSaveResult> saveDual(String regionId, Path dir) throws IOException {
+        if (dir == null) {
+            throw new IllegalArgumentException("snapshot directory required");
+        }
+        List<StandaloneRegion> targets = selected(regionId);
+        Path base = dir.toAbsolutePath().normalize();
+        Files.createDirectories(base);
+        List<StandaloneRegion.FastDualSaveResult> out = new ArrayList<>();
+        for (StandaloneRegion r : targets) {
+            out.add(r.saveFastSnapshotDual(base.resolve(snapshotFileName(r.id()))));
+        }
+        return out;
+    }
+
+    /** Alias of {@link #saveDual(String, Path)}: dual hot + gzip save for the selected regions. */
+    public List<StandaloneRegion.FastDualSaveResult> saveSnapshotDual(String regionId, Path dir) throws IOException {
+        return saveDual(regionId, dir);
     }
 
     /**
@@ -582,6 +623,25 @@ public final class StandaloneService implements AutoCloseable {
             r.unload();
         }
         return saved;
+    }
+
+    /**
+     * Convenience dual variant: saves all selected regions in dual form first (a failure leaves
+     * every region loaded), then performs the separate pure {@link #unload(String)}. The returned
+     * results describe the dual saves; unloading is pure release.
+     */
+    public List<StandaloneRegion.FastDualSaveResult> saveSnapshotAndUnloadDual(String regionId, Path dir)
+            throws IOException {
+        List<StandaloneRegion.FastDualSaveResult> saved = saveDual(regionId, dir);
+        for (StandaloneRegion r : selected(regionId)) {
+            r.unload();
+        }
+        return saved;
+    }
+
+    /** Alias of {@link #saveSnapshotAndUnloadDual(String, Path)}. */
+    public List<StandaloneRegion.FastDualSaveResult> saveDualAndUnload(String regionId, Path dir) throws IOException {
+        return saveSnapshotAndUnloadDual(regionId, dir);
     }
 
     /** Region ids that currently have a loaded runtime, in configuration order. */

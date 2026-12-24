@@ -31,10 +31,13 @@ import java.util.UUID;
  * region; ownership/island binding is metadata for discovery, load/unload policy and API only.
  *
  * <p><b>Save/unload lifecycle (v1.1 fast cold load).</b> {@link #loadRegion(String)} cold-loads
- * the region's fast snapshot first (falling back to .sbm warm-load / world baseline).
+ * the region's hot fast snapshot first, then its gzip archive if the hot file is missing/unusable
+ * (falling back to .sbm warm-load / world baseline).
  * {@link #saveRegion(String)} / {@link #saveAllRegions()} / {@link #saveRegionsOwnedBy(String)}
- * are the save-only paths: they persist a fast snapshot and keep the region loaded. They are the
- * "save terminal" alternative to unloading for player-logout and idle/unload-threshold callers.
+ * are the save-only paths: by default they persist the <b>dual</b> fast snapshot (hot
+ * {@code .sbsnap} + gzip {@code .sbsnap.gz} archive) and keep the region loaded. They are the
+ * "save terminal" alternative to unloading for player-logout and idle/unload-threshold callers;
+ * {@link #saveRegionHotOnly(String)} remains available for the raw-only primitive.
  * {@link #unloadRegion(String)} / {@link #unloadAllRegions()} are pure unloads: they release
  * memory and never write any snapshot or archive. {@link #saveAndUnloadRegion(String)} /
  * {@link #saveAndUnloadAllRegions()} keep the old combined save-then-unload behavior.</p>
@@ -52,17 +55,52 @@ public final class StarbeamService {
 
     /**
      * Outcome of a save-only lifecycle operation for one region. A successful save writes the
-     * region's fast snapshot atomically and leaves the service loaded, queryable and editable; no
-     * memory is released. Use {@link #line()} for a one-line command/log summary.
+     * region's <b>dual</b> fast snapshot (hot {@code .sbsnap} + gzip {@code .sbsnap.gz} archive) and
+     * leaves the service loaded, queryable and editable; no memory is released. The legacy
+     * {@link #bytes()} / {@link #file()} accessors denote the hot raw file; {@link #archiveBytes()} /
+     * {@link #archiveFile()} denote the compressed archive and {@link #archiveSaved()} says whether
+     * the dual save wrote both. Use {@link #line()} for a one-line command/log summary.
      */
     public record RegionSaveResult(String regionId, boolean saved, long millis, long bytes,
-                                   long revision, long epoch, String file, String error) {
+                                   long revision, long epoch, String file, String error,
+                                   String archiveFile, long archiveBytes, long archiveMillis,
+                                   boolean archiveSaved) {
+        /** Backward-compatible constructor for hot-only results and failures. */
+        public RegionSaveResult(String regionId, boolean saved, long millis, long bytes,
+                                long revision, long epoch, String file, String error) {
+            this(regionId, saved, millis, bytes, revision, epoch, file, error, "-", -1L, 0L, false);
+        }
+
+        /** Alias for the hot raw snapshot bytes. */
+        public long rawBytes() {
+            return bytes;
+        }
+
+        public String rawFile() {
+            return file;
+        }
+
+        public long hotBytes() {
+            return bytes;
+        }
+
+        public String hotFile() {
+            return file;
+        }
+
         public String line() {
             if (saved) {
-                return "region " + regionId + " saved (fast snapshot; still loaded, memory retained): bytes="
-                        + bytes + " ms=" + millis + " rev=" + revision + " epoch=" + epoch + " file=" + file;
+                if (archiveSaved) {
+                    return "region " + regionId + " saved (dual fast snapshot: hot .sbsnap + gzip archive; "
+                            + "still loaded, memory retained): bytes=" + bytes + " archiveBytes=" + archiveBytes
+                            + " ms=" + millis + " archiveMs=" + archiveMillis + " rev=" + revision
+                            + " epoch=" + epoch + " file=" + file + " archive=" + archiveFile;
+                }
+                return "region " + regionId + " saved (hot fast snapshot only; still loaded, memory retained): "
+                        + "bytes=" + bytes + " ms=" + millis + " rev=" + revision + " epoch=" + epoch
+                        + " file=" + file;
             }
-            return "region " + regionId + " save FAILED (still loaded): " + error;
+            return "region " + regionId + " save FAILED (still loaded; previous files kept): " + error;
         }
 
         static RegionSaveResult failure(String regionId, String error) {
@@ -70,7 +108,13 @@ public final class StarbeamService {
                     error == null ? "unknown" : error);
         }
 
-        static RegionSaveResult from(String regionId, RegionService.FastSaveResult r) {
+        static RegionSaveResult fromDual(String regionId, RegionService.DualSaveResult r) {
+            return new RegionSaveResult(regionId, r.saved(), r.millis(), r.rawBytes(), r.revision(),
+                    r.epoch(), r.rawFile(), r.error(), r.archiveFile(), r.archiveBytes(),
+                    r.archiveMillis(), r.saved());
+        }
+
+        static RegionSaveResult fromHot(String regionId, RegionService.FastSaveResult r) {
             return new RegionSaveResult(regionId, r.saved(), r.millis(), r.bytes(), r.revision(),
                     r.epoch(), r.file(), r.error());
         }
@@ -649,7 +693,8 @@ public final class StarbeamService {
     }
 
     /**
-     * Save-only lifecycle path for one region: writes its fast snapshot and leaves it loaded,
+     * Save-only lifecycle path for one region: writes its <b>dual</b> fast snapshot (hot
+     * {@code .sbsnap} + gzip {@code .sbsnap.gz} archive in one pause window) and leaves it loaded,
      * queryable and editable (map/engine/runtime memory is retained). This is the "save terminal"
      * alternative to unloading for player logout, idle/unload-threshold or other retirement paths:
      * persist the checkpoint here, and call {@link #unloadRegion(String)} separately if/when the
@@ -660,6 +705,27 @@ public final class StarbeamService {
      * region when it is loaded, otherwise the first loaded region (never an implicit load).</p>
      */
     public synchronized RegionSaveResult saveRegion(String id) {
+        return saveRegionInternal(id, true);
+    }
+
+    /**
+     * Explicit alias of {@link #saveRegion(String)}: dual fast snapshot (hot raw + gzip archive),
+     * save-only, region stays loaded.
+     */
+    public synchronized RegionSaveResult saveRegionDual(String id) {
+        return saveRegionInternal(id, true);
+    }
+
+    /**
+     * Low-level save-only path that writes only the hot raw {@code .sbsnap} (no gzip archive
+     * update). Prefer {@link #saveRegion(String)} / {@link #saveRegionDual(String)}; this exists
+     * for diagnostics and callers that specifically want the hot-only primitive.
+     */
+    public synchronized RegionSaveResult saveRegionHotOnly(String id) {
+        return saveRegionInternal(id, false);
+    }
+
+    private RegionSaveResult saveRegionInternal(String id, boolean dual) {
         Region r;
         String rid;
         if (id == null) {
@@ -694,14 +760,26 @@ public final class StarbeamService {
             return RegionSaveResult.failure(rid, "not ready: "
                     + (rs.runtime() == null ? "runtime=null" : rs.runtime().statsLine()));
         }
-        RegionService.FastSaveResult fr = rs.saveFastSnapshot();
-        if (fr.saved()) {
-            plugin.getLogger().info("Region " + rid + " " + fr.describe());
+        RegionSaveResult result;
+        if (dual) {
+            RegionService.DualSaveResult dr = rs.saveFastSnapshotDual();
+            if (dr.saved()) {
+                plugin.getLogger().info("Region " + rid + " " + dr.describe());
+            } else {
+                plugin.getLogger().warning("Region " + rid + " " + dr.describe());
+            }
+            result = RegionSaveResult.fromDual(rid, dr);
         } else {
-            plugin.getLogger().warning("Region " + rid + " " + fr.describe());
+            RegionService.FastSaveResult fr = rs.saveFastSnapshot();
+            if (fr.saved()) {
+                plugin.getLogger().info("Region " + rid + " " + fr.describe());
+            } else {
+                plugin.getLogger().warning("Region " + rid + " " + fr.describe());
+            }
+            result = RegionSaveResult.fromHot(rid, fr);
         }
         wakeSyncBridge(); // the save pause is over: pending positions may flush now
-        return RegionSaveResult.from(rid, fr);
+        return result;
     }
 
     /**
@@ -741,9 +819,9 @@ public final class StarbeamService {
     }
 
     /**
-     * Legacy combined save+unload behavior: saves the fast snapshot (the new primary checkpoint),
-     * then when {@code archive.enabled} also writes the legacy .sbm and group archive, and finally
-     * releases the runtime. Prefer explicit {@link #saveRegion(String)} +
+     * Legacy combined save+unload behavior: saves the dual fast snapshot (hot + gzip archive; the
+     * primary checkpoint), then when {@code archive.enabled} also writes the legacy .sbm and group
+     * archive, and finally releases the runtime. Prefer explicit {@link #saveRegion(String)} +
      * {@link #unloadRegion(String)} so the save and the memory release can be scheduled and
      * retried independently.
      */
@@ -758,18 +836,26 @@ public final class StarbeamService {
         RegionService rs = r.service;
         StringBuilder saved = new StringBuilder();
         if (rs.ready()) {
-            RegionService.FastSaveResult fr = rs.saveFastSnapshot();
-            if (fr.saved()) {
-                saved.append(" fast-snapshot=").append(fr.describe());
+            RegionService.DualSaveResult dr = rs.saveFastSnapshotDual();
+            boolean fastOk = dr.saved();
+            boolean legacyOk = false;
+            if (dr.saved()) {
+                saved.append(" fast-snapshot=").append(dr.describe());
             } else {
-                saved.append(" fast-snapshot-warning=").append(fr.error());
+                saved.append(" fast-snapshot-warning=").append(dr.error());
             }
             if (cfg.archiveEnabled) {
                 try {
                     saved.append(" archive=").append(rs.saveSbm()).append("; ").append(rs.saveArchive());
+                    legacyOk = true;
                 } catch (Throwable t) {
                     saved.append(" archive-save-warning=").append(t);
                 }
+            }
+            if (!fastOk && legacyOk) {
+                // Legacy archives hold the newer state; an older hot/gzip pair must not shadow them.
+                rs.deleteFastSnapshot();
+                saved.append(" stale-fast-snapshot-removed");
             }
             rs.setArchivedForShutdown(true);
         }
@@ -1601,8 +1687,8 @@ public final class StarbeamService {
 
     /**
      * Folia pre-shutdown hook, invoked from the console {@code stop}/{@code restart} command while
-     * the plugin is still enabled and region threads are still ticking. Saves the fast snapshot
-     * (the primary cold-load checkpoint; world-access-free) plus .sbm + group archives with the same
+     * the plugin is still enabled and region threads are still ticking. Saves the dual fast snapshot
+     * (hot + gzip archive; the primary cold-load checkpoint, world-access-free) plus .sbm + group archives with the same
      * B-boundary material data as Paper's shutdown save. (Paper does not need this because its main
      * thread keeps world access during onDisable.)
      */
@@ -1628,16 +1714,16 @@ public final class StarbeamService {
 
     private void saveFastSnapshotOnShutdown(RegionService s, String regionId, String reason) {
         try {
-            RegionService.FastSaveResult fr = s.saveFastSnapshot();
-            if (fr.saved()) {
-                plugin.getLogger().info("Shutdown fast snapshot save for " + regionId + " (" + reason + "): "
-                        + fr.describe());
+            RegionService.DualSaveResult dr = s.saveFastSnapshotDual();
+            if (dr.saved()) {
+                plugin.getLogger().info("Shutdown dual fast snapshot save for " + regionId + " (" + reason + "): "
+                        + dr.describe());
             } else {
-                plugin.getLogger().warning("Shutdown fast snapshot save failed for " + regionId
-                        + " (" + reason + "): " + fr.error());
+                plugin.getLogger().warning("Shutdown dual fast snapshot save failed for " + regionId
+                        + " (" + reason + "): " + dr.error());
             }
         } catch (Throwable t) {
-            plugin.getLogger().warning("Shutdown fast snapshot save failed for " + regionId
+            plugin.getLogger().warning("Shutdown dual fast snapshot save failed for " + regionId
                     + " (" + reason + "): " + t);
         }
     }

@@ -202,6 +202,8 @@ class PlatformServiceTest {
             assertFalse(Files.exists(dir.resolve("regions/alpha/starmap/domain.sbm")), "pure unload does not save sbm");
             assertFalse(Files.exists(dir.resolve("regions/alpha/starmap/domain.sbsnap")),
                     "pure unload does not save a fast snapshot");
+            assertFalse(Files.exists(dir.resolve("regions/alpha/starmap/domain.sbsnap.gz")),
+                    "pure unload does not save a gzip fast snapshot archive");
             assertEquals("REGION_NOT_LOADED", s.query(OW, 5, 5, 5).reason());
             assertEquals(PlatformVerdict.SEALED, s.query(OW, 21, 5, 5).verdict());
             assertEquals(1, s.groups().size());

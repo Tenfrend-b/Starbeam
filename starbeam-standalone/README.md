@@ -167,6 +167,20 @@ quit
 virtual world classification from the loaded map, so it is a coherent standalone restore; in Paper
 the archive only restores groups over the existing baseline.
 
+Fast snapshots are self-contained (raw map pages + complete A/group/block layout, no
+`rebuildIndexFromMap` on cold load): `savefast [dir] [region]` writes the hot raw
+`<regionId>.sbsnap` non-destructively (region stays loaded/quiescent; a user pause and queued or
+pending edits are preserved); `savefastdual [dir] [region]` writes both the hot `.sbsnap` and its
+gzip archive `.sbsnap.gz` in one worker-freeze window (staged, rollback-safe commit);
+`loadfast [dir] [region]` cold-loads the hot file, or falls back to `.sbsnap.gz` when the hot file
+has been deleted (the engine auto-detects gzip); `unload [region]` is pure release (close runtime,
+drop engine/map references; no save, no disk write, virtual world kept). The two snapshot forms are
+directly interchangeable: `FastSnapshot.gunzipFile(gz, raw)` reproduces the raw `.sbsnap`
+byte-for-byte and `FastSnapshot.gzipFile(raw, gz)` builds the archive. `.sbsnap` is the immediate
+cold-load artifact; `.sbsnap.gz` is the compact archive form (typically ~1–13% of raw for these
+shapes). Legacy `groups.tsv` + `world.sbm` archives remain supported (`save`/`load`), and
+FastSnapshot ↔ SBM v2 + GroupArchive v2 conversion is covered by the engine `FastSnapshotTest`.
+
 ### Virtual world and geometry catalogue
 
 `VirtualWorld` is a dense classification grid (one `BitSet` per Y layer; supports the full

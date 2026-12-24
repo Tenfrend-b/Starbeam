@@ -36,15 +36,18 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <h2>Data flow</h2>
  * <ul>
- *   <li>{@link #start()} first tries the configured {@code .sbsnap} fast snapshot (when its
+ *   <li>{@link #start()} first tries the configured hot {@code .sbsnap} fast snapshot (when its
  *       world/origin/domain/policy/island metadata matches and no takeover oracle is active): it
  *       installs the snapshot's already-indexed engine and starts the {@link StarbeamRuntime} worker
- *       at the snapshot's epoch/revision. Otherwise (missing/mismatch/corrupt, or takeover mode) it
- *       scans the whole world through the takeover oracles or {@link PlatformWorld#isPassable} into a
- *       fresh {@link BinaryStarMap}, builds a {@link SealEngine} and {@code rebuildIndexFromMap()},
- *       and starts the worker. Explicit {@link #resyncNow()}/{@link #tick()} rescans always use the
- *       live world/oracle, never the snapshot. {@link #exportFastSnapshot(Path)} writes a snapshot
- *       non-destructively from the published engine without releasing the host.</li>
+ *       at the snapshot's epoch/revision. If the hot file is missing/unreadable/mismatched it tries
+ *       the gzip archive {@code .sbsnap.gz} next to it, and a gzip cold load best-effort materializes
+ *       the hot file. If neither is usable (or takeover mode is active) it scans the whole world
+ *       through the takeover oracles or {@link PlatformWorld#isPassable} into a fresh
+ *       {@link BinaryStarMap}, builds a {@link SealEngine} and {@code rebuildIndexFromMap()}, and
+ *       starts the worker. Explicit {@link #resyncNow()}/{@link #tick()} rescans always use the live
+ *       world/oracle, never a snapshot. {@link #exportFastSnapshot(Path)} (hot only) and
+ *       {@link #exportFastSnapshot(Path, Path)} (dual hot + gzip under one pause window) write
+ *       snapshots non-destructively from the published engine without releasing the host.</li>
  *   <li>{@link #notifyBlockChanged}/{@link #notifyBlocksChanged} only record region-local positions in
  *       a coalescing pending set (position -&gt; notification sequence). No world read and no engine
  *       write happens in a notification.</li>
@@ -183,12 +186,16 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     private String lastBuild = "-";
     private long lastLoadMillis = -1L;
     private boolean loadedFromFastSnapshot;
+    private boolean loadedFromFastSnapshotArchive;
     private String lastSnapshotNote = "-";
     private long lastSnapshotSaveMillis = -1L;
     private long lastSnapshotSaveBytes = -1L;
     private long lastSnapshotSaveRevision = -1L;
     private long lastSnapshotSaveEpoch = -1L;
     private long lastSnapshotLoadBytes = -1L;
+    private long lastSnapshotArchiveBytes = -1L;
+    private long lastSnapshotArchiveMillis = -1L;
+    private boolean lastSnapshotDual;
     private final Object snapshotSaveLock = new Object();
     /** Test hook invoked after the worker is paused and the host lock released, before the write. */
     private volatile Runnable snapshotSaveHook;
@@ -201,6 +208,21 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
      */
     public record SnapshotWrite(Path file, long bytes, long millis, long revision, long epoch,
                                 int groups, int blocks, long aCount) {
+    }
+
+    /**
+     * Outcome of a dual fast snapshot export: the hot raw file plus its gzip archive, written under
+     * the same worker pause and the same published revision/epoch.
+     */
+    public record DualSnapshotWrite(Path hotFile, long hotBytes, Path archiveFile, long archiveBytes,
+                                    long millis, long gzipMillis, long revision, long epoch,
+                                    int groups, int blocks, long aCount) {
+    }
+
+    /** Internal outcome shared by the hot-only and dual exports ({@code archiveFile == null} for hot-only). */
+    private record ExportOutcome(Path hotFile, long hotBytes, Path archiveFile, long archiveBytes,
+                                 long millis, long gzipMillis, long revision, long epoch,
+                                 int groups, int blocks, long aCount) {
     }
 
     /**
@@ -283,12 +305,14 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     // ------------------------------------------------------------------
 
     /**
-     * Performs the initial full world scan (through registered takeover oracles, else the world
-     * default) into a fresh {@link BinaryStarMap}, builds the {@link SealEngine}
-     * ({@code rebuildIndexFromMap}) and starts the {@link StarbeamRuntime} worker at epoch 1.
-     * Synchronous: this is the expensive O(sizeX*sizeY*sizeZ) baseline scan. Idempotent once
-     * started. If the scan or runtime start fails, the host stays not-started, queries remain
-     * UNAVAILABLE, and the failure is recorded in {@code stats()} / {@link #lastFailure()}.
+     * Starts the host: first tries the configured fast snapshot (hot {@code .sbsnap}, then gzip
+     * {@code .sbsnap.gz}) and, only when neither is usable (or a takeover oracle is active), performs
+     * the initial full world scan (through registered takeover oracles, else the world default) into
+     * a fresh {@link BinaryStarMap}, builds the {@link SealEngine} ({@code rebuildIndexFromMap}) and
+     * starts the {@link StarbeamRuntime} worker at epoch 1. Synchronous: the fallback is the
+     * expensive O(sizeX*sizeY*sizeZ) baseline scan. Idempotent once started. If the scan or runtime
+     * start fails, the host stays not-started, queries remain UNAVAILABLE, and the failure is
+     * recorded in {@code stats()} / {@link #lastFailure()}.
      *
      * @throws IllegalStateException if the host is closed, or the baseline could not be installed
      * @throws RuntimeException          if the world/oracle read throws during the scan (the host stays
@@ -333,6 +357,9 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                 }
             }
             loadedFromFastSnapshot = fromSnapshot;
+            if (!fromSnapshot) {
+                loadedFromFastSnapshotArchive = false;
+            }
             lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             lastFailure = null;
         } finally {
@@ -341,36 +368,56 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     }
 
     /**
-     * Cold-load attempt used by {@link #start()} before the world/oracle baseline scan. The file is
+     * Cold-load attempt used by {@link #start()} before the world/oracle baseline scan. It first
+     * tries the hot {@code .sbsnap} and, when that is missing/unreadable/mismatched, the gzip archive
+     * next to it ({@code .sbsnap.gz}; read via the same gzip-aware engine API). Each candidate is
      * read and validated against this host's world, origin, domain, policy and island metadata; a
-     * missing file, mismatch, or any read/CRC/structure error simply returns false so the caller
-     * falls back to {@link #rebuildBaselineLocked()}. Nothing is installed on failure.
+     * missing file, mismatch, or any read/CRC/structure error simply falls through. A successful
+     * gzip load best-effort materializes the hot file for the next load. Nothing is installed on
+     * failure, so the caller falls back to {@link #rebuildBaselineLocked()}.
      */
     private boolean tryStartFromFastSnapshotLocked() {
-        Path file = config.fastSnapshotFile();
-        if (file == null) {
+        Path hot = config.fastSnapshotFile();
+        if (hot == null) {
             lastSnapshotNote = "disabled (no fast snapshot path)";
             return false;
         }
+        String hotFailure = tryLoadFastSnapshotCandidateLocked(hot, false);
+        if (hotFailure == null) {
+            return true;
+        }
+        Path archive = compressedSibling(hot);
+        String archiveFailure = tryLoadFastSnapshotCandidateLocked(archive, true);
+        if (archiveFailure == null) {
+            lastSnapshotNote = lastSnapshotNote + " [hot " + hotFailure + "]";
+            return true;
+        }
+        lastSnapshotNote = hotFailure + "; archive " + archiveFailure;
+        return false;
+    }
+
+    /**
+     * Loads one fast snapshot candidate ({@code hot} or gzip archive). Returns null on success (host
+     * state installed and {@link #lastSnapshotNote} set), or a short failure description when
+     * nothing was installed.
+     */
+    private String tryLoadFastSnapshotCandidateLocked(Path file, boolean archive) {
         if (!Files.isRegularFile(file)) {
-            lastSnapshotNote = "missing: " + file;
-            return false;
+            return "missing: " + file;
         }
         long t0 = System.nanoTime();
         try {
             FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(file);
             String mismatch = validateFastSnapshotMeta(header);
             if (mismatch != null) {
-                lastSnapshotNote = "mismatch: " + mismatch + " (" + file + ")";
-                return false;
+                return "mismatch: " + mismatch + " (" + file + ")";
             }
             long bytes = Files.size(file);
             FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(file);
             FastSnapshot.Meta meta = loaded.meta();
             mismatch = validateFastSnapshotMeta(meta);
             if (mismatch != null) {
-                lastSnapshotNote = "mismatch after read: " + mismatch + " (" + file + ")";
-                return false;
+                return "mismatch after read: " + mismatch + " (" + file + ")";
             }
             long epoch0 = Math.max(1L, meta.epoch);
             long rev0 = Math.max(0L, meta.revision);
@@ -383,14 +430,47 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
             started = true;
             lastFailure = null;
             lastBuild = BUILD_FAST_SNAPSHOT;
-            lastSnapshotNote = "loaded: " + file;
-            lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             lastSnapshotLoadBytes = bytes;
-            return true;
+            loadedFromFastSnapshotArchive = archive;
+            if (archive) {
+                String materializeNote;
+                Path hot = config.fastSnapshotFile();
+                try {
+                    if (hot == null) {
+                        materializeNote = "; hot not materialized (no hot path)";
+                    } else {
+                        FastSnapshot.gunzipFile(file, hot);
+                        materializeNote = "; hot materialized: " + hot;
+                    }
+                } catch (Throwable t) {
+                    try {
+                        if (hot != null) {
+                            Files.deleteIfExists(hot.resolveSibling(hot.getFileName().toString() + ".tmp"));
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    materializeNote = "; hot materialize failed: " + t;
+                }
+                lastSnapshotNote = "loaded: " + file + " (gzip)" + materializeNote;
+            } else {
+                lastSnapshotNote = "loaded: " + file;
+            }
+            lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
+            return null;
         } catch (Throwable t) {
-            lastSnapshotNote = "failed: " + t + " (" + file + ")";
-            return false;
+            return "failed: " + t + " (" + file + ")";
         }
+    }
+
+    /** The hot snapshot's sibling gzip archive ({@code <name>.sbsnap.gz}). */
+    private static Path compressedSibling(Path hot) {
+        return hot.resolveSibling(hot.getFileName().toString() + FastSnapshot.COMPRESSED_SUFFIX);
+    }
+
+    /** Configured gzip fast snapshot archive next to {@link PlatformConfig#fastSnapshotFile()}, or null. */
+    public Path fastSnapshotArchiveFile() {
+        Path hot = config.fastSnapshotFile();
+        return hot == null ? null : compressedSibling(hot);
     }
 
     /** Null when the snapshot metadata matches this host; otherwise a short mismatch description. */
@@ -724,6 +804,42 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         if (target == null) {
             throw new IllegalArgumentException("target");
         }
+        ExportOutcome o = exportFastSnapshotInternal(target, null);
+        return new SnapshotWrite(o.hotFile, o.hotBytes, o.millis, o.revision, o.epoch,
+                o.groups, o.blocks, o.aCount);
+    }
+
+    /**
+     * Dual snapshot export: writes the hot {@code .sbsnap} and its gzip archive
+     * ({@code .sbsnap.gz}) from the same published engine/meta under a single worker pause window.
+     * Non-destructive exactly like {@link #exportFastSnapshot(Path)}; both files are staged before
+     * either target is replaced, so a failure (validation, gzip, or commit) restores/keeps the
+     * previous pair intact and never leaves a hot/archive pair from different revisions.
+     *
+     * @param hotTarget raw snapshot target (e.g. {@code domain.sbsnap})
+     * @param archiveTarget gzip archive target (e.g. {@code domain.sbsnap.gz})
+     */
+    public DualSnapshotWrite exportFastSnapshot(Path hotTarget, Path archiveTarget) throws IOException {
+        if (hotTarget == null) {
+            throw new IllegalArgumentException("hotTarget");
+        }
+        if (archiveTarget == null) {
+            throw new IllegalArgumentException("archiveTarget");
+        }
+        if (hotTarget.toAbsolutePath().normalize().equals(archiveTarget.toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("hot and archive targets must differ");
+        }
+        ExportOutcome o = exportFastSnapshotInternal(hotTarget, archiveTarget);
+        return new DualSnapshotWrite(o.hotFile, o.hotBytes, o.archiveFile, o.archiveBytes,
+                o.millis, o.gzipMillis, o.revision, o.epoch, o.groups, o.blocks, o.aCount);
+    }
+
+    /** Alias of the dual {@link #exportFastSnapshot(Path, Path)}. */
+    public DualSnapshotWrite exportFastSnapshotDual(Path hotTarget, Path archiveTarget) throws IOException {
+        return exportFastSnapshot(hotTarget, archiveTarget);
+    }
+
+    private ExportOutcome exportFastSnapshotInternal(Path hotTarget, Path archiveTarget) throws IOException {
         synchronized (snapshotSaveLock) {
             long t0 = System.nanoTime();
             StarbeamRuntime rt;
@@ -763,14 +879,26 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                 lock.unlock();
             }
 
-            Path abs = target.toAbsolutePath();
+            Path abs = hotTarget.toAbsolutePath();
+            Path archiveAbs = archiveTarget == null ? null : archiveTarget.toAbsolutePath();
             Path dir = abs.getParent();
             Path staging = abs.resolveSibling(abs.getFileName().toString() + ".pending");
+            Path archiveStaging = archiveAbs == null ? null
+                    : archiveAbs.resolveSibling(archiveAbs.getFileName().toString() + ".pending");
             try {
                 if (dir != null) {
                     Files.createDirectories(dir);
                 }
+                if (archiveAbs != null && archiveAbs.getParent() != null) {
+                    Files.createDirectories(archiveAbs.getParent());
+                }
                 Files.deleteIfExists(staging);
+                Files.deleteIfExists(staging.resolveSibling(staging.getFileName().toString() + ".tmp"));
+                if (archiveStaging != null) {
+                    Files.deleteIfExists(archiveStaging);
+                    Files.deleteIfExists(archiveStaging.resolveSibling(
+                            archiveStaging.getFileName().toString() + ".tmp"));
+                }
                 IOException last = null;
                 Runnable hook = snapshotSaveHook;
                 boolean hookRan = false;
@@ -792,6 +920,11 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                     synchronized (eng) {
                         eng.exportFastSnapshot(staging, meta);
                     }
+                    long gzipStart = System.nanoTime();
+                    if (archiveStaging != null) {
+                        FastSnapshot.gzipFile(staging, archiveStaging);
+                    }
+                    long gzipMs = archiveStaging == null ? 0L : (System.nanoTime() - gzipStart) / 1_000_000L;
                     if (rt.acceptedRevision() > rt.appliedRevision()) {
                         // An apply that was already past the pause gate may have mutated the engine and
                         // still be about to publish: give its commit a moment before comparing revisions.
@@ -802,21 +935,30 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                     StarbeamRuntime.PublishedState after = rt.published();
                     if (after != null && after.engine() == pub.engine() && after.revision() == pub.revision()
                             && rt.appliedRevision() == pub.revision()) {
-                        moveAtomically(staging, abs);
+                        if (archiveAbs == null) {
+                            moveAtomically(staging, abs);
+                        } else {
+                            commitDual(staging, abs, archiveStaging, archiveAbs);
+                        }
                         long bytes = Files.size(abs);
+                        long archiveBytes = archiveAbs == null ? -1L : Files.size(archiveAbs);
                         long ms = (System.nanoTime() - t0) / 1_000_000L;
                         lock.lock();
                         try {
                             lastSnapshotSaveMillis = ms;
                             lastSnapshotSaveBytes = bytes;
+                            lastSnapshotArchiveBytes = archiveBytes;
+                            lastSnapshotArchiveMillis = gzipMs;
+                            lastSnapshotDual = archiveAbs != null;
                             lastSnapshotSaveRevision = meta.revision;
                             lastSnapshotSaveEpoch = meta.epoch;
-                            lastSnapshotNote = "saved: " + abs;
+                            lastSnapshotNote = archiveAbs == null ? "saved: " + abs
+                                    : "saved dual: " + abs + " + " + archiveAbs;
                         } finally {
                             lock.unlock();
                         }
-                        return new SnapshotWrite(abs, bytes, ms, meta.revision, meta.epoch,
-                                meta.groupCount, meta.blockCount, meta.aCount);
+                        return new ExportOutcome(abs, bytes, archiveAbs, archiveBytes, ms, gzipMs,
+                                meta.revision, meta.epoch, meta.groupCount, meta.blockCount, meta.aCount);
                     }
                     last = new IOException("runtime advanced during snapshot export (captured rev="
                             + pub.revision() + ", applied=" + rt.appliedRevision() + ")");
@@ -844,6 +986,11 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                 try {
                     Files.deleteIfExists(staging);
                     Files.deleteIfExists(staging.resolveSibling(staging.getFileName().toString() + ".tmp"));
+                    if (archiveStaging != null) {
+                        Files.deleteIfExists(archiveStaging);
+                        Files.deleteIfExists(archiveStaging.resolveSibling(
+                                archiveStaging.getFileName().toString() + ".tmp"));
+                    }
                 } catch (Throwable ignored) {
                 }
                 lock.lock();
@@ -875,6 +1022,84 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
             throw new IOException("no fast snapshot file configured for this host");
         }
         return exportFastSnapshot(target);
+    }
+
+    /**
+     * Dual save ({@code hotTarget} + gzip archive) under one pause window; see
+     * {@link #exportFastSnapshot(Path, Path)}.
+     */
+    public DualSnapshotWrite saveFastSnapshotDual(Path hotTarget, Path archiveTarget) throws IOException {
+        return exportFastSnapshot(hotTarget, archiveTarget);
+    }
+
+    /**
+     * Non-destructively saves both configured fast snapshot files ({@link PlatformConfig#fastSnapshotFile()}
+     * and its {@code .gz} sibling) under one pause window.
+     */
+    public DualSnapshotWrite saveFastSnapshotDual() throws IOException {
+        Path hot = config.fastSnapshotFile();
+        if (hot == null) {
+            throw new IOException("no fast snapshot file configured for this host");
+        }
+        return exportFastSnapshot(hot, compressedSibling(hot));
+    }
+
+    /**
+     * Stages hot + gzip files, then commits both. The previous pair is kept via same-directory backup
+     * links/copies until both replacements succeed; if the second move fails the first target is
+     * restored and the backups are retained when restoration itself fails.
+     */
+    private static void commitDual(Path hotStaging, Path hotTarget, Path gzStaging, Path gzTarget)
+            throws IOException {
+        Path hotBackup = hotTarget.resolveSibling(hotTarget.getFileName().toString() + ".bak");
+        Path gzBackup = gzTarget.resolveSibling(gzTarget.getFileName().toString() + ".bak");
+        boolean hotExisted = Files.exists(hotTarget);
+        boolean gzExisted = Files.exists(gzTarget);
+        boolean keepBackups = false;
+        try {
+            if (hotExisted) {
+                backupFile(hotTarget, hotBackup);
+            }
+            if (gzExisted) {
+                backupFile(gzTarget, gzBackup);
+            }
+            moveAtomically(hotStaging, hotTarget);
+            try {
+                moveAtomically(gzStaging, gzTarget);
+            } catch (IOException e) {
+                try {
+                    if (hotExisted) {
+                        moveAtomically(hotBackup, hotTarget);
+                    } else {
+                        Files.deleteIfExists(hotTarget);
+                    }
+                } catch (Throwable rollbackFailure) {
+                    keepBackups = true;
+                    e.addSuppressed(rollbackFailure);
+                }
+                throw e;
+            }
+        } finally {
+            if (!keepBackups) {
+                try {
+                    Files.deleteIfExists(hotBackup);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Files.deleteIfExists(gzBackup);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+    }
+
+    private static void backupFile(Path target, Path backup) throws IOException {
+        Files.deleteIfExists(backup);
+        try {
+            Files.createLink(backup, target);
+        } catch (Throwable linkUnsupported) {
+            Files.copy(target, backup, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     /** Builds the fast snapshot metadata for a published state from this host's config/domain. */
@@ -1580,6 +1805,9 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
                     + " lastBatchRev=" + lastBatchRevision
                     + " lastBuild=" + lastBuild + " lastLoadMs=" + lastLoadMillis
                     + " snapshotSaveMs=" + lastSnapshotSaveMillis + " snapshotBytes=" + lastSnapshotSaveBytes
+                    + " snapshotArchiveBytes=" + lastSnapshotArchiveBytes
+                    + " snapshotGzipMs=" + lastSnapshotArchiveMillis + " snapshotDual=" + lastSnapshotDual
+                    + " snapshotLoadedFromArchive=" + loadedFromFastSnapshotArchive
                     + " snapshotRev=" + lastSnapshotSaveRevision + " snapshotNote=" + lastSnapshotNote
                     + " lastFailure=" + (lastFailure == null ? "-" : lastFailure)
                     + " | " + oracleStatsLocked();
@@ -1673,6 +1901,16 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         }
     }
 
+    /** True when the last fast snapshot cold load came from the gzip {@code .sbsnap.gz} archive. */
+    public boolean loadedFromFastSnapshotArchive() {
+        lock.lock();
+        try {
+            return loadedFromFastSnapshotArchive;
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Outcome of the most recent fast snapshot cold-load attempt (loaded/missing/mismatch/failed/skipped). */
     public String lastSnapshotNote() {
         lock.lock();
@@ -1708,6 +1946,36 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         lock.lock();
         try {
             return lastSnapshotSaveBytes;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Bytes of the gzip archive written by the last dual save, or -1 for a hot-only save. */
+    public long lastSnapshotArchiveBytes() {
+        lock.lock();
+        try {
+            return lastSnapshotArchiveBytes;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Gzip compression milliseconds of the last dual save, or -1. */
+    public long lastSnapshotArchiveMillis() {
+        lock.lock();
+        try {
+            return lastSnapshotArchiveMillis;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** True when the last successful save wrote both the hot snapshot and its gzip archive. */
+    public boolean lastSnapshotDual() {
+        lock.lock();
+        try {
+            return lastSnapshotDual;
         } finally {
             lock.unlock();
         }

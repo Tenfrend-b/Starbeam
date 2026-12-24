@@ -1,6 +1,7 @@
 package dev.starbeam.standalone;
 
 import dev.starbeam.engine.BinaryStarMap;
+import dev.starbeam.engine.FastSnapshot;
 import dev.starbeam.engine.SealEngine;
 import dev.starbeam.engine.runtime.SealQueryResult;
 
@@ -39,11 +40,17 @@ import java.util.stream.Collectors;
  * <pre>
  * java -Xmx5g -cp starbeam-standalone/target/Starbeam-1.1-standalone.jar \
  *      dev.starbeam.standalone.ColdLoadBench \
- *      --cases all --samples 64 \
+ *      --cases all --samples 64 --dual \
  *      --snap-dir starbeam-standalone/target/cold-load-snaps \
  *      --out benchmark-suite/results/v1.1/load-fast/cold-load-bench.csv \
  *      --md benchmark-suite/results/v1.1/load-fast/cold-load-bench.md
  * </pre>
+ *
+ * <p>Without {@code --dual} the bench is the hot-only lifecycle (save .sbsnap, unload, load
+ * .sbsnap). With {@code --dual} each case measures: hot-only save, dual save (raw .sbsnap + gzip
+ * .sbsnap.gz in one freeze), pure unload, cold load from .sbsnap, then unload + delete the hot
+ * file + cold load from .sbsnap.gz; both load paths are validated with the same probes and the gz
+ * path gets the post-load edit + resave + small-shape verify.</p>
  */
 public final class ColdLoadBench {
     private static final int QUEUE_CAPACITY = 64;
@@ -62,11 +69,18 @@ public final class ColdLoadBench {
             "resave_ms", "resave_bytes", "resave_a",
             "sample_checks", "sample_ok", "edit_ms", "edit_toggles", "a_after_edit", "groups_after_edit",
             "verify_ok", "verify_ms", "heap_before_load_mb", "heap_after_load_mb", "max_heap_mb",
+            "mode",
+            "dual_save_ms", "dual_raw_ms", "dual_gzip_ms", "dual_raw_bytes", "dual_gz_bytes", "dual_gz_mb",
+            "dual_gz_ratio", "dual_gunzip_equal",
+            "dual_unload_ms", "dual_gc_ms",
+            "gz_load_ms", "gz_load_meta_ms", "gz_load_engine_ms", "gz_load_runtime_ms",
+            "gz_load_worldsync_ms", "gz_load_closeold_ms", "gz_load_under_3s", "gz_a_loaded", "gz_groups_loaded",
+            "gz_load_revision", "gz_load_epoch", "gz_sample_checks", "gz_sample_ok",
             "passed", "error"
     };
 
     private record Config(List<String> cases, Path snapDir, Path outCsv, Path outMd, int samples,
-                          boolean keepSnapshots, boolean gc) {
+                          boolean keepSnapshots, boolean gc, boolean dual) {
     }
 
     /** One benchmark world. {@code roomSide > 0} means a passable-default world with a room shell. */
@@ -101,14 +115,16 @@ public final class ColdLoadBench {
         long maxHeapMb = rt.maxMemory() / (1024 * 1024);
         String jvmArgs = String.join(" ", ManagementFactory.getRuntimeMXBean().getInputArguments());
         String generated = OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
-        out.println("Starbeam 1.1 standalone COLD-LOAD benchmark (save non-destructive / pure unload / fast load)");
+        out.println("Starbeam 1.1 standalone COLD-LOAD benchmark (save non-destructive / pure unload / fast load)"
+                + " mode=" + (cfg.dual ? "dual(.sbsnap + .sbsnap.gz)" : "hot-only(.sbsnap)"));
         out.println("java=" + System.getProperty("java.version") + " os=" + System.getProperty("os.name")
                 + " arch=" + System.getProperty("os.arch") + " cpus=" + rt.availableProcessors()
                 + " maxHeapMB=" + maxHeapMb + " jvmArgs=[" + jvmArgs + "]");
         out.println("samplesPerKind=" + cfg.samples + " gc=" + cfg.gc + " keepSnapshots=" + cfg.keepSnapshots
                 + " snapDir=" + cfg.snapDir.toAbsolutePath().normalize());
         out.println("generated=" + generated);
-        out.println("limit: cold load (loadFastSnapshot wall time) < 3000 ms for every supported size");
+        out.println("limit: cold load (loadFastSnapshot wall time) < 3000 ms for every supported size"
+                + (cfg.dual ? " (both hot .sbsnap and archive .sbsnap.gz)" : ""));
         out.println();
 
         if (cfg.outCsv != null && cfg.outCsv.getParent() != null) {
@@ -126,12 +142,17 @@ public final class ColdLoadBench {
             row.put("shape", def.shape);
             row.put("domain", def.side + "x" + def.side + "x" + def.side);
             row.put("max_heap_mb", Long.toString(maxHeapMb));
+            row.put("mode", cfg.dual ? "dual" : "hot-only");
             out.println("===== case " + def.name + " | " + def.shape + " | " + def.side + "^3 =====");
             long t0 = System.nanoTime();
             boolean ok = false;
             String error = "";
             try {
-                runCase(def, cfg, out, row);
+                if (cfg.dual) {
+                    runCaseDual(def, cfg, out, row);
+                } else {
+                    runCase(def, cfg, out, row);
+                }
                 ok = true;
             } catch (Throwable t) {
                 error = t.getClass().getSimpleName() + ": " + t.getMessage();
@@ -176,6 +197,7 @@ public final class ColdLoadBench {
         int samples = 64;
         boolean keep = false;
         boolean gc = true;
+        boolean dual = false;
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
             switch (a) {
@@ -196,13 +218,14 @@ public final class ColdLoadBench {
                 case "--samples" -> samples = Integer.parseInt(need(args, ++i, a));
                 case "--keep-snapshots" -> keep = true;
                 case "--no-gc" -> gc = false;
+                case "--dual" -> dual = true;
                 default -> throw new IllegalArgumentException("unknown argument " + a);
             }
         }
         if (samples < 1) {
             throw new IllegalArgumentException("--samples must be >= 1");
         }
-        return new Config(cases, snapDir, outCsv, outMd, samples, keep, gc);
+        return new Config(cases, snapDir, outCsv, outMd, samples, keep, gc, dual);
     }
 
     private static String need(String[] args, int i, String arg) {
@@ -544,6 +567,361 @@ public final class ColdLoadBench {
     }
 
     // ------------------------------------------------------------------
+    // dual-archive case: hot save, dual save (raw+gz), raw load, delete hot, gz load
+    // ------------------------------------------------------------------
+
+    private static void runCaseDual(CaseDef def, Config cfg, PrintStream out, Map<String, String> row)
+            throws Exception {
+        Path raw = cfg.snapDir.toAbsolutePath().normalize().resolve(def.name + ".sbsnap");
+        Path archive = raw.resolveSibling(raw.getFileName().toString() + ".gz");
+        Path gunzipTmp = raw.resolveSibling(raw.getFileName().toString() + ".gunzip.tmp");
+        Files.createDirectories(raw.getParent());
+        deleteQuietly(raw);
+        deleteQuietly(archive);
+        deleteQuietly(gunzipTmp);
+        deleteQuietly(raw.resolveSibling(raw.getFileName().toString() + ".dual.tmp"));
+        deleteQuietly(archive.resolveSibling(archive.getFileName().toString() + ".dual.tmp"));
+        StandaloneService svc = null;
+        try {
+            long w0 = System.nanoTime();
+            VirtualWorld world = def.worldBuilder.get();
+            long worldNs = System.nanoTime() - w0;
+            row.put("world_build_ms", ms(worldNs));
+
+            long b0 = System.nanoTime();
+            svc = StandaloneService.singleRegion(world, QUEUE_CAPACITY, OP_TIMEOUT_MS, 0L);
+            long baselineNs = System.nanoTime() - b0;
+            row.put("baseline_build_ms", ms(baselineNs));
+            row.put("baseline_total_ms", ms(worldNs + baselineNs));
+            StandaloneRegion r = svc.region("r0");
+            if (!r.loaded() || !r.quiescent()) {
+                throw new IllegalStateException("baseline is not loaded/quiescent");
+            }
+            long baseA = r.engine().aCount();
+            int baseGroups = r.engine().activeGroups();
+            if (def.expectedA >= 0 && baseA != def.expectedA) {
+                throw new IllegalStateException("baseline A=" + baseA + " expected " + def.expectedA);
+            }
+            if (baseGroups != def.expectedGroups) {
+                throw new IllegalStateException("baseline groups=" + baseGroups + " expected " + def.expectedGroups);
+            }
+            row.put("a_baseline", Long.toString(baseA));
+            row.put("groups_baseline", Integer.toString(baseGroups));
+            out.println(String.format(Locale.ROOT,
+                    "setup (not counted): world=%s build=%.1f ms, baseline build=%.1f ms | A=%d groups=%d",
+                    def.world, worldNs / 1e6, baselineNs / 1e6, baseA, baseGroups));
+            out.println("  baseline: " + r.lastBuildBreakdownLine());
+
+            long p0 = System.nanoTime();
+            List<Probe> probes = collectProbes(world, r, cfg.samples);
+            long probeNs = System.nanoTime() - p0;
+            int aProbes = 0;
+            for (Probe p : probes) {
+                if (p.a) {
+                    aProbes++;
+                }
+            }
+            if (aProbes == 0) {
+                throw new IllegalStateException("probe collection found no A cells");
+            }
+
+            // -------- (b1) hot-only save, kept for comparison --------
+            SealEngine engBefore = r.engine();
+            long revBefore = r.runtime().appliedRevision();
+            long epochBefore = r.epoch();
+            long save0 = System.nanoTime();
+            StandaloneRegion.FastSaveResult hotSaved = r.saveFastSnapshot(raw);
+            long saveNs = System.nanoTime() - save0;
+            boolean hotOk = r.loaded() && r.engine() == engBefore && r.runtime().appliedRevision() == revBefore
+                    && r.runtime().acceptedRevision() == revBefore && r.epoch() == epochBefore
+                    && r.engine().aCount() == baseA && r.engine().activeGroups() == baseGroups
+                    && r.quiescent() && hotSaved.bytes() == Files.size(raw) && Files.isRegularFile(raw)
+                    && !Files.exists(archive);
+            engBefore = null;
+            if (!hotOk) {
+                throw new IllegalStateException("hot save changed live state, missed bytes, or wrote .gz unexpectedly");
+            }
+            row.put("save_ms", ms(saveNs));
+            row.put("save_bytes", Long.toString(hotSaved.bytes()));
+            row.put("save_mb", String.format(Locale.ROOT, "%.3f", hotSaved.bytes() / (1024.0 * 1024.0)));
+            row.put("save_revision", Long.toString(hotSaved.meta().revision));
+            row.put("save_epoch", Long.toString(hotSaved.meta().epoch));
+            row.put("save_blocks", Long.toString(hotSaved.meta().blockCount));
+            out.println("  " + hotSaved.summary());
+            out.println("  hot-only save non-destructive check OK | probes=" + probes.size() + " (A=" + aProbes
+                    + ") in " + ms(probeNs) + " ms; no .gz written by hot-only save");
+
+            // -------- (b2) dual save: hot raw .sbsnap + gzip .sbsnap.gz in one pause window --------
+            long d0 = System.nanoTime();
+            StandaloneRegion.FastDualSaveResult dual = r.saveFastSnapshotDual(raw);
+            long dualNs = System.nanoTime() - d0;
+            boolean dualOk = r.loaded() && r.runtime().appliedRevision() == revBefore
+                    && r.runtime().acceptedRevision() == revBefore && r.epoch() == epochBefore
+                    && r.engine().aCount() == baseA && r.engine().activeGroups() == baseGroups
+                    && r.quiescent() && Files.size(raw) == dual.rawBytes() && Files.size(archive) == dual.archiveBytes()
+                    && dual.archiveTarget().equals(archive) && dual.rawTarget().equals(raw)
+                    && dual.rawBytes() == hotSaved.bytes();
+            if (!dualOk) {
+                throw new IllegalStateException("dual save changed live state, or raw/archive sizes/paths are wrong: "
+                        + dual.summary());
+            }
+            row.put("dual_save_ms", ms(dualNs));
+            row.put("dual_raw_ms", ms(dual.rawNanos()));
+            row.put("dual_gzip_ms", ms(dual.gzipNanos()));
+            row.put("dual_raw_bytes", Long.toString(dual.rawBytes()));
+            row.put("dual_gz_bytes", Long.toString(dual.archiveBytes()));
+            row.put("dual_gz_mb", String.format(Locale.ROOT, "%.3f", dual.archiveBytes() / (1024.0 * 1024.0)));
+            row.put("dual_gz_ratio", String.format(Locale.ROOT, "%.4f", dual.archiveRatio()));
+            out.println("  " + dual.summary());
+            out.println(String.format(Locale.ROOT,
+                    "  dual save non-destructive check: same engine, revision=%d, A=%d, still loaded+quiescent | raw %d B, gz %d B (%.3f of raw), dualMs=%.3f (raw export=%.3f gzip=%.3f commit=%.3f)",
+                    revBefore, baseA, dual.rawBytes(), dual.archiveBytes(), dual.archiveRatio(), dualNs / 1e6,
+                    dual.rawNanos() / 1e6, dual.gzipNanos() / 1e6, dual.commitNanos() / 1e6));
+
+            // The gz archive is not just loadable: gunzip(gz) is byte-identical to the hot raw file.
+            FastSnapshot.gunzipFile(archive, gunzipTmp);
+            boolean gunzipEqual = Files.mismatch(raw, gunzipTmp) == -1L;
+            deleteQuietly(gunzipTmp);
+            row.put("dual_gunzip_equal", gunzipEqual ? "1" : "0");
+            if (!gunzipEqual) {
+                throw new IllegalStateException("gunzip(.sbsnap.gz) did not reproduce the hot .sbsnap bytes");
+            }
+            out.println("  dual archive check: gunzip(.sbsnap.gz) == hot .sbsnap byte-for-byte");
+
+            // -------- (c) pure unload before the hot cold load --------
+            long u0 = System.nanoTime();
+            StandaloneRegion.UnloadResult unloaded = r.unload();
+            long unloadNs = System.nanoTime() - u0;
+            if (r.loaded() || r.runtime() != null || r.engine() != null || r.map() != null || !unloaded.wasLoaded()) {
+                throw new IllegalStateException("unload() did not release runtime/engine/map");
+            }
+            row.put("unload_ms", ms(unloadNs));
+            out.println("  " + unloaded.summary());
+            long g0 = System.nanoTime();
+            if (cfg.gc) {
+                System.gc();
+                System.runFinalization();
+                Thread.sleep(30L);
+                System.gc();
+                Thread.sleep(30L);
+            }
+            long gcNs = System.nanoTime() - g0;
+            row.put("gc_ms", ms(gcNs));
+            row.put("heap_before_load_mb", Long.toString(usedHeapMb()));
+
+            // -------- (d1) cold load from the hot raw .sbsnap --------
+            long l0 = System.nanoTime();
+            StandaloneRegion.FastLoadResult loadedRaw = r.loadFastSnapshot(raw);
+            long rawLoadNs = System.nanoTime() - l0;
+            boolean rawUnder3s = rawLoadNs < LIMIT_NANOS;
+            row.put("load_ms", String.format(Locale.ROOT, "%.3f", loadedRaw.ms()));
+            row.put("load_meta_ms", ms(loadedRaw.metaNanos()));
+            row.put("load_engine_ms", ms(loadedRaw.engineNanos()));
+            row.put("load_runtime_ms", ms(loadedRaw.runtimeNanos()));
+            row.put("load_worldsync_ms", ms(loadedRaw.worldSyncNanos()));
+            row.put("load_closeold_ms", ms(loadedRaw.closeOldNanos()));
+            row.put("load_under_3s", rawUnder3s ? "1" : "0");
+            row.put("heap_after_load_mb", Long.toString(usedHeapMb()));
+            out.println("  " + loadedRaw.summary());
+            out.println(String.format(Locale.ROOT,
+                    "  hot .sbsnap cold load wall=%.3f ms -> %s (<3000 ms) | phases meta=%.3f engine=%.3f runtime=%.3f worldSync=%.3f closeOld=%.3f ms",
+                    rawLoadNs / 1e6, rawUnder3s ? "UNDER 3s" : "OVER 3s", loadedRaw.metaNanos() / 1e6,
+                    loadedRaw.engineNanos() / 1e6, loadedRaw.runtimeNanos() / 1e6,
+                    loadedRaw.worldSyncNanos() / 1e6, loadedRaw.closeOldNanos() / 1e6));
+            if (!r.loaded() || !r.quiescent() || r.engine().aCount() != baseA
+                    || r.engine().activeGroups() != baseGroups || loadedRaw.aCount() != baseA
+                    || loadedRaw.groups() != baseGroups
+                    || r.runtime().appliedRevision() != dual.meta().revision
+                    || loadedRaw.revision() != dual.meta().revision || r.epoch() < dual.meta().epoch) {
+                throw new IllegalStateException("hot load state mismatch: A=" + r.engine().aCount()
+                        + " groups=" + r.engine().activeGroups() + " rev=" + r.runtime().appliedRevision()
+                        + " expected rev=" + dual.meta().revision);
+            }
+            row.put("a_loaded", Long.toString(r.engine().aCount()));
+            row.put("groups_loaded", Integer.toString(r.engine().activeGroups()));
+            row.put("load_revision", Long.toString(r.runtime().appliedRevision()));
+            row.put("load_epoch", Long.toString(r.epoch()));
+            row.put("snapshot_epoch", Long.toString(dual.meta().epoch));
+            int rawChecks = 0;
+            for (Probe p : probes) {
+                verifyProbe(svc, r, p);
+                rawChecks++;
+            }
+            row.put("sample_checks", Integer.toString(rawChecks));
+            row.put("sample_ok", "1");
+            out.println("  hot load restored: A=" + r.engine().aCount() + " groups=" + r.engine().activeGroups()
+                    + " revision=" + r.runtime().appliedRevision() + " epoch=" + r.epoch()
+                    + " | sampled queries OK: " + rawChecks + " (A=" + aProbes + ")");
+
+            // -------- unload, delete the hot file, then (d2) cold load from the .sbsnap.gz archive --------
+            long u2 = System.nanoTime();
+            StandaloneRegion.UnloadResult unloaded2 = r.unload();
+            long unload2Ns = System.nanoTime() - u2;
+            if (r.loaded() || r.runtime() != null || r.engine() != null || r.map() != null || !unloaded2.wasLoaded()) {
+                throw new IllegalStateException("second unload() did not release runtime/engine/map");
+            }
+            row.put("dual_unload_ms", ms(unload2Ns));
+            row.put("dual_gc_ms", "");
+            Files.delete(raw);
+            if (Files.exists(raw) || !Files.isRegularFile(archive)) {
+                throw new IllegalStateException("hot .sbsnap should be deleted while .sbsnap.gz remains");
+            }
+            out.println("  " + unloaded2.summary() + " | deleted hot .sbsnap (" + raw.getFileName()
+                    + "), loading archive " + archive.getFileName());
+            long gg0 = System.nanoTime();
+            if (cfg.gc) {
+                System.gc();
+                System.runFinalization();
+                Thread.sleep(30L);
+                System.gc();
+                Thread.sleep(30L);
+            }
+            long gzGcNs = System.nanoTime() - gg0;
+            row.put("dual_gc_ms", ms(gzGcNs));
+            long gl0 = System.nanoTime();
+            StandaloneRegion.FastLoadResult loadedGz = r.loadFastSnapshot(archive);
+            long gzLoadNs = System.nanoTime() - gl0;
+            boolean gzUnder3s = gzLoadNs < LIMIT_NANOS;
+            row.put("gz_load_ms", String.format(Locale.ROOT, "%.3f", loadedGz.ms()));
+            row.put("gz_load_meta_ms", ms(loadedGz.metaNanos()));
+            row.put("gz_load_engine_ms", ms(loadedGz.engineNanos()));
+            row.put("gz_load_runtime_ms", ms(loadedGz.runtimeNanos()));
+            row.put("gz_load_worldsync_ms", ms(loadedGz.worldSyncNanos()));
+            row.put("gz_load_closeold_ms", ms(loadedGz.closeOldNanos()));
+            row.put("gz_load_under_3s", gzUnder3s ? "1" : "0");
+            out.println("  " + loadedGz.summary());
+            out.println(String.format(Locale.ROOT,
+                    "  .sbsnap.gz cold load wall=%.3f ms -> %s (<3000 ms) | phases meta=%.3f engine=%.3f runtime=%.3f worldSync=%.3f closeOld=%.3f ms",
+                    gzLoadNs / 1e6, gzUnder3s ? "UNDER 3s" : "OVER 3s", loadedGz.metaNanos() / 1e6,
+                    loadedGz.engineNanos() / 1e6, loadedGz.runtimeNanos() / 1e6,
+                    loadedGz.worldSyncNanos() / 1e6, loadedGz.closeOldNanos() / 1e6));
+            if (!r.loaded() || !r.quiescent() || r.engine().aCount() != baseA
+                    || r.engine().activeGroups() != baseGroups || loadedGz.aCount() != baseA
+                    || loadedGz.groups() != baseGroups
+                    || r.runtime().appliedRevision() != dual.meta().revision
+                    || loadedGz.revision() != dual.meta().revision || r.epoch() < dual.meta().epoch
+                    || !loadedGz.source().equals(archive)) {
+                throw new IllegalStateException("gz load state mismatch: A=" + r.engine().aCount()
+                        + " groups=" + r.engine().activeGroups() + " rev=" + r.runtime().appliedRevision()
+                        + " expected rev=" + dual.meta().revision + " source=" + loadedGz.source());
+            }
+            row.put("gz_a_loaded", Long.toString(r.engine().aCount()));
+            row.put("gz_groups_loaded", Integer.toString(r.engine().activeGroups()));
+            row.put("gz_load_revision", Long.toString(r.runtime().appliedRevision()));
+            row.put("gz_load_epoch", Long.toString(r.epoch()));
+            int gzChecks = 0;
+            for (Probe p : probes) {
+                verifyProbe(svc, r, p);
+                gzChecks++;
+            }
+            row.put("gz_sample_checks", Integer.toString(gzChecks));
+            row.put("gz_sample_ok", "1");
+            out.println("  gz load restored: A=" + r.engine().aCount() + " groups=" + r.engine().activeGroups()
+                    + " revision=" + r.runtime().appliedRevision() + " epoch=" + r.epoch()
+                    + " | sampled queries OK: " + gzChecks + " (A=" + aProbes + ")");
+
+            // -------- (e) one edit after the gz cold load, then save again (hot) and small-shape verify --------
+            Probe target = null;
+            for (Probe p : probes) {
+                if (p.a) {
+                    target = p;
+                    break;
+                }
+            }
+            if (target == null) {
+                throw new IllegalStateException("no A probe available as edit target");
+            }
+            long editLocal = BinaryStarMap.pack(target.x, target.y, target.z);
+            long e0 = System.nanoTime();
+            StandaloneService.DirectReport edit = svc.applyDirect(
+                    List.of(new BlockEdit(target.x, target.y, target.z, true)));
+            long editNs = System.nanoTime() - e0;
+            if (!edit.accepted() || edit.toggles != 1) {
+                String detail = edit.regions.isEmpty() ? "no region result"
+                        : "status=" + edit.regions.get(0).status + " cause=" + edit.regions.get(0).cause;
+                throw new IllegalStateException("post-load edit rejected or wrong toggles: accepted=" + edit.accepted()
+                        + " toggles=" + edit.toggles + " " + detail);
+            }
+            if (!r.awaitQuiescent(10_000L)) {
+                throw new IllegalStateException("post-load edit did not reach quiescence");
+            }
+            long aAfterEdit = r.engine().aCount();
+            int groupsAfterEdit = r.engine().activeGroups();
+            if (aAfterEdit != baseA - 1 || r.engine().isA(editLocal)) {
+                throw new IllegalStateException("post-load edit A=" + aAfterEdit + " expected " + (baseA - 1)
+                        + " targetStillA=" + r.engine().isA(editLocal));
+            }
+            SealQueryResult qr = svc.queryAt(target.x, target.y, target.z);
+            if (!(qr instanceof SealQueryResult.Current qc) || qc.a() || !qc.barrier()) {
+                throw new IllegalStateException("post-load edit query mismatch: " + qr);
+            }
+            row.put("edit_ms", ms(editNs));
+            row.put("edit_toggles", Integer.toString(edit.toggles));
+            row.put("a_after_edit", Long.toString(aAfterEdit));
+            row.put("groups_after_edit", Integer.toString(groupsAfterEdit));
+            out.println(String.format(Locale.ROOT,
+                    "  post-gz-load edit: (%d,%d,%d) A->barrier accepted toggles=%d editMs=%.3f | A %d -> %d groups=%d | query a=false barrier=true",
+                    target.x, target.y, target.z, edit.toggles, editNs / 1e6, baseA, aAfterEdit, groupsAfterEdit));
+
+            long rs0 = System.nanoTime();
+            StandaloneRegion.FastSaveResult resaved = r.saveFastSnapshot(raw);
+            long resaveNs = System.nanoTime() - rs0;
+            if (!r.loaded() || !r.quiescent() || r.engine().aCount() != aAfterEdit
+                    || resaved.meta().aCount != aAfterEdit || resaved.bytes() <= 0
+                    || resaved.meta().revision != r.runtime().appliedRevision() || !Files.isRegularFile(raw)) {
+                throw new IllegalStateException("re-save after gz load+edit failed its non-destructive check: "
+                        + resaved.summary());
+            }
+            row.put("resave_ms", ms(resaveNs));
+            row.put("resave_bytes", Long.toString(resaved.bytes()));
+            row.put("resave_a", Long.toString(resaved.meta().aCount));
+            out.println("  " + resaved.summary());
+
+            if (baseA <= SMALL_A_FOR_VERIFY) {
+                long v0 = System.nanoTime();
+                StandaloneRegion.VerifyResult v = r.verify();
+                long vNs = System.nanoTime() - v0;
+                row.put("verify_ok", v.ok() && v.oraclePartitionEqual() ? "1" : "0");
+                row.put("verify_ms", ms(vNs));
+                if (!v.ok() || !v.oraclePartitionEqual()) {
+                    throw new IllegalStateException("verify after gz load+edit failed: " + v);
+                }
+                out.println("  verify after gz load+edit: OK (oracle equal) in " + ms(vNs) + " ms");
+            } else {
+                row.put("verify_ok", "skipped");
+                row.put("verify_ms", "-");
+            }
+            if (!rawUnder3s || !gzUnder3s) {
+                throw new IllegalStateException("cold load limit exceeded: hot="
+                        + String.format(Locale.ROOT, "%.1f", loadedRaw.ms()) + " ms, gz="
+                        + String.format(Locale.ROOT, "%.1f", loadedGz.ms()) + " ms (limit 3000 ms)");
+            }
+        } finally {
+            if (svc != null) {
+                try {
+                    svc.close();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (!cfg.keepSnapshots) {
+                deleteQuietly(raw);
+                deleteQuietly(archive);
+                deleteQuietly(gunzipTmp);
+                deleteQuietly(raw.resolveSibling(raw.getFileName().toString() + ".tmp"));
+                deleteQuietly(raw.resolveSibling(raw.getFileName().toString() + ".dual.tmp"));
+                deleteQuietly(archive.resolveSibling(archive.getFileName().toString() + ".dual.tmp"));
+            }
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------
     // probes: classification, group, query captured from the baseline engine
     // ------------------------------------------------------------------
 
@@ -702,7 +1080,8 @@ public final class ColdLoadBench {
     private static void writeMd(Path path, List<Map<String, String>> rows, String generated, long maxHeapMb,
                                 String jvmArgs, Config cfg) throws IOException {
         StringBuilder md = new StringBuilder();
-        md.append("# Cold-load benchmark (save non-destructive / pure unload / fast load)\n\n");
+        md.append("# Cold-load benchmark (save non-destructive / pure unload / fast load) — ")
+                .append(cfg.dual ? "dual archive mode (.sbsnap + .sbsnap.gz)" : "hot-only mode (.sbsnap)").append("\n\n");
         md.append("- generated: `").append(generated).append("`\n");
         md.append("- java: `").append(System.getProperty("java.version")).append("` on ")
                 .append(System.getProperty("os.name")).append(" (").append(System.getProperty("os.arch"))
@@ -712,29 +1091,65 @@ public final class ColdLoadBench {
         md.append("- samples per category: ").append(cfg.samples).append("; GC before load: ").append(cfg.gc)
                 .append("\n");
         md.append("- cold-load time = wall time of `StandaloneRegion.loadFastSnapshot` (meta validation + CRC/full read/install + runtime start + world sync + old-runtime close). World/baseline construction is excluded.\n");
-        md.append("- save time = wall time of `StandaloneRegion.saveFastSnapshot` while the worker is frozen (non-destructive: same engine/revision/epoch, still loaded+quiescent).\n");
+        md.append("- hot save time = wall time of `StandaloneRegion.saveFastSnapshot` while the worker is frozen (non-destructive: same engine/revision/epoch, still loaded+quiescent).\n");
+        if (cfg.dual) {
+            md.append("- dual save time = wall time of `StandaloneRegion.saveFastSnapshotDual`: one worker-freeze window writes the hot raw `.sbsnap` (engine export) and its gzip archive `.sbsnap.gz` (`FastSnapshot.gzipFile`), staged and committed as a pair by rollback-safe rename. CSV also has the raw-export / gzip / commit split (`dual_raw_ms` / `dual_gzip_ms`).\n");
+            md.append("- dual mode sequence per case: hot-only save (compat) → dual save (raw+gz) → pure unload → cold load hot `.sbsnap` → pure unload → **delete hot `.sbsnap`** → cold load `.sbsnap.gz`. The archive can also be expanded byte-identically with `FastSnapshot.gunzipFile` (checked: `dual_gunzip_equal=1`).\n");
+            md.append("- both hot and gz loads are validated with the same probes/A/groups/revision checks; the post-load edit, re-save and (small-shape) `verify()` run after the gz cold load. **PASS** requires BOTH hot and gz cold loads < 3000 ms plus all checks.\n");
+        }
         md.append("- unload time = wall time of pure `StandaloneRegion.unload()` (close runtime, release engine/map; no save, no disk write).\n");
-        md.append("- `<3s` compares the cold-load wall time with 3000 ms; **PASS** also requires A/groups/revision match, sampled query checks and one post-load edit.\n\n");
-        md.append("| Case | Domain | Shape | A | Groups | Save ms | Save MB | Unload ms | Load ms | meta / engine / worldSync ms | <3s | Samples | Edit | Re-save ms | Result |\n");
-        md.append("|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|:---:|:---:|---:|---|\n");
-        for (Map<String, String> r : rows) {
-            md.append("| ").append(r.getOrDefault("case", "")).append(" | ")
-                    .append(r.getOrDefault("domain", "")).append(" | ")
-                    .append(r.getOrDefault("shape", "")).append(" | ")
-                    .append(r.getOrDefault("a_baseline", "")).append(" | ")
-                    .append(r.getOrDefault("groups_baseline", "")).append(" | ")
-                    .append(r.getOrDefault("save_ms", "")).append(" | ")
-                    .append(r.getOrDefault("save_mb", "")).append(" | ")
-                    .append(r.getOrDefault("unload_ms", "")).append(" | ")
-                    .append(r.getOrDefault("load_ms", "")).append(" | ")
-                    .append(r.getOrDefault("load_meta_ms", "")).append(" / ")
-                    .append(r.getOrDefault("load_engine_ms", "")).append(" / ")
-                    .append(r.getOrDefault("load_worldsync_ms", "")).append(" | ")
-                    .append("1".equals(r.get("load_under_3s")) ? "YES" : "NO").append(" | ")
-                    .append(r.getOrDefault("sample_checks", "")).append(" | ")
-                    .append("1".equals(r.get("edit_toggles")) ? "OK" : "-").append(" | ")
-                    .append(r.getOrDefault("resave_ms", "")).append(" | ")
-                    .append("1".equals(r.get("passed")) ? "PASS" : "FAIL").append(" |\n");
+        if (!cfg.dual) {
+            md.append("- `<3s` compares the cold-load wall time with 3000 ms; **PASS** also requires A/groups/revision match, sampled query checks and one post-load edit.\n\n");
+            md.append("| Case | Domain | Shape | A | Groups | Save ms | Save MB | Unload ms | Load ms | meta / engine / worldSync ms | <3s | Samples | Edit | Re-save ms | Result |\n");
+            md.append("|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|:---:|:---:|---:|---|\n");
+            for (Map<String, String> r : rows) {
+                md.append("| ").append(r.getOrDefault("case", "")).append(" | ")
+                        .append(r.getOrDefault("domain", "")).append(" | ")
+                        .append(r.getOrDefault("shape", "")).append(" | ")
+                        .append(r.getOrDefault("a_baseline", "")).append(" | ")
+                        .append(r.getOrDefault("groups_baseline", "")).append(" | ")
+                        .append(r.getOrDefault("save_ms", "")).append(" | ")
+                        .append(r.getOrDefault("save_mb", "")).append(" | ")
+                        .append(r.getOrDefault("unload_ms", "")).append(" | ")
+                        .append(r.getOrDefault("load_ms", "")).append(" | ")
+                        .append(r.getOrDefault("load_meta_ms", "")).append(" / ")
+                        .append(r.getOrDefault("load_engine_ms", "")).append(" / ")
+                        .append(r.getOrDefault("load_worldsync_ms", "")).append(" | ")
+                        .append("1".equals(r.get("load_under_3s")) ? "YES" : "NO").append(" | ")
+                        .append(r.getOrDefault("sample_checks", "")).append(" | ")
+                        .append("1".equals(r.get("edit_toggles")) ? "OK" : "-").append(" | ")
+                        .append(r.getOrDefault("resave_ms", "")).append(" | ")
+                        .append("1".equals(r.get("passed")) ? "PASS" : "FAIL").append(" |\n");
+            }
+        } else {
+            md.append("\n");
+            md.append("| Case | Domain | Shape | A | Groups | Hot save ms | Dual save ms | Hot MB | GZ MB | GZ/raw | Unload ms | Hot load ms | GZ load ms | GZ meta / engine / sync ms | Hot <3s | GZ <3s | Samples hot/gz | Edit | Re-save ms | Result |\n");
+            md.append("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|:---:|:---:|:---:|---:|---|\n");
+            for (Map<String, String> r : rows) {
+                md.append("| ").append(r.getOrDefault("case", "")).append(" | ")
+                        .append(r.getOrDefault("domain", "")).append(" | ")
+                        .append(r.getOrDefault("shape", "")).append(" | ")
+                        .append(r.getOrDefault("a_baseline", "")).append(" | ")
+                        .append(r.getOrDefault("groups_baseline", "")).append(" | ")
+                        .append(r.getOrDefault("save_ms", "")).append(" | ")
+                        .append(r.getOrDefault("dual_save_ms", "")).append(" | ")
+                        .append(r.getOrDefault("save_mb", "")).append(" | ")
+                        .append(r.getOrDefault("dual_gz_mb", "")).append(" | ")
+                        .append(r.getOrDefault("dual_gz_ratio", "")).append(" | ")
+                        .append(r.getOrDefault("unload_ms", "")).append(" | ")
+                        .append(r.getOrDefault("load_ms", "")).append(" | ")
+                        .append(r.getOrDefault("gz_load_ms", "")).append(" | ")
+                        .append(r.getOrDefault("gz_load_meta_ms", "")).append(" / ")
+                        .append(r.getOrDefault("gz_load_engine_ms", "")).append(" / ")
+                        .append(r.getOrDefault("gz_load_worldsync_ms", "")).append(" | ")
+                        .append("1".equals(r.get("load_under_3s")) ? "YES" : "NO").append(" | ")
+                        .append("1".equals(r.get("gz_load_under_3s")) ? "YES" : "NO").append(" | ")
+                        .append(r.getOrDefault("sample_checks", "")).append(" / ")
+                        .append(r.getOrDefault("gz_sample_checks", "")).append(" | ")
+                        .append("1".equals(r.get("edit_toggles")) ? "OK" : "-").append(" | ")
+                        .append(r.getOrDefault("resave_ms", "")).append(" | ")
+                        .append("1".equals(r.get("passed")) ? "PASS" : "FAIL").append(" |\n");
+            }
         }
         md.append("\n");
         for (Map<String, String> r : rows) {

@@ -1,6 +1,15 @@
 package dev.starbeam.engine;
 
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.charset.StandardCharsets;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Self-contained fast snapshot: raw StarMap pages plus the complete A/group/block layout in one
@@ -29,6 +38,8 @@ public final class FastSnapshot {
     public static final int MIXED_WORDS = 64;
     public static final int MIXED_BYTES = 512;
     public static final int MIN_PAGE_A_FOR_DENSE = 24;
+    /** Compressed archive extension: raw .sbsnap + .sbsnap.gz dual form. */
+    public static final String COMPRESSED_SUFFIX = ".gz";
     /** Last load phase timings: [read, crc+parse header, map install, engine fill]. Diagnostics. */
     public static volatile long[] lastLoadPhaseNanos = new long[5];
 
@@ -80,5 +91,66 @@ public final class FastSnapshot {
     }
 
     public record Loaded(SealEngine engine, Meta meta) {
+    }
+
+    /** Opens a raw or gzip-compressed snapshot as a stream (gzip is detected by its magic). */
+    public static InputStream open(Path source) throws IOException {
+        BufferedInputStream in = new BufferedInputStream(Files.newInputStream(source), 1 << 16);
+        in.mark(2);
+        int b0 = in.read();
+        int b1 = in.read();
+        in.reset();
+        if (b0 == 0x1f && b1 == 0x8b) {
+            return new GZIPInputStream(in, 1 << 16);
+        }
+        return in;
+    }
+
+    /**
+     * Gzip-compresses a raw snapshot into an archive (atomic temp + rename). The archive can be
+     * read directly by {@link SealEngine#readFastSnapshot(Path)} or expanded back to raw by
+     * {@link #gunzipFile(Path, Path)}.
+     */
+    public static void gzipFile(Path raw, Path archive) throws IOException {
+        Path abs = archive.toAbsolutePath();
+        if (abs.getParent() != null) {
+            Files.createDirectories(abs.getParent());
+        }
+        Path tmp = abs.resolveSibling(abs.getFileName().toString() + ".tmp");
+        try (InputStream in = new BufferedInputStream(Files.newInputStream(raw), 1 << 16);
+             OutputStream os = new GZIPOutputStream(Files.newOutputStream(tmp), 1 << 16)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+            }
+        }
+        try {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** Expands a gzip-compressed snapshot back to a raw snapshot (atomic temp + rename). */
+    public static void gunzipFile(Path archive, Path raw) throws IOException {
+        Path abs = raw.toAbsolutePath();
+        if (abs.getParent() != null) {
+            Files.createDirectories(abs.getParent());
+        }
+        Path tmp = abs.resolveSibling(abs.getFileName().toString() + ".tmp");
+        try (InputStream in = new GZIPInputStream(new BufferedInputStream(Files.newInputStream(archive), 1 << 16), 1 << 16);
+             OutputStream os = Files.newOutputStream(tmp)) {
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                os.write(buf, 0, n);
+            }
+        }
+        try {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(tmp, abs, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 }

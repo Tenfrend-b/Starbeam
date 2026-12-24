@@ -3,21 +3,24 @@
 # 1. build the standalone shaded jar (contains the engine + ColdLoadBench)
 mvn -q -pl starbeam-standalone -am -DskipTests package
 
-# 2. full cold-load benchmark: 10 cases, 64 probes per kind + group representatives, -Xmx5g
+# 2. full DUAL-ARCHIVE cold-load benchmark: 10 cases, 64 probes per kind + group representatives, -Xmx5g
+#    per case: hot-only save -> dual save (raw .sbsnap + gzip .sbsnap.gz) -> pure unload ->
+#    cold load hot .sbsnap -> unload -> DELETE hot .sbsnap -> cold load .sbsnap.gz
 java -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Xmx5g ^
      -cp starbeam-standalone\target\Starbeam-1.1-standalone.jar ^
      dev.starbeam.standalone.ColdLoadBench ^
-     --cases all --samples 64 ^
+     --cases all --samples 64 --dual ^
      --snap-dir starbeam-standalone\target\cold-load-snaps ^
      --out benchmark-suite\results\v1.1\load-fast\cold-load-bench.csv ^
      --md benchmark-suite\results\v1.1\load-fast\cold-load-bench.md ^
      > benchmark-suite\results\v1.1\load-fast\cold-load-bench.log 2>&1
 
-# Equivalent Windows PowerShell runner (UTF-8 log, same options):
-powershell -NoProfile -ExecutionPolicy Bypass -File benchmark-suite/results/v1.1/load-fast/run-cold-load.ps1
+# Hot-only mode (earlier run, archived as cold-load-bench-hotonly.*): drop --dual.
+# Equivalent Windows PowerShell runner (UTF-8 log, same options; add -Dual for the dual mode):
+powershell -NoProfile -ExecutionPolicy Bypass -File benchmark-suite/results/v1.1/load-fast/run-cold-load.ps1 -Dual
 # Optional overrides for a quick smoke run: -Cases 16cube,32cube -Samples 8 -Xmx -Xmx1g -OutDir starbeam-standalone\target\cold-load-smoke
 
 # 3. focused tests for the standalone lifecycle + existing focused tests (no full reactor)
 mvn -q -pl starbeam-standalone -am ^
-    "-Dtest=StandaloneFastSnapshotTest,VirtualWorldMapSyncTest,StandaloneCoreTest,HeadlessBridgeTest,R512TorusTest,R512TripleTorusTest,GeometryCatalogTest" ^
+    "-Dtest=StandaloneFastSnapshotTest,StandaloneDualSnapshotTest,VirtualWorldMapSyncTest,StandaloneCoreTest,HeadlessBridgeTest,R512TorusTest,R512TripleTorusTest,GeometryCatalogTest" ^
     "-Dsurefire.failIfNoSpecifiedTests=false" test

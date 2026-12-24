@@ -42,8 +42,10 @@ import java.util.Map;
  * <ul>
  *   <li>implements {@link StarbeamPlatformAPI} in <b>region-local coordinates</b> (delegating to the
  *       host) so it can be published per region with {@link #api()};</li>
- *   <li>non-destructive fast snapshot save ({@link #saveFastSnapshot()} / {@link #fastSnapshotFile()},
- *       {@code .sbsnap}; tried first by {@link #loadInternal()}) and legacy archive/SBM persistence
+ *   <li>non-destructive fast snapshot saves ({@link #saveFastSnapshot()} hot-only /
+ *       {@link #saveFastSnapshotDual()} hot + gzip {@code .sbsnap.gz}; {@link #fastSnapshotFile()},
+ *       {@link #fastSnapshotArchiveFile()}; the hot file then the gzip archive are tried first by
+ *       {@link #loadInternal()}) and legacy archive/SBM persistence
  *       ({@link #saveArchive()}, {@link #checkArchive()}, {@link #loadArchive()}, {@link #saveSbm()},
  *       {@link #verifySbm()}, {@link #loadSbm()}, {@link #sbmInfo()}) under the service data directory;</li>
  *   <li>verify/audit ({@link #audit()}, {@link #auditDeep()}), glass-house audit and visualization
@@ -71,8 +73,12 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
     private SealEngine.BatchResult lastResult;
     private long lastBatchAtMillis;
     private boolean loadedFromFastSnapshot;
+    private boolean loadedFromFastSnapshotArchive;
     private long lastFastSnapshotSaveMillis = -1L;
     private long lastFastSnapshotSaveBytes = -1L;
+    private long lastFastSnapshotArchiveBytes = -1L;
+    private long lastFastSnapshotArchiveMillis = -1L;
+    private boolean lastFastSnapshotDual;
     private long lastFastSnapshotSaveRevision = -1L;
     private long lastFastSnapshotSaveEpoch = -1L;
 
@@ -146,6 +152,16 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         return loadedFromFastSnapshot;
     }
 
+    /** True when the last load came from the gzip {@code .sbsnap.gz} archive (hot missing/failed). */
+    public boolean loadedFromFastSnapshotArchive() {
+        return loadedFromFastSnapshotArchive;
+    }
+
+    /** True when the most recent fast snapshot save wrote the hot + gzip pair. */
+    public boolean lastFastSnapshotDual() {
+        return lastFastSnapshotDual;
+    }
+
     /** Elapsed milliseconds of the last successful {@link #saveFastSnapshot()}, or -1. */
     public long lastFastSnapshotSaveMillis() {
         return lastFastSnapshotSaveMillis;
@@ -154,6 +170,16 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
     /** Bytes written by the last successful {@link #saveFastSnapshot()}, or -1. */
     public long lastFastSnapshotSaveBytes() {
         return lastFastSnapshotSaveBytes;
+    }
+
+    /** Bytes of the gzip archive written by the last dual save, or -1. */
+    public long lastFastSnapshotArchiveBytes() {
+        return lastFastSnapshotArchiveBytes;
+    }
+
+    /** Gzip compression milliseconds of the last dual save, or -1. */
+    public long lastFastSnapshotArchiveMillis() {
+        return lastFastSnapshotArchiveMillis;
     }
 
     /** Published revision captured by the last successful {@link #saveFastSnapshot()}, or -1. */
@@ -240,6 +266,7 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
             this.lastError = null;
             this.lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             this.loadedFromFastSnapshot = candidate.loadedFromFastSnapshot();
+            this.loadedFromFastSnapshotArchive = candidate.loadedFromFastSnapshotArchive();
             this.lastBuild = candidate.lastBuild();
             return true;
         } catch (Throwable t) {
@@ -284,6 +311,7 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         loaded = false;
         lastBuild = "-";
         loadedFromFastSnapshot = false;
+        loadedFromFastSnapshotArchive = false;
         if (worldFromFactory) {
             world = null;
         }
@@ -732,6 +760,15 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
         return service.fastSnapshotFile(spec.id());
     }
 
+    /**
+     * Path of this region's gzip fast snapshot archive ({@code
+     * <dataDir>/regions/<id>/starmap/domain.sbsnap.gz}), same directory/name as
+     * {@link #fastSnapshotFile()} plus {@code .gz}.
+     */
+    public Path fastSnapshotArchiveFile() {
+        return service.fastSnapshotArchiveFile(spec.id());
+    }
+
     private static byte[] sha256(String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
@@ -823,6 +860,9 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
             PlatformHost.SnapshotWrite w = h.exportFastSnapshot(fastSnapshotFile());
             this.lastFastSnapshotSaveMillis = w.millis();
             this.lastFastSnapshotSaveBytes = w.bytes();
+            this.lastFastSnapshotArchiveBytes = -1L;
+            this.lastFastSnapshotArchiveMillis = -1L;
+            this.lastFastSnapshotDual = false;
             this.lastFastSnapshotSaveRevision = w.revision();
             this.lastFastSnapshotSaveEpoch = w.epoch();
             return "fast snapshot saved: bytes=" + w.bytes() + " ms=" + w.millis()
@@ -831,6 +871,40 @@ public final class PlatformRegion implements StarbeamPlatformAPI {
                     + " file=" + w.file();
         } catch (IOException e) {
             lastError = "fast snapshot save failed: " + e;
+            throw e;
+        }
+    }
+
+    /**
+     * Dual save: writes the hot {@code .sbsnap} and its gzip archive {@code .sbsnap.gz} from the same
+     * published engine/meta under a single reference-counted worker pause window. Non-destructive
+     * like {@link #saveFastSnapshot()}: the region stays loaded, user pause is preserved, edits
+     * during the save stay queued, and both previous files are kept/restored if anything fails.
+     *
+     * @return a diagnostic line with hot/archive bytes, total and gzip milliseconds, revision and
+     *         counts
+     */
+    public synchronized String saveFastSnapshotDual() throws IOException {
+        PlatformHost h = host;
+        if (h == null || !loaded || !h.isStarted() || h.runtime() == null) {
+            return "not running: region " + spec.id() + " is not loaded";
+        }
+        try {
+            PlatformHost.DualSnapshotWrite w = h.exportFastSnapshot(fastSnapshotFile(), fastSnapshotArchiveFile());
+            this.lastFastSnapshotSaveMillis = w.millis();
+            this.lastFastSnapshotSaveBytes = w.hotBytes();
+            this.lastFastSnapshotArchiveBytes = w.archiveBytes();
+            this.lastFastSnapshotArchiveMillis = w.gzipMillis();
+            this.lastFastSnapshotDual = true;
+            this.lastFastSnapshotSaveRevision = w.revision();
+            this.lastFastSnapshotSaveEpoch = w.epoch();
+            return "fast snapshot saved (dual): bytes=" + w.hotBytes() + " archiveBytes=" + w.archiveBytes()
+                    + " ms=" + w.millis() + " gzipMs=" + w.gzipMillis()
+                    + " revision=" + w.revision() + " epoch=" + w.epoch()
+                    + " groups=" + w.groups() + " blocks=" + w.blocks() + " A=" + w.aCount()
+                    + " file=" + w.hotFile() + " archive=" + w.archiveFile();
+        } catch (IOException e) {
+            lastError = "fast snapshot dual save failed: " + e;
             throw e;
         }
     }

@@ -45,9 +45,10 @@ import java.util.function.Consumer;
  *   <li>A <b>region</b> ({@link PlatformRegion}) is one {@link RegionSpec} binding (host world + box).
  *       Bindings exist while unloaded; loading creates the embedded {@link PlatformHost} (fast
  *       snapshot cold load, else world/oracle scan + engine + runtime worker). Saving and unloading
- *       are separate: {@link #saveRegion(String)}/{@link #saveAllRegions()} write a fast snapshot
- *       without releasing the region; {@link #unloadRegion(String)} is a pure unload that writes
- *       nothing; {@link #saveAndUnloadRegion(String)} keeps the old save-then-unload behaviour. All
+ *       are separate: {@link #saveRegion(String)}/{@link #saveAllRegions()} dual-write the fast
+ *       snapshot pair ({@code .sbsnap} + gzip {@code .sbsnap.gz}) without releasing the region;
+ *       {@link #unloadRegion(String)} is a pure unload that writes nothing;
+ *       {@link #saveAndUnloadRegion(String)} keeps the old save-then-unload behaviour. All
  *       bindings of a world must be disjoint; {@link #addRegion}/{@link #createRegion} reject overlaps.</li>
  *   <li>All public service coordinates are <b>host world coordinates plus a world name</b>
  *       ({@link #query(String, int, int, int)}, {@link #notifyBlockChanged(String, int, int, int)}, ...).
@@ -65,9 +66,11 @@ import java.util.function.Consumer;
  *       region (each rescans on its next tick; queries PENDING until then) and to future regions at
  *       load time. Unregister/clear re-scans with the remaining oracles/world defaults.</li>
  *   <li>Persistence lives under {@code <dataDirectory>/regions/<id>/}: the fast cold-load snapshot
- *       {@code starmap/domain.sbsnap} (map + A/group/block layout, written non-destructively by
- *       {@code saveRegion}/{@code saveFastSnapshot} and tried first by every load), the group archive
- *       v2 ({@code latest.tsv} + {@code groups-rev<rev>.tsv}) and {@code starmap/domain.sbm} (.sbm v2).</li>
+ *       pair {@code starmap/domain.sbsnap} (hot, map + A/group/block layout) and
+ *       {@code starmap/domain.sbsnap.gz} (gzip archive), written non-destructively under one pause
+ *       window by {@code saveRegion}/{@code saveFastSnapshotDual} and tried in that order by every
+ *       load (gzip load materializes the hot file); the group archive v2 ({@code latest.tsv} +
+ *       {@code groups-rev<rev>.tsv}) and {@code starmap/domain.sbm} (.sbm v2) remain compatible.</li>
  *   <li>{@link #commands()} is the shared admin command model ({@code status/groups/at/set/break/build/
  *       selftest/audit/auditdeep/save/archivecheck/archiveload/sbm-save/sbm-verify/sbm-load/sbm-info/
  *       regions/region/oracle/perf/glass/viz/api/runtime/bench/reload/help}); adapters
@@ -366,13 +369,15 @@ public final class PlatformService implements AutoCloseable {
     }
 
     /**
-     * Save-only API (player logout / graceful handoff): writes the region's fast snapshot from the
-     * current published engine without unloading it. The runtime is paused only while the snapshot
-     * is written; the region stays loaded and queries/edits continue afterwards. Nothing is flushed
-     * implicitly: call {@link #flushNow(long)} first when pending notifications should be included.
+     * Save-only API (player logout / graceful handoff): dual-saves the region's fast snapshot pair
+     * ({@code starmap/domain.sbsnap} + gzip {@code starmap/domain.sbsnap.gz}) from the current
+     * published engine under one pause window, without unloading it. The runtime is paused only
+     * while the snapshot is written; the region stays loaded and queries/edits continue afterwards.
+     * Nothing is flushed implicitly: call {@link #flushNow(long)} first when pending notifications
+     * should be included.
      *
-     * @return the fast snapshot diagnostic line, or a message when the region is unknown/not loaded
-     * @throws IOException when the snapshot write fails (the region remains loaded and usable)
+     * @return the dual fast snapshot diagnostic line, or a message when the region is unknown/not loaded
+     * @throws IOException when the snapshot write fails (both old files stay intact; region remains loaded)
      */
     public String saveRegion(String id) throws IOException {
         PlatformRegion r = region(id);
@@ -382,13 +387,18 @@ public final class PlatformService implements AutoCloseable {
         if (!r.isLoaded()) {
             return PlatformMessages.tr("region.not_loaded_id", r.id());
         }
-        return "[" + r.id() + "] " + r.saveFastSnapshot();
+        return "[" + r.id() + "] " + r.saveFastSnapshotDual();
+    }
+
+    /** Explicit alias of {@link #saveRegion(String)} (dual hot + gzip fast snapshot save). */
+    public String saveRegionDual(String id) throws IOException {
+        return saveRegion(id);
     }
 
     /**
-     * Saves every loaded region's fast snapshot without unloading any of them. Each region is
-     * attempted; failures are collected and rethrown as one {@link IOException} after all regions
-     * have been tried (the regions stay loaded and their previously saved snapshots stay intact).
+     * Dual-saves every loaded region's fast snapshot pair without unloading any of them. Each
+     * region is attempted; failures are collected and rethrown as one {@link IOException} after all
+     * regions have been tried (the regions stay loaded and their previously saved pairs stay intact).
      */
     public String saveAllRegions() throws IOException {
         List<PlatformRegion> all = regionsSnapshot();
@@ -408,7 +418,7 @@ public final class PlatformService implements AutoCloseable {
                 sb.append('\n');
             }
             try {
-                sb.append('[').append(r.id()).append("] ").append(r.saveFastSnapshot());
+                sb.append('[').append(r.id()).append("] ").append(r.saveFastSnapshotDual());
             } catch (IOException e) {
                 if (first == null) {
                     first = e;
@@ -423,8 +433,13 @@ public final class PlatformService implements AutoCloseable {
         return sb.toString();
     }
 
+    /** Explicit alias of {@link #saveAllRegions()} (dual hot + gzip fast snapshot save). */
+    public String saveAllRegionsDual() throws IOException {
+        return saveAllRegions();
+    }
+
     /**
-     * Legacy-compatible save+unload: first writes the fast snapshot (best effort), then saves the
+     * Legacy-compatible save+unload: first dual-writes the fast snapshots (best effort), then saves the
      * {@code .sbm} and group archive when {@code archiveEnabled}, closes the runtime and releases a
      * factory-owned world. Prefer {@link #saveRegion(String)} followed by a pure
      * {@link #unloadRegion(String)} when the caller wants explicit control of each phase.
@@ -444,7 +459,7 @@ public final class PlatformService implements AutoCloseable {
             }
         }
         try {
-            fastNote = r.saveFastSnapshot();
+            fastNote = r.saveFastSnapshotDual();
         } catch (Throwable t) {
             fastNote = "fast snapshot save warning: " + t;
             r.markLastError(fastNote);
@@ -1737,6 +1752,16 @@ public final class PlatformService implements AutoCloseable {
                 .resolve("starmap").resolve("domain.sbsnap");
     }
 
+    /**
+     * Path of a region's gzip fast snapshot archive ({@code
+     * <dataDir>/regions/<id>/starmap/domain.sbsnap.gz}), same directory/name as
+     * {@link #fastSnapshotFile(String)} plus {@code .gz}.
+     */
+    public Path fastSnapshotArchiveFile(String regionId) {
+        return cfg.dataDirectory().resolve("regions").resolve(RegionSpec.sanitizeId(regionId))
+                .resolve("starmap").resolve("domain.sbsnap.gz");
+    }
+
     /** Resolves the target regions of an archive operation and an error line when none apply. */
     private List<PlatformRegion> archiveTargets(String regionId, String[] errorOut) {
         List<PlatformRegion> targets = new ArrayList<>();
@@ -2248,7 +2273,7 @@ public final class PlatformService implements AutoCloseable {
             try {
                 if (cfg.archiveEnabled()) {
                     try {
-                        r.saveFastSnapshot();
+                        r.saveFastSnapshotDual();
                     } catch (Throwable t) {
                         log("Region " + r.id() + " close fast snapshot warning: " + t);
                     }

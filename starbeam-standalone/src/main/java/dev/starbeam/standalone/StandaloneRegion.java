@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -54,6 +55,10 @@ public final class StandaloneRegion {
     public static final String POLICY_VERSION = "starbeam-standalone-1.1";
     /** Label hashed into the .sbm mapping hash. */
     public static final String MAPPING_LABEL = "starbeam-standalone-1.1:barrier/passable";
+    /** Staging suffix used while a dual save builds both archives in the same pause window. */
+    private static final String DUAL_TMP_SUFFIX = ".dual.tmp";
+    /** Backup suffix used to roll back a failed dual commit over pre-existing archives. */
+    private static final String DUAL_BAK_SUFFIX = ".dual.bak";
 
     /** Outcome of one event-bridge sync call for this region (mirror of Paper RegionService.SyncOutcome). */
     public static final class SyncOutcome {
@@ -100,6 +105,50 @@ public final class StandaloneRegion {
                     "fast snapshot saved: region=%s bytes=%d saveMs=%.2f revision=%d epoch=%d A=%d groups=%d blocks=%d world=%s file=%s",
                     regionId, bytes, ms(), meta.revision, meta.epoch, meta.aCount, meta.groupCount,
                     meta.blockCount, meta.world, target);
+        }
+    }
+
+    /**
+     * Result of {@link #saveFastSnapshotDual(Path)}: the hot raw {@code .sbsnap} and its gzip archive
+     * {@code .sbsnap.gz}, both written in one worker-freeze window. {@code rawNanos} is the raw
+     * export, {@code gzipNanos} the GZIP compression and {@code commitNanos} the transactional
+     * publish of both files; {@code nanos} is the whole frozen save including pause/consistency.
+     */
+    public record FastDualSaveResult(String regionId, Path rawTarget, Path archiveTarget, long rawBytes,
+                                     long archiveBytes, long nanos, long rawNanos, long gzipNanos,
+                                     long commitNanos, FastSnapshot.Meta meta) {
+        public double ms() {
+            return nanos / 1_000_000.0;
+        }
+
+        public double rawMs() {
+            return rawNanos / 1_000_000.0;
+        }
+
+        public double gzipMs() {
+            return gzipNanos / 1_000_000.0;
+        }
+
+        /** Convenience alias: the gzip archive path ({@code <rawTarget>.gz}). */
+        public Path gzTarget() {
+            return archiveTarget;
+        }
+
+        /** Convenience alias: the gzip archive size in bytes. */
+        public long gzBytes() {
+            return archiveBytes;
+        }
+
+        public double archiveRatio() {
+            return rawBytes <= 0 ? 0.0 : archiveBytes / (double) rawBytes;
+        }
+
+        public String summary() {
+            return String.format(Locale.ROOT,
+                    "fast snapshot dual saved: region=%s rawBytes=%d archiveBytes=%d ratio=%.3f dualMs=%.2f (export=%.2f gzip=%.2f commit=%.2f) revision=%d epoch=%d A=%d groups=%d blocks=%d world=%s raw=%s archive=%s",
+                    regionId, rawBytes, archiveBytes, archiveRatio(), ms(), rawMs(), gzipMs(),
+                    commitNanos / 1_000_000.0, meta.revision, meta.epoch, meta.aCount, meta.groupCount,
+                    meta.blockCount, meta.world, rawTarget, archiveTarget);
         }
     }
 
@@ -1054,6 +1103,189 @@ public final class StandaloneRegion {
         }
     }
 
+    /** The gzip archive path paired with a raw hot snapshot path: {@code <rawTarget>.gz}. */
+    public static Path archivePathFor(Path rawTarget) {
+        return dualPaths(rawTarget).archive;
+    }
+
+    private record DualPaths(Path raw, Path archive) {
+    }
+
+    /**
+     * Resolves the raw hot path and its gzip archive sibling. The argument is normally the raw
+     * {@code .sbsnap} path; passing the {@code .sbsnap.gz} archive path is also accepted and maps
+     * back to its raw sibling.
+     */
+    private static DualPaths dualPaths(Path target) {
+        if (target == null) {
+            throw new IllegalArgumentException("target required");
+        }
+        Path abs = target.toAbsolutePath().normalize();
+        String name = abs.getFileName().toString();
+        String suffix = FastSnapshot.COMPRESSED_SUFFIX;
+        if (name.endsWith(suffix)) {
+            String rawName = name.substring(0, name.length() - suffix.length());
+            if (rawName.isEmpty()) {
+                throw new IllegalArgumentException("invalid dual snapshot target: " + target);
+            }
+            return new DualPaths(abs.resolveSibling(rawName), abs);
+        }
+        return new DualPaths(abs, abs.resolveSibling(name + suffix));
+    }
+
+    /**
+     * Dual-archive save: in ONE worker-freeze window writes both the hot raw {@code .sbsnap} and
+     * its gzip archive {@code .sbsnap.gz} ({@code rawTarget} is the hot path; the archive is
+     * {@code <rawTarget>.gz}, e.g. {@code region.sbsnap} + {@code region.sbsnap.gz}).
+     *
+     * <p>The raw snapshot is exported from the same consistent PublishedState as
+     * {@link #saveFastSnapshot(Path)}; the archive is produced from that raw file with
+     * {@link FastSnapshot#gzipFile(Path, Path)}, so both forms hold byte-identical snapshot
+     * content. Both are staged under {@code .dual.tmp} siblings and published together by
+     * {@link #commitDual}: on any failure the temporary files are removed, pre-existing targets are
+     * restored, the internal pause is released and the live engine/revision/epoch/world are
+     * untouched. The region stays loaded and quiescent; queued/pending edits and a user pause are
+     * preserved exactly as for the hot-only save.</p>
+     */
+    public synchronized FastDualSaveResult saveFastSnapshotDual(Path target) throws IOException {
+        DualPaths paths = dualPaths(target);
+        Path raw = paths.raw;
+        Path archive = paths.archive;
+        StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            throw new IllegalStateException("region " + id + " is unloaded (no runtime/map to snapshot)");
+        }
+        Path tmpRaw = raw.resolveSibling(raw.getFileName().toString() + DUAL_TMP_SUFFIX);
+        Path tmpArchive = archive.resolveSibling(archive.getFileName().toString() + DUAL_TMP_SUFFIX);
+        long t0 = System.nanoTime();
+        rt.pauseWorker();
+        try {
+            if (Files.isDirectory(raw) || Files.isDirectory(archive)) {
+                throw new IOException("dual snapshot target is a directory: " + (Files.isDirectory(raw) ? raw : archive));
+            }
+            if (raw.getParent() != null) {
+                Files.createDirectories(raw.getParent());
+            }
+            if (archive.getParent() != null) {
+                Files.createDirectories(archive.getParent());
+            }
+            // Same consistent published state as the hot-only save (pause + wait for in-flight apply).
+            StarbeamRuntime.PublishedState pub = stablePublishedState(rt);
+            SealEngine eng = pub != null ? pub.engine() : currentEngine();
+            if (eng == null) {
+                throw new IllegalStateException("region " + id + " has no published engine to snapshot");
+            }
+            long rev = pub != null ? pub.revision() : rt.appliedRevision();
+            long ep = pub != null ? pub.epoch() : rt.epoch();
+            FastSnapshot.Meta meta = new FastSnapshot.Meta();
+            meta.world = worldName;
+            meta.originX = originX;
+            meta.originY = originY;
+            meta.originZ = originZ;
+            meta.sizeX = sizeX;
+            meta.sizeY = sizeY;
+            meta.sizeZ = sizeZ;
+            meta.revision = rev;
+            meta.epoch = ep;
+            meta.policy = POLICY_VERSION;
+            meta.island = "-";
+            // Stage both files first; only a fully built pair is committed to the final paths.
+            Files.deleteIfExists(tmpRaw);
+            Files.deleteIfExists(tmpArchive);
+            long r0 = System.nanoTime();
+            eng.exportFastSnapshot(tmpRaw, meta);
+            long r1 = System.nanoTime();
+            FastSnapshot.gzipFile(tmpRaw, tmpArchive);
+            long r2 = System.nanoTime();
+            commitDual(tmpRaw, raw, tmpArchive, archive);
+            long r3 = System.nanoTime();
+            long rawBytes = Files.size(raw);
+            long archiveBytes = Files.size(archive);
+            return new FastDualSaveResult(id, raw, archive, rawBytes, archiveBytes, r3 - t0, r1 - r0,
+                    r2 - r1, r3 - r2, meta);
+        } finally {
+            try {
+                Files.deleteIfExists(tmpRaw);
+            } catch (IOException | RuntimeException ignored) {
+            }
+            try {
+                Files.deleteIfExists(tmpArchive);
+            } catch (IOException | RuntimeException ignored) {
+            }
+            rt.resumeWorker();
+        }
+    }
+
+    /**
+     * Publishes a fully staged raw+archive pair. Existing targets are moved to {@code .dual.bak}
+     * siblings first; on any failure the new files are removed and the backups restored, so a
+     * failed commit never leaves a mixed old/new pair. Backups are removed only after both moves
+     * succeeded.
+     */
+    private static void commitDual(Path tmpRaw, Path rawTarget, Path tmpArchive, Path archiveTarget)
+            throws IOException {
+        Path bakRaw = rawTarget.resolveSibling(rawTarget.getFileName().toString() + DUAL_BAK_SUFFIX);
+        Path bakArchive = archiveTarget.resolveSibling(archiveTarget.getFileName().toString() + DUAL_BAK_SUFFIX);
+        boolean rawBacked = false;
+        boolean archiveBacked = false;
+        boolean rawInstalled = false;
+        boolean archiveInstalled = false;
+        try {
+            Files.deleteIfExists(bakRaw);
+            Files.deleteIfExists(bakArchive);
+            if (Files.exists(rawTarget)) {
+                Files.move(rawTarget, bakRaw, StandardCopyOption.REPLACE_EXISTING);
+                rawBacked = true;
+            }
+            if (Files.exists(archiveTarget)) {
+                Files.move(archiveTarget, bakArchive, StandardCopyOption.REPLACE_EXISTING);
+                archiveBacked = true;
+            }
+            moveReplace(tmpRaw, rawTarget);
+            rawInstalled = true;
+            moveReplace(tmpArchive, archiveTarget);
+            archiveInstalled = true;
+        } catch (IOException | RuntimeException ex) {
+            if (rawInstalled) {
+                tryDelete(rawTarget);
+            }
+            if (archiveInstalled) {
+                tryDelete(archiveTarget);
+            }
+            if (rawBacked) {
+                tryMove(bakRaw, rawTarget);
+            }
+            if (archiveBacked) {
+                tryMove(bakArchive, archiveTarget);
+            }
+            throw ex;
+        }
+        tryDelete(bakRaw);
+        tryDelete(bakArchive);
+    }
+
+    private static void moveReplace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void tryDelete(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException | RuntimeException ignored) {
+        }
+    }
+
+    private static void tryMove(Path source, Path target) {
+        try {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException ignored) {
+        }
+    }
+
     /**
      * Public visibility for callers that want a pause+read of a consistent published state; used
      * only by {@link #saveFastSnapshot(Path)}. Holding the engine monitor waits out an in-flight
@@ -1221,6 +1453,13 @@ public final class StandaloneRegion {
      */
     public synchronized FastSaveResult saveFastSnapshotAndUnload(Path target) throws IOException {
         FastSaveResult saved = saveFastSnapshot(target);
+        unload();
+        return saved;
+    }
+
+    /** Convenience dual variant: dual save (hot + gzip) first, then the separate pure {@link #unload()}. */
+    public synchronized FastDualSaveResult saveFastSnapshotDualAndUnload(Path target) throws IOException {
+        FastDualSaveResult saved = saveFastSnapshotDual(target);
         unload();
         return saved;
     }

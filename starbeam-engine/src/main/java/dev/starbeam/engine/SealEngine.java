@@ -2039,7 +2039,7 @@ public final class SealEngine {
 
     /** Reads only the metadata header of a fast snapshot (for host validation before a full load). */
     public static FastSnapshot.Meta readFastSnapshotMeta(Path source) throws IOException {
-        try (java.io.InputStream in = Files.newInputStream(source)) {
+        try (java.io.InputStream in = FastSnapshot.open(source)) {
             byte[] head = in.readNBytes(1 << 20);
             FastHeader h = readFastHeader(ByteBuffer.wrap(head));
             return h.meta;
@@ -2178,7 +2178,10 @@ public final class SealEngine {
      */
     public static FastSnapshot.Loaded readFastSnapshot(Path source) throws IOException {
         long phase0 = System.nanoTime();
-        byte[] data = Files.readAllBytes(source);
+        byte[] data;
+        try (java.io.InputStream in = FastSnapshot.open(source)) {
+            data = in.readAllBytes();
+        }
         long phaseRead = System.nanoTime();
         if (data.length < FastSnapshot.MAGIC.length + 4 + 8) {
             throw new IOException("fast snapshot too short");

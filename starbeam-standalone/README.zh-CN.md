@@ -98,6 +98,8 @@ quit
 
 `--grid N|X,Y,Z`、`--regions nx,ny,nz`（每个区域拥有自己的 map/engine/runtime；默认单区域 `r0`，多区域命名为 `r<ix>_<iy>_<iz>`）、`--queue`、`--window-ms`、`--timeout-ms`、`--work-dir`。`save`/`load` 对单区域使用 `groups.tsv`+`world.sbm`（多区域使用 `groups-<id>.tsv` / `world-<id>.sbm`）。`load` 恢复星图快照与群拓扑，并从加载的星图重新推导虚拟世界分类，因此是一次自洽的 standalone 恢复；在 Paper 中，归档只在既有基线上恢复群。
 
+快速快照是自包含的（原始 map 页 + 完整 A/群/block 布局，冷加载不调用 `rebuildIndexFromMap`）：`savefast [dir] [region]` 非破坏性地写 hot 原始 `<regionId>.sbsnap`（区域保持 loaded/quiescent；用户 pause、排队及待处理编辑均保留）；`savefastdual [dir] [region]` 在同一冻结窗口写 hot `.sbsnap` 与 gzip 归档 `.sbsnap.gz`（先暂存、成对提交、失败回滚）；`loadfast [dir] [region]` 冷加载 hot 文件，hot 被删除后自动回退到 `.sbsnap.gz`（引擎自动识别 gzip）；`unload [region]` 是纯释放（关闭 runtime、释放 engine/map 引用；不保存、不写盘、保留虚拟世界）。两种快照形式可直接互转：`FastSnapshot.gunzipFile(gz, raw)` 逐字节还原原始 `.sbsnap`，`FastSnapshot.gzipFile(raw, gz)` 生成归档。`.sbsnap` 用于及时冷加载，`.sbsnap.gz` 用于压缩归档（这些形状下通常为 raw 的 ~1–13%）。旧的 `groups.tsv` + `world.sbm` 归档仍兼容（`save`/`load`）；FastSnapshot ↔ SBM v2 + GroupArchive v2 的双向转换由引擎 `FastSnapshotTest` 覆盖。
+
 ### 虚拟世界与几何目录
 
 `VirtualWorld` 是一个密集分类网格（每个 Y 层一个 `BitSet`；支持完整的 1024³ 上限；稀疏例外保持稀疏）。两种存储约定共用同一个例外位集：**passable-default**（常规房间/基准，以及 R512 open-world 主口径：置位表示屏障 —— 对 open-world R512，只有 524,544 格的 1 格厚外壳是屏障）与 **barrier-default**（`VirtualWorld.barrierCube`，用于 R512 solid-rock 对照以及 R512³：置位表示一个可通行的 A 例外 —— 一个含 ~9.69M 个 A 格的 1024³ 世界只分配包含 A 的 64 个 Y 层，≈8 MB）。区域基线扫描 `forEachException`，因此两种约定都不会遍历全部 1024³ 格。对于 barrier-default 星图，`StandaloneRegion.buildBaseline` 在切出可通行格后调用一次 `BinaryStarMap.rebuildSummariesFromPages()`：全新的 ALL_BARRIER 星图带有哨兵 X 线屏障摘要（`min=1024, max=-1`），而 `setBarrier(false)` 不会收缩它们，因此 `rebuildIndexFromMap()` 否则找不到任何星封候选并报告 A=0（已在 `R512TorusTest.barrierDefaultVirtualWorld...` 中复现并修复）。

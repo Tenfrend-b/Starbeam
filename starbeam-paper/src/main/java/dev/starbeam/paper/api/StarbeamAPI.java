@@ -69,18 +69,19 @@ public interface StarbeamAPI {
     RegionInfo loadRegion(String regionId);
 
     /**
-     * Save-only lifecycle path: writes the region's fast snapshot and keeps it loaded, queryable
-     * and editable. No memory is released. This is the "save terminal" alternative to
+     * Save-only lifecycle path: writes the region's dual fast snapshot (hot {@code .sbsnap} +
+     * gzip {@code .sbsnap.gz} archive) and keeps it loaded, queryable and editable. No memory is
+     * released. This is the "save terminal" alternative to
      * {@link #unloadRegion(String)} for player-logout / idle-threshold paths; call
      * {@code unloadRegion} separately when memory should actually be freed.
      */
     RegionInfo saveRegion(String regionId);
 
-    /** Save-only path for all loaded regions; every region stays loaded and is not unloaded. */
+    /** Save-only dual-snapshot path for all loaded regions; every region stays loaded and is not unloaded. */
     List<RegionInfo> saveAllRegions();
 
     /**
-     * Save-only path for the loaded regions owned by a player (player-logout / owner-offline
+     * Save-only dual-snapshot path for the loaded regions owned by a player (player-logout / owner-offline
      * paths). Every region stays loaded; pair with {@link #unloadRegion(String)} later if memory
      * should be released. Regions that are not loaded are not loaded by this call.
      */

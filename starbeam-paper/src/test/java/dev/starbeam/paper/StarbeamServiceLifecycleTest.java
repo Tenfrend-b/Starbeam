@@ -13,6 +13,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -136,6 +137,9 @@ class StarbeamServiceLifecycleTest {
         long saveMs = (System.nanoTime() - tSave0) / 1_000_000L;
         assertTrue(saved.saved(), saved.line());
         assertTrue(saved.bytes() > 0);
+        assertTrue(saved.archiveSaved(), "saveRegion defaults to dual save (hot + gzip archive)");
+        assertTrue(saved.archiveBytes() > 0);
+        assertTrue(saved.archiveMillis() >= 0);
         assertTrue(saved.millis() >= 0);
         assertTrue(saveMs < 3000, "save should be quick on this small region: " + saveMs + "ms");
         assertTrue(r.loaded(), "saveRegion must keep the region loaded");
@@ -157,18 +161,30 @@ class StarbeamServiceLifecycleTest {
         assertEquals(before.epoch, saved.epoch());
         assertTrue(Files.isRegularFile(rs.fastSnapshotFile()));
         assertEquals(Files.size(rs.fastSnapshotFile()), saved.bytes());
+        assertEquals(rs.fastSnapshotFile().resolveSibling("domain.sbsnap.gz"), rs.fastSnapshotArchiveFile());
+        assertTrue(Files.isRegularFile(rs.fastSnapshotArchiveFile()));
+        assertEquals(Files.size(rs.fastSnapshotArchiveFile()), saved.archiveBytes());
+        assertEquals(saved.bytes(), saved.rawBytes());
+        assertEquals(saved.archiveBytes(), rs.lastArchiveBytes());
+        assertEquals(saved.archiveMillis(), rs.lastArchiveMillis());
+        assertEquals(rs.fastSnapshotArchiveFile().toString(), saved.archiveFile());
+        assertEquals(rs.fastSnapshotFile().toString(), saved.file());
 
         // save-only does not write the legacy archives.
         assertFalse(Files.exists(rs.sbmFile()));
         assertFalse(Files.exists(rs.archiveFile().toPath()));
-        assertEquals(List.of("starmap/domain.sbsnap"), filesUnder(h.dataFolder),
-                "saveRegion must write only the fast snapshot");
+        assertEquals(List.of("starmap/domain.sbsnap", "starmap/domain.sbsnap.gz"), filesUnder(h.dataFolder),
+                "saveRegion must write only the dual fast snapshot (hot + gzip archive)");
 
         // --- pure unload: close/release only, no archive/snapshot writes, file untouched ---
         Path snap = rs.fastSnapshotFile();
+        Path snapGz = rs.fastSnapshotArchiveFile();
         String hashBefore = sha256(snap);
+        String hashGzBefore = sha256(snapGz);
         long sizeBefore = Files.size(snap);
+        long sizeGzBefore = Files.size(snapGz);
         long mtimeBefore = Files.getLastModifiedTime(snap).toMillis();
+        long mtimeGzBefore = Files.getLastModifiedTime(snapGz).toMillis();
         StarbeamRuntime oldRuntime = rs.runtime();
 
         long tUnload0 = System.nanoTime();
@@ -179,11 +195,14 @@ class StarbeamServiceLifecycleTest {
         assertEquals(StarbeamRuntime.Status.CLOSED, oldRuntime.status());
         assertNotNull(unloadMessage);
         assertEquals(hashBefore, sha256(snap), "pure unload must not rewrite the snapshot");
+        assertEquals(hashGzBefore, sha256(snapGz), "pure unload must not rewrite the gzip archive");
         assertEquals(sizeBefore, Files.size(snap));
+        assertEquals(sizeGzBefore, Files.size(snapGz));
         assertEquals(mtimeBefore, Files.getLastModifiedTime(snap).toMillis());
+        assertEquals(mtimeGzBefore, Files.getLastModifiedTime(snapGz).toMillis());
         assertFalse(Files.exists(rs.sbmFile()), "pure unload must not write .sbm");
         assertFalse(Files.exists(rs.archiveFile().toPath()), "pure unload must not write a group archive");
-        assertEquals(List.of("starmap/domain.sbsnap"), filesUnder(h.dataFolder),
+        assertEquals(List.of("starmap/domain.sbsnap", "starmap/domain.sbsnap.gz"), filesUnder(h.dataFolder),
                 "pure unload must not write any file at all; unloadMs=" + unloadMs);
 
         // --- cold load: RegionService.init must take the fast-snapshot path ---
@@ -196,6 +215,7 @@ class StarbeamServiceLifecycleTest {
         assertNotNull(reloaded);
         assertSame(reloaded, r.service);
         assertEquals("fast-snapshot", reloaded.lastBuild());
+        assertEquals("raw", reloaded.fastLoadSource());
         assertEquals("fast-snapshot", service.lastBuild());
         assertTrue(reloaded.fastLoadMillis() >= 0, "fast load timing must be recorded");
         assertTrue(loadMs < 3000, "fast cold load must be < 3s, was " + loadMs + "ms");
@@ -254,6 +274,31 @@ class StarbeamServiceLifecycleTest {
         assertEquals(45, r.service.engine().aCount());
         assertEquals(3, r.service.engine().activeGroups());
         assertTrue(r.service.auditDeep());
+
+        // A third cycle deletes the hot snapshot: loadRegion must cold-load from .sbsnap.gz, then
+        // materialise the hot .sbsnap again for the next start.
+        byte[] hotBeforeGzipLoad = Files.readAllBytes(r.service.fastSnapshotFile());
+        String gzHash = sha256(r.service.fastSnapshotArchiveFile());
+        service.unloadRegion("default");
+        assertFalse(r.loaded());
+        Files.delete(snap);
+        assertFalse(Files.exists(snap));
+        long tGzLoad0 = System.nanoTime();
+        service.loadRegion("default");
+        long gzLoadMs = (System.nanoTime() - tGzLoad0) / 1_000_000L;
+        assertTrue(r.loaded());
+        assertTrue(gzLoadMs < 3000, "gzip fast cold load must be < 3s, was " + gzLoadMs + "ms");
+        assertEquals("fast-snapshot", r.service.lastBuild());
+        assertEquals("gzip", r.service.fastLoadSource());
+        assertEquals("fast-snapshot", service.lastBuild());
+        assertEquals(revAfterEdits, r.service.runtime().appliedRevision());
+        assertEquals(45, r.service.engine().aCount());
+        assertEquals(3, r.service.engine().activeGroups());
+        assertEquals(gzHash, sha256(r.service.fastSnapshotArchiveFile()),
+                "gzip archive must remain after a gzip cold load");
+        assertTrue(Files.isRegularFile(snap), "gzip cold load must materialise the hot .sbsnap");
+        assertArrayEquals(hotBeforeGzipLoad, Files.readAllBytes(snap));
+        assertTrue(r.service.auditDeep());
     }
 
     @Test
@@ -285,17 +330,26 @@ class StarbeamServiceLifecycleTest {
         // Multi-region paths are stable and unique per region.
         Path spawnSnap = service.regionById("spawn").service.fastSnapshotFile();
         Path arenaSnap = arena.service.fastSnapshotFile();
+        Path spawnSnapGz = service.regionById("spawn").service.fastSnapshotArchiveFile();
+        Path arenaSnapGz = arena.service.fastSnapshotArchiveFile();
         assertEquals(h.dataFolder.resolve("starmap/regions/spawn/domain.sbsnap").toAbsolutePath().normalize(), spawnSnap);
         assertEquals(h.dataFolder.resolve("starmap/regions/arena/domain.sbsnap").toAbsolutePath().normalize(), arenaSnap);
+        assertEquals(h.dataFolder.resolve("starmap/regions/spawn/domain.sbsnap.gz").toAbsolutePath().normalize(), spawnSnapGz);
+        assertEquals(h.dataFolder.resolve("starmap/regions/arena/domain.sbsnap.gz").toAbsolutePath().normalize(), arenaSnapGz);
         assertFalse(spawnSnap.equals(arenaSnap));
+        assertFalse(spawnSnapGz.equals(arenaSnapGz));
 
         List<StarbeamService.RegionSaveResult> all = service.saveAllRegions();
         assertEquals(2, all.size());
         for (StarbeamService.RegionSaveResult res : all) {
             assertTrue(res.saved(), res.line());
+            assertTrue(res.archiveSaved(), res.line());
+            assertTrue(res.archiveBytes() > 0, res.line());
         }
         assertTrue(Files.isRegularFile(spawnSnap));
+        assertTrue(Files.isRegularFile(spawnSnapGz));
         assertTrue(Files.isRegularFile(arenaSnap));
+        assertTrue(Files.isRegularFile(arenaSnapGz));
         assertTrue(service.regionById("spawn").loaded());
         assertTrue(arena.loaded());
         assertFalse(Files.exists(service.regionById("spawn").service.sbmFile()),
@@ -313,12 +367,15 @@ class StarbeamServiceLifecycleTest {
 
         // Pure unload of one region leaves the other loaded and does not write files.
         long arenaMtime = Files.getLastModifiedTime(arenaSnap).toMillis();
+        long arenaGzMtime = Files.getLastModifiedTime(arenaSnapGz).toMillis();
         assertNotNull(service.unloadRegion("spawn"));
         assertFalse(service.regionById("spawn").loaded());
         assertTrue(arena.loaded());
         assertEquals(27, arena.service.engine().aCount());
         assertEquals(arenaMtime, Files.getLastModifiedTime(arenaSnap).toMillis());
+        assertEquals(arenaGzMtime, Files.getLastModifiedTime(arenaSnapGz).toMillis());
         assertTrue(Files.isRegularFile(spawnSnap));
+        assertTrue(Files.isRegularFile(spawnSnapGz));
 
         // null id targets a loaded region without implicit loading of the unloaded test region.
         StarbeamService.RegionSaveResult activeOnly = service.saveRegion(null);
@@ -337,6 +394,7 @@ class StarbeamServiceLifecycleTest {
         assertNotNull(combined);
         assertFalse(arena.loaded());
         assertTrue(Files.isRegularFile(arenaSnap), "saveAndUnloadRegion must write the fast snapshot");
+        assertTrue(Files.isRegularFile(arenaSnapGz), "saveAndUnloadRegion must write the gzip archive too");
         StarbeamService.Region arenaAfter = service.regionById("arena");
         assertNotNull(arenaAfter.cfg);
         Path legacySbm = h.dataFolder.resolve("starmap/regions/arena/domain.sbm").toAbsolutePath().normalize();
@@ -357,6 +415,41 @@ class StarbeamServiceLifecycleTest {
         assertFalse(service.regionById("arena").loaded());
         assertTrue(Files.isRegularFile(spawnSnap));
         assertTrue(Files.isRegularFile(arenaSnap));
+        assertTrue(Files.isRegularFile(spawnSnapGz));
+        assertTrue(Files.isRegularFile(arenaSnapGz));
+    }
+
+    @Test
+    void saveRegionDualAliasAndHotOnlyPrimitive() throws Exception {
+        DomainConfig cfg = singleConfig();
+        service = newService(cfg);
+        service.buildRoom5(16, 8, 16);
+        assertTrue(service.awaitQuiescent(5000));
+        RegionService rs = service.regionById("default").service;
+
+        // Hot-only low-level path: writes .sbsnap, no .gz, region stays loaded.
+        StarbeamService.RegionSaveResult hot = service.saveRegionHotOnly("default");
+        assertTrue(hot.saved(), hot.line());
+        assertFalse(hot.archiveSaved());
+        assertEquals(-1L, hot.archiveBytes());
+        assertTrue(Files.isRegularFile(rs.fastSnapshotFile()));
+        assertFalse(Files.exists(rs.fastSnapshotArchiveFile()));
+        assertTrue(service.regionById("default").loaded());
+        assertEquals(27, rs.engine().aCount());
+
+        // Dual alias / default: both files, still loaded and non-destructive.
+        StarbeamService.RegionSaveResult dual = service.saveRegionDual("default");
+        assertTrue(dual.saved(), dual.line());
+        assertTrue(dual.archiveSaved());
+        assertTrue(Files.isRegularFile(rs.fastSnapshotFile()));
+        assertTrue(Files.isRegularFile(rs.fastSnapshotArchiveFile()));
+        assertEquals(Files.size(rs.fastSnapshotFile()), dual.bytes());
+        assertEquals(Files.size(rs.fastSnapshotArchiveFile()), dual.archiveBytes());
+        assertTrue(service.regionById("default").loaded());
+        assertTrue(rs.ready());
+        assertEquals(27, rs.engine().aCount());
+        assertEquals(1, rs.engine().activeGroups());
+        assertTrue(rs.auditDeep());
     }
 
     @Test
@@ -369,26 +462,35 @@ class StarbeamServiceLifecycleTest {
         long rev = rs.runtime().appliedRevision();
         long epoch = rs.runtime().epoch();
         Path snap = rs.fastSnapshotFile();
+        Path snapGz = rs.fastSnapshotArchiveFile();
 
         service.shutdown();
         service = null;
-        assertTrue(Files.isRegularFile(snap), "shutdown must write the fast snapshot");
+        assertTrue(Files.isRegularFile(snap), "shutdown must write the hot fast snapshot");
+        assertTrue(Files.isRegularFile(snapGz), "shutdown must write the gzip fast snapshot archive");
         // Legacy archives are still written for compatibility.
         assertTrue(Files.isRegularFile(h.dataFolder.resolve("starmap/domain.sbm")));
         assertTrue(Files.isRegularFile(h.dataFolder.resolve("group-archive/latest.tsv")));
 
-        // Simulate the next server start with a wiped world: only the fast snapshot has the room.
+        // Simulate the next server start with a wiped world and a missing hot .sbsnap: only the
+        // compressed archive has the room, so the gzip cold-load path must take over and then
+        // materialise the hot file again.
+        Files.delete(snap);
+        assertFalse(Files.exists(snap));
         h.clearWorld();
         service = newService(cfg);
         StarbeamService.Region r = service.regionById("default");
         assertTrue(r.loaded());
         assertEquals("fast-snapshot", r.service.lastBuild());
+        assertEquals("gzip", r.service.fastLoadSource());
         assertEquals("fast-snapshot", service.lastBuild());
         assertEquals(27, r.service.engine().aCount());
         assertEquals(1, r.service.engine().activeGroups());
         assertEquals(rev, r.service.runtime().appliedRevision());
         assertEquals(epoch, r.service.runtime().epoch());
         assertTrue(r.service.fastLoadMillis() >= 0);
+        assertTrue(Files.isRegularFile(snap), "gzip cold load must materialise the hot .sbsnap");
+        assertTrue(Files.isRegularFile(snapGz), "gzip archive must remain after cold load");
         assertTrue(r.service.auditDeep());
         assertTrue(String.join("\n", service.describePoint(16, 8, 16)).contains("Current(SEALED"));
     }

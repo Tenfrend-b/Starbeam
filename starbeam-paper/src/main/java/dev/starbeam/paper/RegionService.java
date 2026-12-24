@@ -28,8 +28,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -75,6 +77,61 @@ public final class RegionService {
     }
 
     /**
+     * Result of a non-destructive <b>dual</b> fast-snapshot save: the hot raw {@code .sbsnap} plus
+     * the gzip-compressed archive {@code .sbsnap.gz}. Both files contain the same snapshot
+     * (raw == gunzip(archive)). {@code millis} is the whole call; {@code rawMillis} the hot export
+     * and {@code archiveMillis} the gzip compression; {@code rawBytes}/{@code archiveBytes} are the
+     * two file sizes. On any failure both previous files are left in place, the runtime worker is
+     * resumed and the region remains loaded; {@code saved == false} and {@code error} explains why.
+     */
+    public record DualSaveResult(boolean saved, long millis, long rawMillis, long archiveMillis,
+                                 long rawBytes, long archiveBytes, long revision, long epoch,
+                                 String rawFile, String archiveFile, String error) {
+        public static DualSaveResult failure(Path raw, Path archive, long millis, String error) {
+            return new DualSaveResult(false, millis, 0L, 0L, -1L, -1L, -1L, -1L,
+                    raw == null ? "-" : raw.toString(), archive == null ? "-" : archive.toString(),
+                    error == null ? "unknown" : error);
+        }
+
+        /** Alias for the hot raw snapshot bytes/file (mirrors {@link FastSaveResult#bytes()}). */
+        public long bytes() {
+            return rawBytes;
+        }
+
+        public String file() {
+            return rawFile;
+        }
+
+        public long hotBytes() {
+            return rawBytes;
+        }
+
+        public long hotMillis() {
+            return rawMillis;
+        }
+
+        public long gzipBytes() {
+            return archiveBytes;
+        }
+
+        public long gzipMillis() {
+            return archiveMillis;
+        }
+
+        /** One-line human readable description for logs/commands/tests. */
+        public String describe() {
+            if (saved) {
+                return "dual fast snapshot saved: rawBytes=" + rawBytes + " archiveBytes=" + archiveBytes
+                        + " ms=" + millis + " (rawMs=" + rawMillis + ", gzipMs=" + archiveMillis + ")"
+                        + " rev=" + revision + " epoch=" + epoch
+                        + " raw=" + rawFile + " archive=" + archiveFile;
+            }
+            return "dual fast snapshot save FAILED (old files kept; region remains loaded; worker queue resumed): "
+                    + error;
+        }
+    }
+
+    /**
      * Outcome of one event-bridge sync call for this region. {@link #deferred} and {@link #rejected}
      * are positions the caller must keep/retry; the rest have been handled (or were already in the
      * desired state).
@@ -114,6 +171,9 @@ public final class RegionService {
     private long lastLoadMillis = -1L;
     private long lastSaveMillis = -1L;
     private long lastSaveBytes = -1L;
+    private long lastArchiveMillis = -1L;
+    private long lastArchiveBytes = -1L;
+    private String fastLoadSource = "-";
     /**
      * Package-private test seam, invoked after the internal pause is held and before the published
      * state is captured. Allows tests to deterministically submit/queue an edit "during" a save.
@@ -304,6 +364,15 @@ public final class RegionService {
         return fastLoadMillis;
     }
 
+    /**
+     * Source of the last successful fast cold load: {@code "raw"} for the hot {@code .sbsnap},
+     * {@code "gzip"} for the compressed {@code .sbsnap.gz} archive, or {@code "-"} when no fast
+     * snapshot was loaded.
+     */
+    public String fastLoadSource() {
+        return fastLoadSource;
+    }
+
     /** Wall time of the last init load path (fast snapshot, sbm warm load or baseline scan). */
     public long lastLoadMillis() {
         return lastLoadMillis;
@@ -317,6 +386,16 @@ public final class RegionService {
     /** Bytes of the last successful fast-snapshot save, or {@code -1}. */
     public long lastSaveBytes() {
         return lastSaveBytes;
+    }
+
+    /** Gzip-compression wall time of the last dual save (or its attempt), or {@code -1}. */
+    public long lastArchiveMillis() {
+        return lastArchiveMillis;
+    }
+
+    /** Bytes of the compressed archive written by the last successful dual save, or {@code -1}. */
+    public long lastArchiveBytes() {
+        return lastArchiveBytes;
     }
 
     void setFastSnapshotPauseHook(Runnable hook) {
@@ -443,35 +522,66 @@ public final class RegionService {
     }
 
     /**
-     * Cold-loads the region from {@link #fastSnapshotFile()} when present and matching. The engine
-     * is installed as-is (topology/adjacency are derived lazily by the engine; no
-     * {@code rebuildIndexFromMap}), the runtime starts at the snapshot revision and the persisted
-     * epoch is adopted without ever moving the region epoch backwards.
+     * Cold-loads the region from {@link #fastSnapshotFile()} (hot raw) when present and matching,
+     * otherwise from {@link #fastSnapshotArchiveFile()} (gzip archive, read directly by the
+     * engine's magic-detecting reader). The engine is installed as-is (topology/adjacency are
+     * derived lazily by the engine; no {@code rebuildIndexFromMap}), the runtime starts at the
+     * snapshot revision and the persisted epoch is adopted without ever moving the region epoch
+     * backwards. A successful gzip load materialises the hot {@code .sbsnap} again (via
+     * {@link FastSnapshot#gunzipFile(Path, Path)}) so the next cold load skips decompression.
+     * If neither file is usable the caller falls back to .sbm warm-load / baseline scan.
      */
     private boolean tryFastSnapshotLoad() {
         if (takeoverActive()) {
             plugin.getLogger().info("fast-snapshot load skipped: takeover oracle active, scanning world through oracle");
             return false;
         }
-        Path target = fastSnapshotFile();
-        if (!Files.isRegularFile(target)) {
-            plugin.getLogger().info("fast-snapshot load: snapshot not found at " + target + ", trying fallback");
+        Path raw = fastSnapshotFile();
+        Path archive = fastSnapshotArchiveFile();
+        boolean rawExists = Files.isRegularFile(raw);
+        boolean archiveExists = Files.isRegularFile(archive);
+        if (!rawExists && !archiveExists) {
+            plugin.getLogger().info("fast-snapshot load: snapshot not found at " + raw + " or " + archive
+                    + ", trying fallback");
             return false;
         }
         long t0 = System.nanoTime();
+        String lastFailure = null;
+        if (rawExists) {
+            lastFailure = tryFastSnapshotCandidate(raw, "raw", t0);
+            if (lastFailure == null) {
+                return runtime != null;
+            }
+            plugin.getLogger().warning("fast-snapshot raw rejected (" + lastFailure + "): " + raw);
+        }
+        if (archiveExists) {
+            lastFailure = tryFastSnapshotCandidate(archive, "gzip", t0);
+            if (lastFailure == null) {
+                return runtime != null;
+            }
+            plugin.getLogger().warning("fast-snapshot gzip archive rejected (" + lastFailure + "): " + archive);
+        }
+        plugin.getLogger().warning("no usable fast snapshot (last failure: " + lastFailure
+                + "); trying legacy warm-load/baseline");
+        return false;
+    }
+
+    /**
+     * Tries one fast-snapshot file (raw or gzip). Returns {@code null} after a successful install,
+     * or a failure description without changing engine/runtime state. On a gzip load the hot raw
+     * file is materialised best-effort after the engine/runtime are installed.
+     */
+    private String tryFastSnapshotCandidate(Path source, String sourceKind, long t0) {
         try {
-            FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(target);
+            FastSnapshot.Meta header = SealEngine.readFastSnapshotMeta(source);
             String mismatch = fastSnapshotMismatch(header);
             if (mismatch != null) {
-                plugin.getLogger().warning("fast-snapshot rejected (" + mismatch + "): " + target
-                        + "; trying legacy warm-load/baseline");
-                return false;
+                return mismatch;
             }
-            FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(target);
+            FastSnapshot.Loaded loaded = SealEngine.readFastSnapshot(source);
             mismatch = fastSnapshotMismatch(loaded.meta());
             if (mismatch != null) {
-                plugin.getLogger().warning("fast-snapshot rejected after read (" + mismatch + "): " + target);
-                return false;
+                return "post-read " + mismatch;
             }
             SealEngine fresh = loaded.engine();
             long newEpoch = Math.max(epoch, loaded.meta().epoch);
@@ -483,18 +593,32 @@ public final class RegionService {
             runtime = newRuntime;
             lastASnapshot = fresh.aCount();
             lastGroupsSnapshot = fresh.activeGroups();
+            long readMs = (System.nanoTime() - t0) / 1_000_000L;
+            long materializeMs = 0L;
+            boolean materialized = false;
+            if ("gzip".equals(sourceKind)) {
+                long m0 = System.nanoTime();
+                try {
+                    FastSnapshot.gunzipFile(source, fastSnapshotFile());
+                    materialized = true;
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("fast-snapshot gzip loaded but hot .sbsnap materialization failed: " + t);
+                }
+                materializeMs = (System.nanoTime() - m0) / 1_000_000L;
+            }
             long ms = (System.nanoTime() - t0) / 1_000_000L;
             fastLoadMillis = ms;
             lastLoadMillis = ms;
+            fastLoadSource = sourceKind;
             lastBuild = "fast-snapshot";
-            plugin.getLogger().info("fast-snapshot load OK: revision=" + loaded.meta().revision
-                    + " epoch=" + newEpoch + " A=" + fresh.aCount() + " groups=" + fresh.activeGroups()
-                    + " loadMs=" + ms + " file=" + target + " " + runtime.statsLine());
-            return runtime != null;
+            plugin.getLogger().info("fast-snapshot load OK (source=" + sourceKind + "): revision="
+                    + loaded.meta().revision + " epoch=" + newEpoch + " A=" + fresh.aCount()
+                    + " groups=" + fresh.activeGroups() + " readMs=" + readMs
+                    + " materializeMs=" + materializeMs + " materialized=" + materialized
+                    + " loadMs=" + ms + " file=" + source + " " + runtime.statsLine());
+            return null;
         } catch (Throwable t) {
-            plugin.getLogger().warning("fast-snapshot rejected (" + t + "): " + target
-                    + "; trying legacy warm-load/baseline");
-            return false;
+            return t.toString();
         }
     }
 
@@ -527,19 +651,22 @@ public final class RegionService {
             runtime = new StarbeamRuntime(loaded, epoch, effectivePolicy(), cfg.runtimeQueueCapacity,
                     m.revision());
             lastBuild = "sbm-warm-load";
+            fastLoadSource = "-";
+            fastLoadMillis = -1L;
             lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
             plugin.getLogger().info("sbm warm-load OK: revision=" + m.revision() + " generation=" + m.generation()
                     + " A=" + loaded.aCount() + " groups=" + loaded.activeGroups() + " " + runtime.statsLine());
-            // Migrate a legacy .sbm-only installation: persist the equivalent fast snapshot so the
-            // next cold load skips the index rebuild. Best effort; the warm load already succeeded.
+            // Migrate a legacy .sbm-only installation: persist the equivalent dual fast snapshot
+            // (hot + gzip archive) so the next cold load skips the index rebuild. Best effort; the
+            // warm load already succeeded.
             try {
-                FastSaveResult migrated = saveFastSnapshot();
+                DualSaveResult migrated = saveFastSnapshotDual();
                 if (!migrated.saved()) {
-                    plugin.getLogger().warning("sbm warm-load OK but fast snapshot write failed: "
+                    plugin.getLogger().warning("sbm warm-load OK but dual fast snapshot write failed: "
                             + migrated.describe());
                 }
             } catch (Throwable t) {
-                plugin.getLogger().warning("sbm warm-load OK but fast snapshot write failed: " + t);
+                plugin.getLogger().warning("sbm warm-load OK but dual fast snapshot write failed: " + t);
             }
             return true;
         } catch (Throwable t) {
@@ -694,6 +821,8 @@ public final class RegionService {
             plugin.getLogger().info("Runtime baseline resync -> rev=" + rev + " " + runtime.statsLine());
         }
         lastBuild = "baseline";
+        fastLoadSource = "-";
+        fastLoadMillis = -1L;
         lastLoadMillis = (System.nanoTime() - t0) / 1_000_000L;
         // The baseline was rebuilt from the live world, so any older fast snapshot is stale.
         invalidateFastSnapshot("baseline rebuilt");
@@ -1473,17 +1602,57 @@ public final class RegionService {
         return resolveFastSnapshotFile(plugin, cfg);
     }
 
-    /** Best-effort removal of this region's fast snapshot and its atomic-write temp file. */
+    /**
+     * Compressed archive path of the dual fast snapshot: same directory and base name as the hot
+     * file plus {@code .gz} (for example {@code domain.sbsnap.gz}). It is read directly by
+     * {@code SealEngine.readFastSnapshot} (gzip is detected by magic) when the hot file is missing
+     * or unusable.
+     */
+    private static Path fastSnapshotArchiveSibling(Path raw) {
+        return raw.resolveSibling(raw.getFileName().toString() + FastSnapshot.COMPRESSED_SUFFIX);
+    }
+
+    public static Path resolveFastSnapshotArchiveFile(JavaPlugin plugin, DomainConfig cfg) {
+        return fastSnapshotArchiveSibling(resolveFastSnapshotFile(plugin, cfg));
+    }
+
+    public Path fastSnapshotArchiveFile() {
+        return resolveFastSnapshotArchiveFile(plugin, cfg);
+    }
+
+    /** Every file the dual-save / atomic-write protocol may create for this region. */
+    private static List<Path> fastSnapshotArtifacts(Path raw, Path archive) {
+        String rn = raw.getFileName().toString();
+        String an = archive.getFileName().toString();
+        List<Path> out = new ArrayList<>();
+        out.add(raw);
+        out.add(raw.resolveSibling(rn + ".tmp"));
+        out.add(raw.resolveSibling(rn + ".dual.tmp"));
+        out.add(raw.resolveSibling(rn + ".dual.tmp.tmp"));
+        out.add(archive);
+        out.add(archive.resolveSibling(an + ".tmp"));
+        out.add(archive.resolveSibling(an + ".dual.tmp"));
+        out.add(archive.resolveSibling(an + ".dual.tmp.tmp"));
+        out.add(archive.resolveSibling(an + ".bak"));
+        return out;
+    }
+
+    /**
+     * Best-effort removal of this region's hot fast snapshot, its compressed archive and every
+     * atomic-write stage/backup file. Used by baseline rebuild invalidation and binding removal.
+     */
     public static boolean deleteFastSnapshot(JavaPlugin plugin, DomainConfig cfg) {
-        Path target = resolveFastSnapshotFile(plugin, cfg);
-        try {
-            boolean deleted = Files.deleteIfExists(target);
-            Files.deleteIfExists(target.resolveSibling(target.getFileName().toString() + ".tmp"));
-            return deleted;
-        } catch (IOException e) {
-            plugin.getLogger().warning("could not delete fast snapshot " + target + ": " + e);
-            return false;
+        Path raw = resolveFastSnapshotFile(plugin, cfg);
+        Path archive = fastSnapshotArchiveSibling(raw);
+        boolean deleted = false;
+        for (Path artifact : fastSnapshotArtifacts(raw, archive)) {
+            try {
+                deleted |= Files.deleteIfExists(artifact);
+            } catch (IOException e) {
+                plugin.getLogger().warning("could not delete fast snapshot artifact " + artifact + ": " + e);
+            }
         }
+        return deleted;
     }
 
     public boolean deleteFastSnapshot() {
@@ -1491,13 +1660,21 @@ public final class RegionService {
     }
 
     private void invalidateFastSnapshot(String reason) {
-        Path target = fastSnapshotFile();
-        if (!Files.exists(target) && !Files.exists(target.resolveSibling(target.getFileName().toString() + ".tmp"))) {
+        Path raw = fastSnapshotFile();
+        Path archive = fastSnapshotArchiveFile();
+        boolean any = false;
+        for (Path artifact : fastSnapshotArtifacts(raw, archive)) {
+            if (Files.exists(artifact)) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
             return;
         }
         boolean deleted = deleteFastSnapshot();
         if (deleted) {
-            plugin.getLogger().info("fast snapshot invalidated (" + reason + "): " + target);
+            plugin.getLogger().info("fast snapshot invalidated (" + reason + "): " + raw + " + " + archive);
         }
     }
 
@@ -1586,6 +1763,10 @@ public final class RegionService {
      * are not applied; they run after the pause is released. On failure the worker is still
      * resumed, the region stays loaded and any previous snapshot file is left untouched (the engine
      * writes temp+rename). Returns the save duration, bytes and captured revision/epoch.
+     *
+     * <p><b>Hot-only primitive.</b> This writes only the raw {@code .sbsnap}; it does not touch an
+     * existing {@code .sbsnap.gz}. For the default dual checkpoint (hot + compressed archive in the
+     * same pause window) use {@link #saveFastSnapshotDual()}.</p>
      */
     public synchronized FastSaveResult saveFastSnapshot() {
         Path target = fastSnapshotFile();
@@ -1652,6 +1833,197 @@ public final class RegionService {
             if (paused) {
                 rt.resumeWorker();
             }
+        }
+    }
+
+    /**
+     * Non-destructive <b>dual</b> fast-snapshot save: in one runtime pause window it exports the
+     * hot raw {@code .sbsnap} and gzip-compresses it to {@code .sbsnap.gz}, then resumes the worker
+     * in {@code finally}. The engine/map are not mutated and the region stays loaded; a user pause
+     * is preserved (reference-counted internal pause). New edits accepted by the runtime stay
+     * queued while paused and run after resume. The captured engine/revision/epoch come from
+     * {@link StarbeamRuntime#published()} exactly like {@link #saveFastSnapshot()}.
+     *
+     * <p>Both files are staged and promoted transactionally: hot export and gzip run on staging
+     * files, the previous archive is moved aside as a backup and restored if publication fails, so
+     * a failed dual save leaves both previous files in place. Stage/temp/backup files are cleaned
+     * up on every path. Returns raw/archive sizes and timings via {@link DualSaveResult}.</p>
+     */
+    public synchronized DualSaveResult saveFastSnapshotDual() {
+        Path raw = fastSnapshotFile();
+        Path archive = fastSnapshotArchiveFile();
+        long t0 = System.nanoTime();
+        StarbeamRuntime rt = runtime;
+        if (rt == null || engine == null || !ready()) {
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            lastSaveBytes = -1L;
+            lastArchiveBytes = -1L;
+            lastArchiveMillis = -1L;
+            String reason = "not running: " + (rt == null ? "runtime=null" : rt.statsLine());
+            return DualSaveResult.failure(raw, archive, ms, reason);
+        }
+        String rawName = raw.getFileName().toString();
+        String archiveName = archive.getFileName().toString();
+        Path rawStage = raw.resolveSibling(rawName + ".dual.tmp");
+        Path rawStageTmp = raw.resolveSibling(rawName + ".dual.tmp.tmp");
+        Path archiveStage = archive.resolveSibling(archiveName + ".dual.tmp");
+        Path archiveStageTmp = archive.resolveSibling(archiveName + ".dual.tmp.tmp");
+        Path archiveBackup = archive.resolveSibling(archiveName + ".bak");
+        long rawMillis = 0L;
+        long archiveMillis = 0L;
+        long rawBytes = -1L;
+        long archiveBytes = -1L;
+        boolean paused = false;
+        try {
+            // Fail before touching anything when a target is not a regular file (for example a
+            // directory injected to simulate an I/O failure): old raw/archive stay intact.
+            if (Files.exists(raw) && !Files.isRegularFile(raw)) {
+                throw new IOException("fast snapshot target is not a regular file: " + raw);
+            }
+            if (Files.exists(archive) && !Files.isRegularFile(archive)) {
+                throw new IOException("fast snapshot archive target is not a regular file: " + archive);
+            }
+            deleteQuietly(rawStage);
+            deleteQuietly(rawStageTmp);
+            deleteQuietly(archiveStage);
+            deleteQuietly(archiveStageTmp);
+            if (Files.exists(archiveBackup)) {
+                // Recover a backup left by an interrupted earlier save, or drop it if the archive
+                // was published successfully before the interruption.
+                if (!Files.exists(archive)) {
+                    Files.move(archiveBackup, archive, StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    Files.delete(archiveBackup);
+                }
+            }
+
+            rt.pauseWorker();
+            paused = true;
+            Runnable pauseHook = fastSnapshotPauseHook;
+            if (pauseHook != null) {
+                pauseHook.run();
+            }
+            StarbeamRuntime.PublishedState pub = waitForPublishedAfterPause(rt);
+            if (pub == null || pub.engine() == null) {
+                throw new IOException("no published engine state to snapshot");
+            }
+            if (pub.engine() != rt.engine() || rt.status() != StarbeamRuntime.Status.RUNNING) {
+                throw new IOException("runtime state changed during snapshot pause (" + rt.statsLine() + ")");
+            }
+            SealEngine snapEngine = pub.engine();
+            long revision = pub.revision();
+            long snapEpoch = Math.max(epoch, pub.epoch());
+            if (snapEpoch > epoch) {
+                epoch = snapEpoch;
+            }
+            FastSnapshot.Meta meta = new FastSnapshot.Meta();
+            meta.world = cfg.world;
+            meta.originX = originX;
+            meta.originY = originY;
+            meta.originZ = originZ;
+            meta.sizeX = cfg.domainSizeX;
+            meta.sizeY = cfg.domainSizeY;
+            meta.sizeZ = cfg.domainSizeZ;
+            meta.revision = revision;
+            meta.epoch = snapEpoch;
+            meta.policy = pub.policyVersion() == null ? effectivePolicy() : pub.policyVersion();
+            meta.island = island == null ? "-" : island.toString();
+
+            long tRaw0 = System.nanoTime();
+            snapEngine.exportFastSnapshot(rawStage, meta);
+            rawMillis = (System.nanoTime() - tRaw0) / 1_000_000L;
+            rawBytes = Files.size(rawStage);
+
+            long tGz0 = System.nanoTime();
+            FastSnapshot.gzipFile(rawStage, archiveStage);
+            archiveMillis = (System.nanoTime() - tGz0) / 1_000_000L;
+            archiveBytes = Files.size(archiveStage);
+
+            // Publish: old archive -> backup, staged archive -> archive, staged raw -> raw.
+            // Any failure restores the old archive and removes a partially published new archive;
+            // the old raw is not touched until the last step.
+            boolean hadArchive = Files.exists(archive);
+            if (hadArchive) {
+                Files.move(archive, archiveBackup, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try {
+                moveReplace(archiveStage, archive);
+                moveReplace(rawStage, raw);
+            } catch (Throwable promoteError) {
+                deleteQuietly(archiveStage);
+                try {
+                    if (Files.exists(archive)) {
+                        Files.deleteIfExists(archive);
+                    }
+                } catch (Throwable ignored) {
+                }
+                if (hadArchive) {
+                    try {
+                        Files.move(archiveBackup, archive, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (Throwable restoreError) {
+                        promoteError.addSuppressed(restoreError);
+                    }
+                }
+                throw promoteError;
+            }
+            if (hadArchive) {
+                deleteQuietly(archiveBackup);
+            }
+            rawBytes = Files.size(raw);
+            archiveBytes = Files.size(archive);
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            lastSaveBytes = rawBytes;
+            lastArchiveMillis = archiveMillis;
+            lastArchiveBytes = archiveBytes;
+            return new DualSaveResult(true, ms, rawMillis, archiveMillis, rawBytes, archiveBytes,
+                    revision, snapEpoch, raw.toString(), archive.toString(), null);
+        } catch (Throwable t) {
+            deleteQuietly(rawStage);
+            deleteQuietly(rawStageTmp);
+            deleteQuietly(archiveStage);
+            deleteQuietly(archiveStageTmp);
+            // Safety net: restore a backup left behind if promotion/rollback was interrupted.
+            try {
+                if (Files.exists(archiveBackup)) {
+                    if (!Files.exists(archive)) {
+                        Files.move(archiveBackup, archive, StandardCopyOption.REPLACE_EXISTING);
+                    } else {
+                        Files.deleteIfExists(archiveBackup);
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            long ms = (System.nanoTime() - t0) / 1_000_000L;
+            lastSaveMillis = ms;
+            lastSaveBytes = -1L;
+            lastArchiveBytes = -1L;
+            lastArchiveMillis = archiveMillis > 0L ? archiveMillis : -1L;
+            plugin.getLogger().warning("dual fast snapshot save failed (" + raw + " / " + archive + "): " + t);
+            return DualSaveResult.failure(raw, archive, ms,
+                    t.getClass().getSimpleName() + ": " + t.getMessage());
+        } finally {
+            if (paused) {
+                rt.resumeWorker();
+            }
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        try {
+            if (path != null) {
+                Files.deleteIfExists(path);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void moveReplace(Path from, Path to) throws IOException {
+        try {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -1774,14 +2146,16 @@ public final class RegionService {
         } catch (Throwable t) {
             restamped = "warning: could not restamp .sbm: " + t;
         }
-        // Keep the fast snapshot aligned with the state just installed from .sbm.
+        // Keep the dual fast snapshot aligned with the state just installed from .sbm.
         try {
-            FastSaveResult snapped = saveFastSnapshot();
+            DualSaveResult snapped = saveFastSnapshotDual();
             if (!snapped.saved()) {
-                plugin.getLogger().warning("sbm loaded but fast snapshot refresh failed: " + snapped.describe());
+                plugin.getLogger().warning("sbm loaded but dual fast snapshot refresh failed: " + snapped.describe());
+                // Do not leave an older fast snapshot that would shadow the state just loaded.
+                deleteFastSnapshot();
             }
         } catch (Throwable t) {
-            plugin.getLogger().warning("sbm loaded but fast snapshot refresh failed: " + t);
+            plugin.getLogger().warning("sbm loaded but dual fast snapshot refresh failed: " + t);
         }
         return "sbm loaded: revision=" + m.revision() + " generation=" + m.generation() + " A=" + loaded.aCount()
                 + " groups=" + loaded.activeGroups() + " runtimeRev=" + rev + " epoch=" + newEpoch
@@ -2046,14 +2420,16 @@ public final class RegionService {
                 // pause held until the archive state is installed, then resume exactly once in
                 // finally (reference-counted: a user pause is never cleared).
                 long rev = runtime.resync(engine, epoch, effectivePolicy(), 5000);
-                // Keep the fast snapshot aligned with the archive state just installed.
+                // Keep the dual fast snapshot aligned with the archive state just installed.
                 try {
-                    FastSaveResult snapped = saveFastSnapshot();
+                    DualSaveResult snapped = saveFastSnapshotDual();
                     if (!snapped.saved()) {
-                        plugin.getLogger().warning("archive loaded but fast snapshot refresh failed: " + snapped.describe());
+                        plugin.getLogger().warning("archive loaded but dual fast snapshot refresh failed: " + snapped.describe());
+                        // Do not leave an older fast snapshot that would shadow the loaded archive.
+                        deleteFastSnapshot();
                     }
                 } catch (Throwable t) {
-                    plugin.getLogger().warning("archive loaded but fast snapshot refresh failed: " + t);
+                    plugin.getLogger().warning("archive loaded but dual fast snapshot refresh failed: " + t);
                 }
                 return "archive loaded: groups=" + ar.groups.size() + " revision=" + ar.revision
                         + " runtimeRev=" + rev + " engine " + engine.statsLine();

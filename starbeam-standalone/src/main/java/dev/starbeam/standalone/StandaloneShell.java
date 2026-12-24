@@ -119,6 +119,7 @@ public final class StandaloneShell {
                 case "save" -> save(t);
                 case "load" -> load(t);
                 case "savefast" -> saveFast(t);
+                case "savefastdual" -> saveFastDual(t);
                 case "loadfast" -> loadFast(t);
                 case "unload" -> unload(t);
                 case "batch" -> batch(t);
@@ -209,7 +210,8 @@ public final class StandaloneShell {
                   save [dir]                       save group archive(s) + .sbm snapshot(s) (default workDir)
                   load [dir]                       load .sbm snapshot(s) + group archive(s) from dir
                   savefast [dir] [region]          non-destructive fast snapshot (<region>.sbsnap); stays loaded
-                  loadfast [dir] [region]          cold-load fast snapshot(s) from dir (world sync, no index rebuild)
+                  savefastdual [dir] [region]      dual archive: hot <region>.sbsnap + gzip <region>.sbsnap.gz in one freeze
+                  loadfast [dir] [region]          cold-load fast snapshot(s): hot .sbsnap, else .sbsnap.gz fallback
                   unload [region]                  pure unload: close/release runtime+engine+map, no save, no write
                   batch <n> [seed]                 n random direct edits in one batch per region (timed)
                   stress <n> [seed]                n random event toggles + ticks, then drain (timed)
@@ -481,6 +483,15 @@ public final class StandaloneShell {
             out.println(r.summary());
         }
         out.println("fast-saved to " + dir + " | loaded=" + service.loadedRegionIds());
+    }
+
+    private void saveFastDual(String[] t) throws IOException {
+        Path dir = archiveDir(t);
+        String regionId = t.length > 2 ? t[2] : null;
+        for (StandaloneRegion.FastDualSaveResult r : service.saveDual(regionId, dir)) {
+            out.println(r.summary());
+        }
+        out.println("fast-dual-saved to " + dir + " | loaded=" + service.loadedRegionIds());
     }
 
     private void loadFast(String[] t) throws IOException {

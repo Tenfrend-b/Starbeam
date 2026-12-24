@@ -172,7 +172,7 @@ public final class StarbeamCommand implements CommandExecutor, TabCompleter {
                 }
                 case "save" -> send(sender, service.saveArchive(args.length > 1 ? args[1] : null));
                 case "saveregion" -> {
-                    // Save-only lifecycle path: writes the fast snapshot, keeps the region loaded.
+                    // Save-only lifecycle path: writes the dual fast snapshot (hot + .gz), keeps the region loaded.
                     StarbeamService.RegionSaveResult res = service.saveRegion(args.length > 1 ? args[1] : null);
                     send(sender, res.line());
                 }
