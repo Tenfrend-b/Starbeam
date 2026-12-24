@@ -1,0 +1,24 @@
+java=21.0.4 os=Windows 11 arch=amd64 maxHeapMB=4096
+detail N=256 A=2048383 groups=2048383 buildMs=900.435
+warm step=0 actual=1 togglesList=1 dt=2.7405
+warm step=1 actual=1 togglesList=1 dt=2.5954
+warm step=2 actual=1 togglesList=1 dt=0.0564
+warm step=3 actual=1 togglesList=1 dt=0.0351
+warm step=4 actual=1 togglesList=1 dt=0.0229
+warm step=5 actual=1 togglesList=1 dt=0.0299
+warm step=6 actual=1 togglesList=1 dt=0.0204
+warm step=7 actual=1 togglesList=1 dt=0.0266
+warm step=8 actual=1 togglesList=1 dt=0.0217
+warm step=9 actual=1 togglesList=1 dt=0.0278
+warm step=10 actual=1 togglesList=1 dt=0.0410
+warm step=11 actual=1 togglesList=1 dt=0.0808
+warm step=12 actual=1 togglesList=1 dt=0.0465
+warm step=13 actual=1 togglesList=1 dt=0.0296
+warm step=14 actual=1 togglesList=1 dt=0.0573
+warm step=15 actual=1 togglesList=1 dt=0.0446
+warm step=16 actual=1 togglesList=1 dt=0.0229
+warm step=17 actual=1 togglesList=1 dt=0.0296
+warm step=18 actual=1 togglesList=1 dt=0.0280
+warm step=19 actual=1 togglesList=1 dt=0.0795
+detail barrier->passable                                avg=0.018 median=0.015 p90=0.028 min=0.008 max=0.048 A=2048383 groups=2048383
+detail passable->barrier                                avg=0.027 median=0.016 p90=0.047 min=0.013 max=0.085 A=2048383 groups=2048383

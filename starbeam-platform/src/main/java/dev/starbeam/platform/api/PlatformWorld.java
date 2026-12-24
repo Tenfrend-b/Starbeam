@@ -11,9 +11,12 @@ package dev.starbeam.platform.api;
  * real block at the mapped host position and decides whether it is passable (air/fluid/non-solid).
  * The host reads it on the thread calling {@code start()}, {@code tick()}, {@code flushNow()} or
  * {@code resyncNow()} (normally the server thread), so the read must see the live, authoritative
- * block state at that moment. All three extents must be in {@code 1..1024}; the engine's backing map
- * is padded to the next multiple of 16, and padded cells outside the world extents are treated as
- * BARRIER (fail-closed outside boundary). Use multiples of 16 to avoid padding.</p>
+ * block state at that moment. The same read is also performed on the runtime's automatic-recovery
+ * thread when a queue-full fence triggers a full baseline rebuild, so adapters must make
+ * {@code isPassable} safe for that thread (read-only, non-blocking). All three extents must be in
+ * {@code 1..1024}; the engine's backing map is padded to the next multiple of 16, and padded cells
+ * outside the world extents are treated as BARRIER (fail-closed outside boundary). Use multiples of
+ * 16 to avoid padding.</p>
  */
 public interface PlatformWorld {
     /** Host world name used for display; must not be null. */

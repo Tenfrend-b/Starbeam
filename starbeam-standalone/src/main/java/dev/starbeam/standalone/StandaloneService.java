@@ -499,6 +499,55 @@ public final class StandaloneService implements AutoCloseable {
         bridge.wake();
     }
 
+    /**
+     * Region ids whose runtime is currently rebuilding its baseline ({@code RESYNCING}), in
+     * configuration order. A queue-full fence recovers automatically from the virtual world; this
+     * lets upper layers route diagnostics/queries to the affected StarMaps without polling each
+     * region. During a user pause the automatic rebuild is deferred (still reported here) until
+     * {@link #resume(String)}.
+     */
+    public List<String> resyncingRegionIds() {
+        List<String> out = new ArrayList<>();
+        for (StandaloneRegion r : regions.values()) {
+            if (r.isResyncing()) {
+                out.add(r.id());
+            }
+        }
+        return out;
+    }
+
+    /** Region ids whose worker is paused (user pause and/or internal save pause), in configuration order. */
+    public List<String> pausedRegionIds() {
+        List<String> out = new ArrayList<>();
+        for (StandaloneRegion r : regions.values()) {
+            if (r.isWorkerPaused()) {
+                out.add(r.id());
+            }
+        }
+        return out;
+    }
+
+    /** Recovery warnings (e.g. deep-copy fallback) currently attached to regions, in configuration order. */
+    public List<String> recoveryWarnings() {
+        List<String> out = new ArrayList<>();
+        for (StandaloneRegion r : regions.values()) {
+            String w = r.recoveryWarning();
+            if (w != null) {
+                out.add(r.id() + ": " + w);
+            }
+        }
+        return out;
+    }
+
+    /** One recovery/state line per region (region id, status, autoResyncs, warning, lastFailure). */
+    public List<String> recoveryLines() {
+        List<String> out = new ArrayList<>();
+        for (StandaloneRegion r : regions.values()) {
+            out.add(r.recoveryLine());
+        }
+        return out;
+    }
+
     private List<StandaloneRegion> selected(String regionId) {
         if (regionId == null || regionId.isBlank() || "all".equalsIgnoreCase(regionId)) {
             return new ArrayList<>(regions.values());
@@ -561,6 +610,8 @@ public final class StandaloneService implements AutoCloseable {
         for (StandaloneRegion r : regions.values()) {
             out.add(r.statusLine());
         }
+        out.add("recovery: resyncing=" + resyncingRegionIds() + " paused=" + pausedRegionIds()
+                + " warnings=" + recoveryWarnings());
         out.add("bridge: " + bridge.statsLine());
         out.add("backlog: " + syncBacklogLine());
         return out;

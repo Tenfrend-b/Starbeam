@@ -13,18 +13,34 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** End-to-end behaviour of the tick-driven host, its freshness rules and its lifecycle. */
 class PlatformHostTest {
+
+    private static void waitUntil(String what, long timeoutMs, BooleanSupplier condition) throws Exception {
+        long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+        while (System.nanoTime() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(5L);
+        }
+        assertTrue(condition.getAsBoolean(), "timed out waiting for " + what);
+    }
 
     private static void assertEngineConsistent(PlatformHost h) {
         SealEngine e = h.engine();
@@ -425,41 +441,177 @@ class PlatformHostTest {
                 .queueCapacity(1).flushTimeoutMillis(2000).build());
         h.start();
         try {
+            long epochBefore = h.epoch();
             h.pauseWorker();
             // Fill the capacity-1 queue through the raw runtime test hook until the fence trips.
-            boolean overloaded = false;
-            for (int i = 0; i < 8 && !overloaded; i++) {
-                StarbeamRuntime.SubmitResult r = h.runtime().submitChanges(
+            StarbeamRuntime.SubmitResult overloaded = null;
+            List<CompletableFuture<SealEngine.BatchResult>> fenced = new ArrayList<>();
+            for (int i = 0; i < 32 && overloaded == null; i++) {
+                StarbeamRuntime.SubmitResult r = h.runtime().submitChangesWithFuture(
                         List.of(SealEngine.EngineChange.barrier(12 + i, 12, 12)));
-                overloaded = r.status == StarbeamRuntime.SubmitStatus.OVERLOADED;
-                Thread.sleep(15L);
+                if (r.status == StarbeamRuntime.SubmitStatus.OVERLOADED) {
+                    overloaded = r;
+                } else {
+                    assertEquals(StarbeamRuntime.SubmitStatus.ACCEPTED, r.status);
+                    fenced.add(r.future);
+                }
+                Thread.sleep(5L);
             }
-            assertTrue(overloaded, "queue capacity 1 must fence after the worker is paused");
+            assertNotNull(overloaded, "queue capacity 1 must fence after the worker is paused");
+            final StarbeamRuntime.SubmitResult overflow = overloaded;
+            assertEquals("QUEUE_FULL", overflow.cause);
+            assertFalse(fenced.isEmpty());
+            // Discarded Apply futures complete with an explicit QUEUE_FULL failure (never hang).
+            for (CompletableFuture<SealEngine.BatchResult> f : fenced) {
+                ExecutionException ex = assertThrows(ExecutionException.class,
+                        () -> f.get(3, TimeUnit.SECONDS), "discarded Apply future must not hang");
+                assertTrue(String.valueOf(ex.getCause()).contains("QUEUE_FULL"), String.valueOf(ex.getCause()));
+            }
+            ExecutionException oex = assertThrows(ExecutionException.class,
+                    () -> overflow.future.get(3, TimeUnit.SECONDS));
+            assertTrue(String.valueOf(oex.getCause()).contains("QUEUE_FULL"), String.valueOf(oex.getCause()));
+
+            // The user pause defers the runtime's automatic rebuild, so the fenced state is cleanly
+            // observable and no tick has run yet.
             assertEquals("RESYNCING", h.runtimeStatus());
             assertEquals("RESYNCING", h.status());
-            PlatformQueryResult fenced = h.query(5, 5, 5);
-            assertEquals(PlatformVerdict.PENDING, fenced.verdict());
-            assertEquals("RESYNC_REQUIRED", fenced.reason());
+            PlatformQueryResult fencedQuery = h.query(5, 5, 5);
+            assertEquals(PlatformVerdict.PENDING, fencedQuery.verdict());
+            assertEquals("RESYNC_REQUIRED", fencedQuery.reason());
             assertTrue(h.groups().isEmpty());
+            assertEquals(0, h.runtime().totalAutoResyncs());
+            assertEquals(epochBefore, h.epoch());
 
-            // A world edit notified while fenced must stay pending across the automatic rescan.
+            // A world edit notified while fenced must stay pending across the automatic rebuild.
             w.setPassable(8, 5, 5, true);
             h.notifyBlockChanged(8, 5, 5);
+            assertEquals(1, h.pendingCount());
             h.resumeWorker();
-            assertTrue(h.tick(), "tick auto-rescans a RESYNCING runtime");
+
+            // No tick is needed for recovery: the runtime rebuilds the baseline from the current
+            // world through the injected world/oracle recovery source and publishes epoch+1.
+            waitUntil("automatic overflow recovery from the world", 4000,
+                    () -> h.runtime().status() == StarbeamRuntime.Status.RUNNING
+                            && h.runtime().totalAutoResyncs() >= 1);
+            assertEquals(1, h.runtime().totalAutoResyncs(), "one automatic world rebuild per fence");
+            assertEquals(1, h.runtime().totalResyncs());
+            assertEquals(0, h.runtime().totalRecoveryFailures());
+            assertNull(h.runtime().recoveryWarning(), "world/oracle-sourced recovery is not the deep-copy fallback");
+            assertFalse(h.runtime().isWorkerPaused());
+            assertEquals(epochBefore + 1, h.epoch(), "the host reports the runtime's recovered epoch");
+            assertEquals(epochBefore + 1, h.runtime().epoch());
+            assertEquals(1, h.pendingCount(), "automatic recovery must not drop pending notifications");
+            assertEquals("PENDING", h.status());
+
+            // tick/flushNow still complete the host-level work: the pending position is diffed
+            // against the rebuilt baseline and clears as a same-class no-op.
+            assertTrue(h.tick(), "tick finalizes the pending edit against the auto-recovered baseline");
             assertTrue(h.flushNow(5000), h.stats());
             assertTrue(h.isQuiescent());
-            String stats = h.stats();
-            assertTrue(stats.contains("autoResyncs=1"), stats);
-            assertTrue(h.epoch() >= 2L, "recovery installed a fresh baseline epoch: " + stats);
+            assertEquals("RUNNING", h.status());
+            assertEquals(epochBefore + 1, h.epoch());
+            assertEquals(1, h.runtime().totalAutoResyncs());
+            assertTrue(h.pendingCount() == 0);
             PlatformQueryResult q = h.query(5, 5, 5);
             assertEquals(PlatformVerdict.OPEN, q.verdict());
             assertEquals("NOT_STAR_CLOSED", q.reason());
-            assertEquals(1, q.groupsTouching().length, "the pending door edit was diffed after recovery");
+            assertEquals(1, q.groupsTouching().length, "the pending door edit lives on in the rebuilt baseline");
             assertEquals(1, h.groups().size());
             assertEquals(PlatformVerdict.OPEN, h.groups().get(0).verdict());
             assertEquals(120, h.groups().get(0).size());
             assertEquals(0, h.pendingCount());
+            assertEngineConsistent(h);
+        } finally {
+            h.resumeWorker();
+            h.close();
+        }
+    }
+
+    @Test
+    void tickAutoRescanFallbackStillRecoversResyncingRuntimeWhilePaused() throws Exception {
+        FakeWorld w = PlatformHarness.sealedBoxWorld();
+        PlatformHost h = new PlatformHost(w, PlatformHarness.config()
+                .queueCapacity(1).flushTimeoutMillis(2000).build());
+        h.start();
+        try {
+            h.pauseWorker();
+            StarbeamRuntime.SubmitResult overloaded = null;
+            for (int i = 0; i < 32 && overloaded == null; i++) {
+                StarbeamRuntime.SubmitResult r = h.runtime().submitChanges(
+                        List.of(SealEngine.EngineChange.barrier(12 + i, 12, 12)));
+                if (r.status == StarbeamRuntime.SubmitStatus.OVERLOADED) {
+                    overloaded = r;
+                }
+                Thread.sleep(5L);
+            }
+            assertNotNull(overloaded);
+            assertEquals("RESYNCING", h.status());
+            assertEquals(0, h.runtime().totalAutoResyncs(), "the runtime's own rebuild is deferred while paused");
+
+            // autoResyncOnOverload (default true): tick performs an explicit world/oracle rescan even
+            // while the worker is paused, superseding the deferred automatic rebuild.
+            assertTrue(h.tick(), "tick auto-rescans a RESYNCING runtime");
+            assertTrue(h.flushNow(5000), h.stats());
+            assertEquals("RUNNING", h.status());
+            assertTrue(h.isQuiescent());
+            assertTrue(h.runtime().isWorkerPaused(), "a tick rescan must not clear the user pause");
+            assertEquals(2L, h.epoch(), "tick fallback installs a fresh baseline epoch");
+            assertEquals(2L, h.runtime().epoch());
+            assertEquals(0, h.runtime().totalAutoResyncs(), "the runtime rebuild did not run while paused");
+            assertTrue(h.stats().contains("autoResyncs=1"), "host tick fallback was counted: " + h.stats());
+            assertEquals(PlatformVerdict.SEALED, h.query(5, 5, 5).verdict());
+            assertEngineConsistent(h);
+
+            // Resuming afterwards leaves normal editing functional.
+            h.resumeWorker();
+            w.setPassable(8, 5, 5, true);
+            h.notifyBlockChanged(8, 5, 5);
+            assertTrue(h.flushNow(5000), h.stats());
+            assertEquals(PlatformVerdict.OPEN, h.query(5, 5, 5).verdict());
+            assertTrue(h.isQuiescent());
+            assertEngineConsistent(h);
+        } finally {
+            h.resumeWorker();
+            h.close();
+        }
+    }
+
+    @Test
+    void autoResyncOnOverloadFalseDisablesOnlyTickFallback() throws Exception {
+        FakeWorld w = PlatformHarness.sealedBoxWorld();
+        PlatformHost h = new PlatformHost(w, PlatformHarness.config().queueCapacity(1)
+                .autoResyncOnOverload(false).flushTimeoutMillis(2000).build());
+        h.start();
+        try {
+            long epochBefore = h.epoch();
+            h.pauseWorker();
+            StarbeamRuntime.SubmitResult overloaded = null;
+            for (int i = 0; i < 32 && overloaded == null; i++) {
+                StarbeamRuntime.SubmitResult r = h.runtime().submitChanges(
+                        List.of(SealEngine.EngineChange.barrier(12 + i, 12, 12)));
+                if (r.status == StarbeamRuntime.SubmitStatus.OVERLOADED) {
+                    overloaded = r;
+                }
+                Thread.sleep(5L);
+            }
+            assertNotNull(overloaded);
+            assertEquals("RESYNCING", h.status());
+            // Explicit fallback behavior retained: with the flag off, tick does not rescan.
+            assertFalse(h.tick(), "autoResyncOnOverload=false keeps the tick fallback off");
+            assertTrue(h.runtime().isWorkerPaused());
+            assertEquals(StarbeamRuntime.Status.RESYNCING, h.runtime().status());
+
+            // The runtime's own injected world rebuild still recovers once the pause is released.
+            h.resumeWorker();
+            waitUntil("runtime automatic recovery after resume", 4000,
+                    () -> h.runtime().status() == StarbeamRuntime.Status.RUNNING
+                            && h.runtime().totalAutoResyncs() >= 1);
+            assertEquals(epochBefore + 1, h.epoch());
+            assertNull(h.runtime().recoveryWarning());
+            assertTrue(h.flushNow(5000), h.stats());
+            assertEquals("RUNNING", h.status());
+            assertEquals(PlatformVerdict.SEALED, h.query(5, 5, 5).verdict());
+            assertTrue(h.isQuiescent());
             assertEngineConsistent(h);
         } finally {
             h.resumeWorker();

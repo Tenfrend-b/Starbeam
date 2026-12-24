@@ -3,6 +3,7 @@ package dev.starbeam.engine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -150,6 +151,10 @@ public final class SealEngine {
     private int freeCount;
     private int nextGroupId;
     private int activeGroups;
+    /** Reused per-batch affected-group stamps; avoids allocating arrays sized by group history. */
+    private int[] affectedStamp = new int[64];
+    private int[] affectedIndex = new int[64];
+    private int affectedToken;
 
     // ------------------------------------------------------------------
     // Path B prototype: two-level ownership.  cell -> block -> group.
@@ -330,6 +335,8 @@ public final class SealEngine {
             Arrays.fill(gBlockTail, old, newCap, -1);
             openValid = Arrays.copyOf(openValid, newCap);
             openFlag = Arrays.copyOf(openFlag, newCap);
+            affectedStamp = Arrays.copyOf(affectedStamp, newCap);
+            affectedIndex = Arrays.copyOf(affectedIndex, newCap);
         }
     }
 
@@ -1520,19 +1527,25 @@ public final class SealEngine {
     }
 
     public synchronized boolean isA(long p) {
-        return a.containsKey(p);
+        return map.contains(p) && a.containsKey(p);
     }
 
     public synchronized boolean isA(int x, int y, int z) {
-        return a.containsKey(BinaryStarMap.pack(x, y, z));
+        return map.contains(x, y, z) && a.containsKey(BinaryStarMap.pack(x, y, z));
     }
 
-    /** @return group id, or -1 if p is not an A cell. */
+    /** @return group id, or -1 if p is out of domain or not an A cell. */
     public synchronized int groupOf(long p) {
+        if (!map.contains(p)) {
+            return -1;
+        }
         return ownerOfValue(a.get(p, MISSING));
     }
 
     public synchronized int groupOf(int x, int y, int z) {
+        if (!map.contains(x, y, z)) {
+            return -1;
+        }
         return groupOf(BinaryStarMap.pack(x, y, z));
     }
 
@@ -1778,6 +1791,9 @@ public final class SealEngine {
 
     /** Groups whose A is 6-adjacent to the given cell (for non-A boundary queries). */
     public synchronized int[] groupsTouching(long p) {
+        if (!map.contains(p)) {
+            return new int[0];
+        }
         int[] tmp = new int[6];
         int n = 0;
         for (int d = 0; d < 6; d++) {
@@ -1822,6 +1838,20 @@ public final class SealEngine {
         freeCount = 0;
         nextGroupId = 0;
         activeGroups = 0;
+        // Zero-result baselines: no passable cell (solid rock) or no barrier at all (void) can
+        // contain a star-closed A cell. This avoids an O(volume) line scan for 1024^3 solid maps.
+        if (map.passableCount() == 0 || map.barrierCount() == 0) {
+            revision++;
+            return;
+        }
+        if (map.passableCount() <= 3_000_000L) {
+            // Sparse passable cells: enumerate only passable page bits instead of scanning the
+            // whole X-line interval (which is 0..sizeX-1 on every line of a default-barrier map).
+            rebuildIndexFromPassablePages();
+            reblockAllPagesFromRawGroups();
+            revision++;
+            return;
+        }
         // Enumerate candidate star-closed cells from the root line intervals along X.
         for (int y = 0; y < map.sizeY(); y++) {
             for (int z = 0; z < map.sizeZ(); z++) {
@@ -1843,6 +1873,50 @@ public final class SealEngine {
         // components (blocks) and rewrite the values to (block, indexInBlock).
         reblockAllPagesFromRawGroups();
         revision++;
+    }
+
+    /** Candidate enumeration for sparse passable maps: visit only set bits of non-barrier pages. */
+    private void rebuildIndexFromPassablePages() {
+        int pagesX = map.pagesX();
+        int pagesZ = map.pagesZ();
+        int pagesTotal = map.pagesTotal();
+        for (int pi = 0; pi < pagesTotal; pi++) {
+            byte state = map.pageStateAt(pi);
+            if (state == BinaryStarMap.ALL_BARRIER) {
+                continue;
+            }
+            int bx = (pi % pagesX) << 4;
+            int rest = pi / pagesX;
+            int bz = (rest % pagesZ) << 4;
+            int by = (rest / pagesZ) << 4;
+            if (state == BinaryStarMap.ALL_PASSABLE) {
+                for (int li = 0; li < 4096; li++) {
+                    tryBuildComponentAt(bx + (li & 15), by + ((li >>> 8) & 15), bz + ((li >>> 4) & 15));
+                }
+            } else {
+                long[] words = map.mixedWordsReadOnly(pi);
+                if (words == null) {
+                    continue;
+                }
+                for (int wi = 0; wi < 64; wi++) {
+                    long word = words[wi];
+                    while (word != 0L) {
+                        int bit = Long.numberOfTrailingZeros(word);
+                        int li = (wi << 6) | bit;
+                        tryBuildComponentAt(bx + (li & 15), by + ((li >>> 8) & 15), bz + ((li >>> 4) & 15));
+                        word &= word - 1L;
+                    }
+                }
+            }
+        }
+    }
+
+    private void tryBuildComponentAt(int x, int y, int z) {
+        long p = BinaryStarMap.pack(x, y, z);
+        if (a.containsKey(p) || !map.isStarClosed(p)) {
+            return;
+        }
+        buildComponent(p);
     }
 
     private void buildComponent(long start) {
@@ -2037,6 +2111,46 @@ public final class SealEngine {
         public String fallbackReason;
     }
 
+    /**
+     * Normalizes one batch before it touches the map: last target per cell wins, then cells whose
+     * final target equals the current map state are dropped. {@code toggles} therefore contains
+     * distinct cells only; {@link BatchResult#actualToggles} reports these distinct real changes,
+     * while {@link BatchResult#changes} keeps the input count.
+     */
+    private List<EngineChange> normalizeBatchChanges(List<EngineChange> changes) {
+        int n = changes.size();
+        if (n == 1) {
+            EngineChange c = changes.get(0);
+            if (c == null || !inBounds(c.x, c.y, c.z)) {
+                return java.util.Collections.emptyList();
+            }
+            if (map.isBarrier(c.x, c.y, c.z) == c.barrier) {
+                return java.util.Collections.emptyList();
+            }
+            List<EngineChange> one = new ArrayList<>(1);
+            one.add(c);
+            return one;
+        }
+        // Last write wins for duplicate / contradictory entries. LinkedHashMap keeps the order of
+        // the last occurrence of each cell so candidate scans remain deterministic and local.
+        LinkedHashMap<Long, EngineChange> finalTargets = new LinkedHashMap<>(Math.min(n * 2, 1 << 20));
+        for (EngineChange c : changes) {
+            if (c == null || !inBounds(c.x, c.y, c.z)) {
+                continue;
+            }
+            long p = BinaryStarMap.pack(c.x, c.y, c.z);
+            finalTargets.remove(p);
+            finalTargets.put(p, c);
+        }
+        List<EngineChange> toggles = new ArrayList<>(finalTargets.size());
+        for (EngineChange c : finalTargets.values()) {
+            if (map.isBarrier(c.x, c.y, c.z) != c.barrier) {
+                toggles.add(c);
+            }
+        }
+        return toggles;
+    }
+
     public synchronized BatchResult applyChanges(List<EngineChange> changes) {
         long t0 = System.nanoTime();
         BatchResult result = new BatchResult();
@@ -2048,16 +2162,7 @@ public final class SealEngine {
             result.aAfter = a.size();
             return result;
         }
-        List<EngineChange> toggles = new ArrayList<>(changes.size());
-        for (EngineChange c : changes) {
-            if (!inBounds(c.x, c.y, c.z)) {
-                continue;
-            }
-            boolean old = map.isBarrier(c.x, c.y, c.z);
-            if (old != c.barrier) {
-                toggles.add(c);
-            }
-        }
+        List<EngineChange> toggles = normalizeBatchChanges(changes);
         result.actualToggles = toggles.size();
         if (toggles.isEmpty()) {
             result.nanos = System.nanoTime() - t0;
@@ -2211,13 +2316,17 @@ public final class SealEngine {
 
         final boolean fastBreakSingle = singleBreakCandidate && minus.isEmpty() && plus.size() == 1
                 && plus.get(0) == singleBreakCell;
-        // Pure A-removal (all toggled cells were A and become barriers; no new A cells) leaves the
-        // cached c(p) of every surviving A cell unchanged: an A neighbour and a barrier neighbour
-        // both contribute 0 to c(p). Removed cells are dropped from their block summaries in
-        // removeA. The fast break paths below likewise replace barriers by enclosed A cells and
-        // leave all surviving c(p) values unchanged. Skip the conservative 7-cell invalidation
-        // sweeps in these cases.
-        final boolean pureARemoval = plus.isEmpty() && !minus.isEmpty() && minus.size() == toggles.size();
+        // Safe A-removal shortcut: every toggle is a barrier PLACEMENT on a cell that was A before
+        // the batch (minus is exactly the set of toggled A cells), no other A cell loses closure and
+        // no new A cell appears. Changing A -> barrier leaves every surviving A cell's c(p)
+        // unchanged (both an A neighbour and a barrier neighbour contribute 0), so only the removed
+        // cells need their contribution dropped in removeA. The placementBatch guard is essential:
+        // a passable toggle (barrier removal) can make a DIFFERENT old A cell lose closure; equal
+        // sizes alone must never admit that case (D-01). With unique normalized toggles,
+        // minus.size()==toggles.size() implies the coordinate sets are identical because placement
+        // candidates can only remove A cells that were themselves toggled into barriers.
+        final boolean pureARemoval = placementBatch && plus.isEmpty() && !minus.isEmpty()
+                && minus.size() == toggles.size();
 
         // Multi-cell "break blocks" verdict fast path (pure barrier-removal batch). When every
         // toggle becomes an A cell (plus.size == toggles.size), no old A cell loses closure
@@ -2261,10 +2370,6 @@ public final class SealEngine {
         }
 
         final int oldNextGroupId = nextGroupId;
-        final boolean[] wasOpenValid = Arrays.copyOf(openValid, oldNextGroupId);
-        final boolean[] wasOpenFlag = Arrays.copyOf(openFlag, oldNextGroupId);
-        final int[] oldSizeSnapshot = Arrays.copyOf(gSize, oldNextGroupId);
-        final int[] minusCountByGroup = new int[oldNextGroupId];
         boolean allBarrierToggles = plus.isEmpty();
         if (allBarrierToggles) {
             for (EngineChange c : toggles) {
@@ -2276,31 +2381,53 @@ public final class SealEngine {
         }
 
         // Only groups with a cell in S_aff = toggles U plus U minus U N6(...) can change verdict.
-        boolean[] affected = new boolean[oldNextGroupId];
+        // Collect just those old groups using reusable generation stamps, then snapshot only them.
+        // This keeps every batch O(#affected groups), independent of the historical nextGroupId
+        // high-water mark (P-02).
+        int aToken = ++affectedToken;
+        if (aToken == 0) {
+            Arrays.fill(affectedStamp, 0);
+            aToken = ++affectedToken;
+        }
+        affectedToken = aToken;
+        LongList affectedGroups = new LongList(Math.max(8, toggles.size() * 2 + 4));
         for (EngineChange c : toggles) {
-            markAffectedCell(BinaryStarMap.pack(c.x, c.y, c.z), affected, oldNextGroupId);
+            markAffectedCellFast(BinaryStarMap.pack(c.x, c.y, c.z), affectedGroups);
         }
         for (int i = 0; i < plus.size(); i++) {
-            markAffectedCell(plus.get(i), affected, oldNextGroupId);
+            markAffectedCellFast(plus.get(i), affectedGroups);
         }
         for (int i = 0; i < minus.size(); i++) {
-            long p = minus.get(i);
-            long v = a.get(p, MISSING);
+            markAffectedCellFast(minus.get(i), affectedGroups);
+        }
+        int nAffected = affectedGroups.size();
+        boolean[] wasOpenValid = new boolean[nAffected];
+        boolean[] wasOpenFlag = new boolean[nAffected];
+        int[] oldSizeSnapshot = new int[nAffected];
+        int[] minusCountByGroup = new int[nAffected];
+        for (int i = 0; i < nAffected; i++) {
+            int g = (int) affectedGroups.get(i);
+            oldSizeSnapshot[i] = gSize[g];
+            wasOpenValid[i] = openValid[g];
+            wasOpenFlag[i] = openFlag[g];
+        }
+        for (int i = 0; i < minus.size(); i++) {
+            long v = a.get(minus.get(i), MISSING);
             if (v != MISSING) {
                 int og = ownerOfValue(v);
-                if (og >= 0 && og < oldNextGroupId) {
-                    minusCountByGroup[og]++;
+                if (og >= 0 && og < oldNextGroupId && affectedStamp[og] == affectedToken) {
+                    minusCountByGroup[affectedIndex[og]]++;
                 }
             }
-            markAffectedCell(p, affected, oldNextGroupId);
         }
-        for (int g = 0; g < oldNextGroupId; g++) {
-            if (affected[g] && oldSizeSnapshot[g] > 0) {
+        for (int i = 0; i < nAffected; i++) {
+            if (oldSizeSnapshot[i] > 0) {
                 // In a barrier-placement-only batch old A only shrinks (and may split); a
                 // previously cached SEALED group cannot become OPEN even if new A cells appear
                 // elsewhere from the placement. Keep its verdict valid. Non-affected groups are
                 // untouched as before.
-                if (!(placementBatch && wasOpenValid[g] && !wasOpenFlag[g])) {
+                int g = (int) affectedGroups.get(i);
+                if (!(placementBatch && wasOpenValid[i] && !wasOpenFlag[i])) {
                     openValid[g] = false;
                     openFlag[g] = false;
                 }
@@ -2362,11 +2489,15 @@ public final class SealEngine {
         }
         if (allBarrierToggles && !result.fallbackUsed) {
             // Adding barriers can never open a previously SEALED, size-preserving group.
-            for (int g = 0; g < oldNextGroupId; g++) {
-                if (!wasOpenValid[g] || wasOpenFlag[g] || !live(g)) {
+            for (int i = 0; i < nAffected; i++) {
+                if (!wasOpenValid[i] || wasOpenFlag[i]) {
                     continue;
                 }
-                int expected = oldSizeSnapshot[g] - minusCountByGroup[g];
+                int g = (int) affectedGroups.get(i);
+                if (!live(g)) {
+                    continue;
+                }
+                int expected = oldSizeSnapshot[i] - minusCountByGroup[i];
                 if (gSize[g] == expected) {
                     openValid[g] = true;
                     openFlag[g] = false;
@@ -2516,24 +2647,26 @@ public final class SealEngine {
         }
     }
 
-    private void markAffectedCell(long p, boolean[] affected, int oldNextGroupId) {
-        markOldGroupAt(p, affected, oldNextGroupId);
+    private void markAffectedCellFast(long p, LongList affectedGroups) {
+        markOldGroupFast(p, affectedGroups);
         for (int d = 0; d < 6; d++) {
             long q = neighbor(p, d);
             if (q >= 0) {
-                markOldGroupAt(q, affected, oldNextGroupId);
+                markOldGroupFast(q, affectedGroups);
             }
         }
     }
 
-    private void markOldGroupAt(long q, boolean[] affected, int oldNextGroupId) {
+    private void markOldGroupFast(long q, LongList affectedGroups) {
         long v = a.get(q, MISSING);
         if (v == MISSING) {
             return;
         }
         int g = ownerOfValue(v);
-        if (g >= 0 && g < oldNextGroupId) {
-            affected[g] = true;
+        if (g >= 0 && g < nextGroupId && affectedStamp[g] != affectedToken) {
+            affectedStamp[g] = affectedToken;
+            affectedIndex[g] = affectedGroups.size();
+            affectedGroups.add(g);
         }
     }
 
@@ -3821,6 +3954,9 @@ public final class SealEngine {
     public static final class Verification {
         public boolean ok = true;
         public final List<String> problems = new ArrayList<>();
+        /** True iff the independent raw-map oracle audit also ran and matched. */
+        public boolean independentAuditOk;
+        public long auditElapsedNanos;
 
         public void fail(String s) {
             ok = false;
@@ -3836,9 +3972,13 @@ public final class SealEngine {
     }
 
     /**
-     * Checks structural invariants: AIndex/member-list/group consistency, group connectivity, no
-     * cross-group A-A edges, and consistency of every maintained page topology (rebuilt and
-     * compared). Does not rely on any tree (there is none).
+     * Full correctness verification. First checks all structural invariants (AIndex/member-list/
+     * group consistency, connectivity, no cross-group A-A edges, maintained page topology) and
+     * then runs an INDEPENDENT oracle ({@link SealEngineAudit}) that recomputes A, groups and every
+     * OPEN/SEALED verdict from the raw {@link BinaryStarMap} barrier bits, without reading the
+     * engine's A index, c(p) cache, verdict cache, derived line summaries or page topology. It also
+     * compares cached known c(p) contributions and cached verdicts. This is deliberately a
+     * low-frequency, exact debug/CI primitive; performance is secondary.
      */
     public synchronized Verification verify() {
         Verification v = new Verification();
@@ -4116,6 +4256,25 @@ public final class SealEngine {
                 v.fail("page " + page + " topology labels differ from current A local components");
             }
         }
+        // --- independent raw-map oracle: map -> A -> groups -> verdicts/caches ---
+        try {
+            SealEngineAudit.AuditResult audit = SealEngineAudit.audit(this);
+            v.auditElapsedNanos = audit.elapsedNanos;
+            v.independentAuditOk = audit.ok;
+            if (!audit.ok) {
+                v.fail("independent raw-map oracle mismatch: " + audit.summary());
+                int shown = 0;
+                for (String p : audit.problems) {
+                    if (shown++ >= 20) {
+                        break;
+                    }
+                    v.fail("audit: " + p);
+                }
+            }
+        } catch (RuntimeException ex) {
+            v.independentAuditOk = false;
+            v.fail("independent raw-map oracle threw " + ex);
+        }
         return v;
     }
 
@@ -4176,16 +4335,12 @@ public final class SealEngine {
         return true;
     }
 
-    /** Recomputes the canonical partition by pure BFS from A; used as an oracle in tests. */
+    /**
+     * Independent oracle partition: recomputed from the raw map's barrier bits (map -> A -> BFS)
+     * in exactly the encoding of {@link #currentPartition()}.
+     */
     public synchronized long[] oraclePartition() {
-        LongList cells = new LongList(a.size());
-        a.forEach((p, v) -> {
-            cells.add(p);
-            return true;
-        });
-        long[] arr = cells.toArray();
-        Arrays.sort(arr);
-        return canonicalPartition(arr);
+        return SealEngineAudit.oraclePartition(this);
     }
 
     private long[] canonicalPartition(long[] sortedCells) {

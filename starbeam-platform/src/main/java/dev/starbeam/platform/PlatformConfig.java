@@ -95,10 +95,17 @@ public final class PlatformConfig {
     }
 
     /**
-     * When true (default), a runtime left in RESYNCING by a queue-full fence is recovered on the next
-     * tick with a fresh baseline scan (new epoch) instead of staying PENDING until an explicit
-     * {@link PlatformHost#requestResync()} / {@link PlatformHost#resyncNow()}. When false the host
-     * stays PENDING/RESYNCING after such a fence until an explicit resync is requested.
+     * Controls the host's tick-time fallback rescan for a runtime observed in RESYNCING. When true
+     * (default), {@link PlatformHost#tick()} scans the world/oracle (new epoch) instead of leaving the
+     * runtime PENDING; this still covers a runtime whose own automatic rebuild is deferred by a user
+     * pause. When false, tick() leaves a RESYNCING runtime alone and explicit
+     * {@link PlatformHost#requestResync()} / {@link PlatformHost#resyncNow()} remain the fallback.
+     *
+     * <p>Note (Starbeam 1.1 feedback fix D-04): a queue-full fence is now always followed by the
+     * runtime's own automatic full-baseline rebuild from the world/oracle recovery source injected by
+     * {@link PlatformHost}. That automatic rebuild runs once the worker is not user-paused, regardless
+     * of this flag; the flag therefore only disables the additional tick-time explicit rescan, not
+     * overflow recovery altogether.</p>
      */
     public boolean autoResyncOnOverload() {
         return autoResyncOnOverload;

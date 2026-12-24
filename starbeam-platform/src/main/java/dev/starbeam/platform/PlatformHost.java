@@ -37,9 +37,18 @@ import java.util.concurrent.locks.ReentrantLock;
  *   <li>{@link #notifyBlockChanged}/{@link #notifyBlocksChanged} only record region-local positions in
  *       a coalescing pending set (position -&gt; notification sequence). No world read and no engine
  *       write happens in a notification.</li>
+ *   <li>On a queue-full fence the {@link StarbeamRuntime} fails every discarded Apply future
+ *       explicitly, enters {@code RESYNCING}, and automatically rebuilds a fresh baseline from the
+ *       CURRENT world through the current oracle snapshot (via the recovery source injected below),
+ *       publishing epoch+1. That rebuild runs on the runtime's recovery thread, takes no host lock,
+ *       and is deferred while a user pause is active. Pending notifications are kept across the
+ *       rebuild; once the runtime is RUNNING again, tick() diffs them against the recovered baseline.
+ *       tick()'s RESYNCING branch remains an explicit fallback (e.g. while paused, or when
+ *       {@code autoResyncOnOverload} is enabled) for oracle registration / {@link #requestResync()}
+ *       / {@link #resyncNow()}.</li>
  *   <li>{@link #tick()} runs on the server thread and is non-blocking with respect to the worker.
  *       It first performs a baseline rescan when one is due (oracle registration/unregistration,
- *       explicit rescan, or a queue-full fence / RESYNCING runtime), then finalizes an applied
+ *       explicit rescan, or a RESYNCING runtime as the tick fallback), then finalizes an applied
  *       in-flight batch, and only when the runtime is quiescent reads the world/oracle for every
  *       pending position, diffs against the <b>applied</b> map, and submits the actual
  *       barrier&lt;-&gt;passable transitions as one runtime batch. Positions are removed from pending
@@ -277,10 +286,13 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
      * for a submitted batch to complete.
      *
      * <ol>
-     *   <li>If a baseline rescan is due (oracle registration/unregistration, {@link #requestResync()},
-     *       or a RESYNCING runtime), scan the world/oracle and resync the runtime (new epoch). This is
-     *       the only potentially heavy in-tick work; it happens at most once per tick and only when a
-     *       rescan was requested or the runtime was fenced.</li>
+     *   <li>If an explicit baseline rescan is due (oracle registration/unregistration,
+     *       {@link #requestResync()}), or a RESYNCING runtime is observed and tick fallback is enabled
+     *       ({@link PlatformConfig#autoResyncOnOverload()}), scan the world/oracle and resync the
+     *       runtime (new epoch). This is the only potentially heavy in-tick work; it happens at most
+     *       once per tick. A queue-full fence normally recovers automatically inside the runtime
+     *       WITHOUT any tick (from the injected world/oracle recovery source), so this branch is a
+     *       fallback for e.g. a user-paused worker or a runtime whose automatic rebuild was deferred.</li>
      *   <li>If a previously accepted batch has been applied, finalize it: pending entries whose
      *       notification sequence is unchanged are removed; newer re-notifications stay pending.</li>
      *   <li>If the runtime is quiescent and positions are pending, read the world/oracle, diff
@@ -813,30 +825,20 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
      */
     private boolean rebuildBaselineLocked() {
         long t0 = System.nanoTime();
-        BinaryStarMap freshMap = new BinaryStarMap(sx, sy, sz);
-        // The fresh map starts ALL_BARRIER, so 16-aligned padding outside the declared world extents
-        // stays BARRIER (fail-closed outside boundary). Carve only passable world cells.
-        for (int y = 0; y < sy; y++) {
-            for (int z = 0; z < sz; z++) {
-                for (int x = 0; x < sx; x++) {
-                    if (!desiredBarrierLocked(x, y, z)) {
-                        freshMap.setBarrier(x, y, z, false);
-                    }
-                }
-            }
-        }
-        // Bulk carving from the ALL_BARRIER default does not update line extrema; recompute once.
-        freshMap.rebuildSummariesFromPages();
-        SealEngine freshEngine = new SealEngine(freshMap);
-        freshEngine.rebuildIndexFromMap();
+        List<BlockStateOracle> oracles = orderedOracles;
+        boolean takeover = !oracles.isEmpty();
+        SealEngine freshEngine = scanBaselineEngine(oracles, takeover, true);
         long t1 = System.nanoTime();
-        long nextEpoch = epoch + 1L;
-        String policy = config.policyVersion() + (takeoverActive ? "+takeover" : "");
+        StarbeamRuntime rt = runtime;
+        // The runtime may have auto-recovered after an overflow fence since our cached epoch was
+        // last updated; always continue from the runtime's published epoch.
+        long nextEpoch = Math.max(epoch, rt == null ? epoch : rt.epoch()) + 1L;
+        String policy = config.policyVersion() + (takeover ? "+takeover" : "");
 
         boolean installed;
-        StarbeamRuntime rt = runtime;
         if (rt == null || rt.status() == StarbeamRuntime.Status.CLOSED) {
-            runtime = new StarbeamRuntime(freshEngine, nextEpoch, policy, config.queueCapacity());
+            runtime = new StarbeamRuntime(freshEngine, nextEpoch, policy, config.queueCapacity(),
+                    0L, recoverySource());
             installed = true;
         } else {
             long rev = rt.resync(freshEngine, nextEpoch, policy, resyncWaitMillis());
@@ -861,6 +863,97 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
         lastFailure = "BASELINE_RESYNC_FAILED (" + ((t2 - t0) / 1_000_000L) + "ms): "
                 + (runtime == null ? "runtime=null" : runtime.statsLine());
         return false;
+    }
+
+    /**
+     * Scans the world (and a snapshot oracle list, if any) into a fresh indexed engine. Called
+     * under the host lock by an explicit scan ({@code recordOracleStats=true}) and on the runtime's
+     * automatic overflow-recovery thread ({@code false}, no host lock held).
+     */
+    private SealEngine scanBaselineEngine(List<BlockStateOracle> oracles, boolean takeover,
+                                          boolean recordOracleStats) {
+        BinaryStarMap freshMap = new BinaryStarMap(sx, sy, sz);
+        // The fresh map starts ALL_BARRIER, so 16-aligned padding outside the declared world extents
+        // stays BARRIER (fail-closed outside boundary). Carve only passable world cells.
+        long calls = 0L, deferred = 0L, errors = 0L, nanos = 0L;
+        String lastError = null;
+        for (int y = 0; y < sy; y++) {
+            for (int z = 0; z < sz; z++) {
+                for (int x = 0; x < sx; x++) {
+                    boolean passableByDefault = world.isPassable(x, y, z);
+                    boolean barrier;
+                    if (!takeover) {
+                        barrier = !passableByDefault;
+                    } else {
+                        if (recordOracleStats) {
+                            calls++;
+                        }
+                        long ot0 = recordOracleStats ? System.nanoTime() : 0L;
+                        BlockClassification result = null;
+                        for (BlockStateOracle oracle : oracles) {
+                            try {
+                                result = oracle.classify(x, y, z, passableByDefault);
+                            } catch (Throwable t) {
+                                result = null;
+                                if (recordOracleStats) {
+                                    errors++;
+                                    lastError = oracle.getClass().getName() + "@" + x + "," + y + "," + z + ": " + t;
+                                }
+                            }
+                            if (result != null) {
+                                break;
+                            }
+                        }
+                        if (recordOracleStats) {
+                            nanos += System.nanoTime() - ot0;
+                        }
+                        if (result == null) {
+                            if (recordOracleStats) {
+                                deferred++;
+                            }
+                            barrier = !passableByDefault;
+                        } else {
+                            barrier = result == BlockClassification.BARRIER;
+                        }
+                    }
+                    if (!barrier) {
+                        freshMap.setBarrier(x, y, z, false);
+                    }
+                }
+            }
+        }
+        // Bulk carving from the ALL_BARRIER default does not update line extrema; recompute once.
+        freshMap.rebuildSummariesFromPages();
+        SealEngine freshEngine = new SealEngine(freshMap);
+        freshEngine.rebuildIndexFromMap();
+        if (recordOracleStats) {
+            oracleCalls += calls;
+            oracleDeferred += deferred;
+            oracleErrors += errors;
+            oracleNanos += nanos;
+            if (lastError != null) {
+                lastOracleError = lastError;
+            }
+        }
+        return freshEngine;
+    }
+
+    /**
+     * Recovery baseline source injected into the runtime: after a queue-full fence the runtime
+     * rebuilds the baseline from the CURRENT world through the current oracle snapshot on its own
+     * recovery thread, then publishes it as epoch+1. It deliberately takes no host lock (a tick or
+     * flush holding that lock may be waiting on an explicit {@code runtime.resync}), and it does
+     * not mutate host counters; oracle registration changes set {@code rescanRequested} and are
+     * applied by the next explicit tick rescan.
+     */
+    private StarbeamRuntime.RecoveryBaselineSource recoverySource() {
+        return request -> {
+            List<BlockStateOracle> oracles = orderedOracles;
+            boolean takeover = !oracles.isEmpty();
+            SealEngine fresh = scanBaselineEngine(oracles, takeover, false);
+            String policy = config.policyVersion() + (takeover ? "+takeover" : "");
+            return new StarbeamRuntime.RecoveryBaseline(fresh, request.epoch() + 1L, policy, null);
+        };
     }
 
     private long resyncWaitMillis() {
@@ -917,10 +1010,22 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     // tick steps
     // ------------------------------------------------------------------
 
-    /** Reflects an applied batch: drops only pending entries not re-notified since submission. */
+    /**
+     * Reflects an applied batch: drops only pending entries not re-notified since submission. A
+     * batch whose future failed (overflow fence / apply failure) was NOT applied: keep every pending
+     * entry so it is re-diffed against the recovered baseline. With D-04 auto recovery the runtime
+     * publishes a new baseline at the fence revision, which can be &gt;= inflight.revision even
+     * though the inflight batch itself was discarded; the failed future is the authoritative signal.
+     */
     private boolean finalizeInflightLocked(StarbeamRuntime rt) {
         Inflight inf = inflight;
         inflight = null;
+        boolean failed = inf.future != null && inf.future.isCompletedExceptionally();
+        if (failed) {
+            // Pending entries stay pending; the next tick (once RUNNING) re-diffs the world against
+            // the new baseline and resubmits only the actual differences.
+            return true;
+        }
         for (Map.Entry<Long, Long> e : inf.submitted.entrySet()) {
             Long cur = pending.get(e.getKey());
             if (cur != null && cur.longValue() == e.getValue().longValue()) {
@@ -1084,7 +1189,7 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
             return "region=" + regionId + " world=" + worldName + " origin=(" + config.originX() + ","
                     + config.originY() + "," + config.originZ() + ") domain=" + sx + "x" + sy + "x" + sz
                     + " status=" + statusLocked() + " quiescent=" + isFullyQuiescentLocked()
-                    + " epoch=" + epoch + " " + rtStats
+                    + " epoch=" + (rt != null ? rt.epoch() : epoch) + " " + rtStats
                     + " pending=" + pending.size()
                     + " inflight=" + (inflight == null ? 0 : inflight.submitted.size())
                     + " inflightRev=" + (inflight == null ? -1L : inflight.revision)
@@ -1129,7 +1234,8 @@ public final class PlatformHost implements StarbeamPlatformAPI, AutoCloseable {
     public long epoch() {
         lock.lock();
         try {
-            return epoch;
+            StarbeamRuntime rt = runtime;
+            return rt != null ? rt.epoch() : epoch;
         } finally {
             lock.unlock();
         }

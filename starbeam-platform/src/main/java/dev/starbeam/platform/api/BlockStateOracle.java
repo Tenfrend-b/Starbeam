@@ -10,8 +10,10 @@ package dev.starbeam.platform.api;
  * when the host reports it as non-passable. Coordinates are the host's region-local coordinates,
  * exactly like {@link PlatformWorld}. The oracle runs on the thread calling
  * {@code PlatformHost.start()}, {@code tick()}, {@code flushNow()} or {@code resyncNow()} (normally the
- * platform server thread), so it must be fast, non-blocking and must not call back into the host to
- * register/unregister or rescan.</p>
+ * platform server thread), or on the runtime's automatic-recovery thread after a queue-full fence
+ * (see {@link PlatformHost}'s overflow auto-recovery; the oracle list is snapshotted without taking
+ * the host lock). It must therefore be fast, non-blocking, safe to call from those threads, and must
+ * not call back into the host to register/unregister or rescan.</p>
  *
  * <p>Return {@code null} (or throw) to defer to the next lower-priority oracle, and finally to the
  * world default ({@code passableByDefault}, read from {@link PlatformWorld#isPassable} just before

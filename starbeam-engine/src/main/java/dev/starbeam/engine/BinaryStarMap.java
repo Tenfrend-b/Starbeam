@@ -85,12 +85,10 @@ public final class BinaryStarMap {
         this.minZ = new short[sx * sy];
         this.maxZ = new short[sx * sy];
         // Default is ALL_BARRIER per ADR-006; a baseline loader explicitly fills PASSABLE pages.
-        Arrays.fill(minX, NO_MIN);
-        Arrays.fill(minY, NO_MIN);
-        Arrays.fill(minZ, NO_MIN);
-        Arrays.fill(maxX, NO_MAX);
-        Arrays.fill(maxY, NO_MAX);
-        Arrays.fill(maxZ, NO_MAX);
+        // The page state is all-barrier, so every line summary must describe a full barrier line
+        // (min=0, max=size-1) right away. Leaving the empty sentinel here would make later
+        // removeBarrierFromSummary calls skip the rescan and leave stale extents behind.
+        fillAllBarrierSummary();
         // Default pages are ALL_BARRIER, so the initial counts must reflect a full barrier domain.
         barrierCount = totalCells;
         passableCount = 0;
@@ -205,18 +203,36 @@ public final class BinaryStarMap {
     // lifecycle / baseline
     // ------------------------------------------------------------------
     /**
-     * Reinitialises the whole domain to PASSABLE (open vacuum) with no barriers.
-     * This is the baseline start for a void/skyblock world; every page becomes ALL_PASSABLE.
+     * Fills every root line summary with the extents of an all-barrier domain: [0, size-1].
+     * This is O(lines), not O(volume), so the constructor and resets stay cheap even at 1024^3.
      */
-    public void resetAllPassable() {
-        Arrays.fill(pageState, ALL_PASSABLE);
-        Arrays.fill(mixed, null);
+    private void fillAllBarrierSummary() {
+        Arrays.fill(minX, (short) 0);
+        Arrays.fill(maxX, (short) (sizeX - 1));
+        Arrays.fill(minY, (short) 0);
+        Arrays.fill(maxY, (short) (sizeY - 1));
+        Arrays.fill(minZ, (short) 0);
+        Arrays.fill(maxZ, (short) (sizeZ - 1));
+    }
+
+    /** Fills every root line summary with the empty sentinel (no barrier on any line). O(lines). */
+    private void fillNoBarrierSummary() {
         Arrays.fill(minX, NO_MIN);
         Arrays.fill(maxX, NO_MAX);
         Arrays.fill(minY, NO_MIN);
         Arrays.fill(maxY, NO_MAX);
         Arrays.fill(minZ, NO_MIN);
         Arrays.fill(maxZ, NO_MAX);
+    }
+
+    /**
+     * Reinitialises the whole domain to PASSABLE (open vacuum) with no barriers.
+     * This is the baseline start for a void/skyblock world; every page becomes ALL_PASSABLE.
+     */
+    public void resetAllPassable() {
+        Arrays.fill(pageState, ALL_PASSABLE);
+        Arrays.fill(mixed, null);
+        fillNoBarrierSummary();
         barrierCount = 0;
         passableCount = totalCells;
     }
@@ -225,12 +241,7 @@ public final class BinaryStarMap {
     public void resetAllBarrier() {
         Arrays.fill(pageState, ALL_BARRIER);
         Arrays.fill(mixed, null);
-        Arrays.fill(minX, (short) 0);
-        Arrays.fill(maxX, (short) (sizeX - 1));
-        Arrays.fill(minY, (short) 0);
-        Arrays.fill(maxY, (short) (sizeY - 1));
-        Arrays.fill(minZ, (short) 0);
-        Arrays.fill(maxZ, (short) (sizeZ - 1));
+        fillAllBarrierSummary();
         barrierCount = totalCells;
         passableCount = 0;
     }
@@ -282,8 +293,8 @@ public final class BinaryStarMap {
         if (mixedPages == null || mixedPages.length != pagesTotal) {
             throw new IllegalArgumentException("mixed page array must have " + pagesTotal + " entries");
         }
-        System.arraycopy(states, 0, pageState, 0, pagesTotal);
-        Arrays.fill(mixed, null);
+        // Validate everything before mutating this map so a rejected archive leaves the previous
+        // pages, counts and summaries fully intact instead of half-installed and inconsistent.
         long barrier = 0;
         for (int i = 0; i < pagesTotal; i++) {
             byte st = states[i];
@@ -292,7 +303,6 @@ public final class BinaryStarMap {
                 if (w == null || w.length != 64) {
                     throw new IllegalArgumentException("MIXED page " + i + " needs 64 words");
                 }
-                mixed[i] = w;
                 for (long word : w) {
                     barrier += 64 - Long.bitCount(word);
                 }
@@ -302,6 +312,13 @@ public final class BinaryStarMap {
                 throw new IllegalArgumentException("invalid page state " + st + " at page " + i);
             }
         }
+        System.arraycopy(states, 0, pageState, 0, pagesTotal);
+        Arrays.fill(mixed, null);
+        for (int i = 0; i < pagesTotal; i++) {
+            if (states[i] == MIXED) {
+                mixed[i] = mixedPages[i];
+            }
+        }
         barrierCount = barrier;
         passableCount = totalCells - barrier;
         rebuildSummariesFromPages();
@@ -309,16 +326,25 @@ public final class BinaryStarMap {
 
     /**
      * Recomputes all root min/max summaries from the current pages. Used after bulk install.
-     * For sparse maps (no ALL_BARRIER page) it visits only barrier bits of MIXED pages; for maps
-     * with ALL_BARRIER pages it scans axis lines through page states (still no per-cell loop).
+     * Uniform domains (all barrier or all passable, as tracked by the counts) are restored with a
+     * direct O(lines) fill; otherwise for sparse maps (no ALL_BARRIER page) it visits only barrier
+     * bits of MIXED pages, and maps with ALL_BARRIER pages scan axis lines through page states
+     * (still no per-cell loop).
      */
     public void rebuildSummariesFromPages() {
-        Arrays.fill(minX, NO_MIN);
-        Arrays.fill(maxX, NO_MAX);
-        Arrays.fill(minY, NO_MIN);
-        Arrays.fill(maxY, NO_MAX);
-        Arrays.fill(minZ, NO_MIN);
-        Arrays.fill(maxZ, NO_MAX);
+        // Every mutator keeps barrierCount in lockstep with the pages, so a uniform domain has a
+        // known summary without walking pages or lines: all-barrier lines are [0, size-1], and an
+        // all-passable domain has no barrier lines. This keeps a defensive rebuild O(lines) (a
+        // couple of array fills) for the 1024^3 default/reset cases instead of ~1s of page walks.
+        if (barrierCount == 0) {
+            fillNoBarrierSummary();
+            return;
+        }
+        if (barrierCount == totalCells) {
+            fillAllBarrierSummary();
+            return;
+        }
+        fillNoBarrierSummary();
         boolean anyAllBarrier = false;
         for (byte s : pageState) {
             if (s == ALL_BARRIER) {

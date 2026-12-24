@@ -13,11 +13,20 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Random differential tests against the independent BFS partition oracle + structural verification. */
 class SealEngineRandomTest {
 
+    /** The random edits stay in a 12^3 corner; a 32^3 domain is enough and keeps the deep map oracle fast. */
+    private static SealEngine smallEmpty() {
+        BinaryStarMap map = new BinaryStarMap(32, 32, 32);
+        map.resetAllPassable();
+        SealEngine e = new SealEngine(map);
+        e.rebuildIndexFromMap();
+        return e;
+    }
+
     @Test
     void randomTogglesInSmallRegion_matchOracleAndStructuralInvariants() {
         Random rnd = new Random(0x5EA1BEEFL);
         for (int trial = 0; trial < 25; trial++) {
-            SealEngine e = empty();
+            SealEngine e = smallEmpty();
             List<EngineChange> initial = new ArrayList<>();
             for (int x = 0; x < 10; x++) {
                 for (int y = 0; y < 10; y++) {
@@ -50,7 +59,7 @@ class SealEngineRandomTest {
     void randomAddsAndRemovesAroundOpenRooms() {
         Random rnd = new Random(1234567L);
         for (int trial = 0; trial < 15; trial++) {
-            SealEngine e = empty();
+            SealEngine e = smallEmpty();
             // A random solid box that contains a carved random cavity: many A cells and tree edges.
             int side = 8;
             List<EngineChange> cs = new ArrayList<>();

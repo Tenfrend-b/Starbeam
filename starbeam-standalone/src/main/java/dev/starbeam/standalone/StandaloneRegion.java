@@ -100,9 +100,14 @@ public final class StandaloneRegion {
     private final int queueCapacity;
     private final long opTimeoutMs;
 
-    private BinaryStarMap map;
-    private SealEngine engine;
-    private StarbeamRuntime runtime;
+    /**
+     * The runtime is the single source of truth for the installed baseline: {@link #engine()} /
+     * {@link #map()} / {@link #epoch()} read the runtime's published state, so an automatic
+     * overflow recovery (which installs a fresh engine on the worker thread) becomes visible here
+     * without a second, racy copy of the fields. {@code epoch} is only a fallback for the brief
+     * construction window before a runtime exists.
+     */
+    private volatile StarbeamRuntime runtime;
     private long epoch;
 
     // event-bridge sync counters (mirror RegionService)
@@ -154,12 +159,17 @@ public final class StandaloneRegion {
     // baseline / lifecycle
     // ------------------------------------------------------------------
 
+    /** Result of scanning the world slice into a fresh map + indexed engine (with phase timings). */
+    private record ScannedBaseline(SealEngine engine, long mapNanos, long summariesNanos, long indexNanos) {
+    }
+
     /**
-     * Scans the world slice into a fresh map/engine/runtime. Only the world's exception cells are
-     * visited: barriers for a normal passable-default world, passable cells for a barrier-default
-     * world (e.g. the R512 torus: ~2.5M A cells rather than all ~1.07B domain cells).
+     * Scans the world slice into a fresh map/engine. Only the world's exception cells are visited:
+     * barriers for a normal passable-default world, passable cells for a barrier-default world
+     * (e.g. the R512 torus: ~2.5M A cells rather than all ~1.07B domain cells). Pure read of the
+     * world: safe to call without the region monitor from the runtime's recovery thread.
      */
-    private void buildBaseline() {
+    private ScannedBaseline scanWorldTimed() {
         long t0 = System.nanoTime();
         BinaryStarMap freshMap = new BinaryStarMap(sizeX, sizeY, sizeZ);
         boolean defaultBarrier = world.defaultBarrier();
@@ -186,22 +196,59 @@ public final class StandaloneRegion {
         SealEngine freshEngine = new SealEngine(freshMap);
         freshEngine.rebuildIndexFromMap();
         long t3 = System.nanoTime();
-        this.map = freshMap;
-        this.engine = freshEngine;
-        this.epoch = Math.max(1L, epoch + 1);
-        if (this.runtime == null || this.runtime.status() == StarbeamRuntime.Status.CLOSED) {
-            this.runtime = new StarbeamRuntime(freshEngine, epoch, POLICY_VERSION, queueCapacity);
+        return new ScannedBaseline(freshEngine, t1 - t0, t2 - t1, t3 - t2);
+    }
+
+    private SealEngine scanWorldEngine() {
+        return scanWorldTimed().engine();
+    }
+
+    /**
+     * Recovery baseline source injected into the runtime: after a queue-full fence the runtime
+     * rebuilds this region's map + engine from the CURRENT virtual world on its recovery thread
+     * (off the runtime lock), then publishes it as the new baseline with epoch+1.
+     */
+    private StarbeamRuntime.RecoveryBaselineSource recoverySource() {
+        return request -> new StarbeamRuntime.RecoveryBaseline(
+                scanWorldEngine(), request.epoch() + 1L, POLICY_VERSION);
+    }
+
+    /**
+     * Scans the world slice into a fresh map/engine/runtime. When a runtime already exists this is
+     * an explicit resync (manual recover/reload, or runtime recreation after a failed resync); the
+     * user pause depth is preserved across a runtime replacement.
+     */
+    private void buildBaseline() {
+        ScannedBaseline scanned = scanWorldTimed();
+        SealEngine freshEngine = scanned.engine();
+        long t3 = System.nanoTime();
+        StarbeamRuntime old = runtime;
+        long nextEpoch = Math.max(1L, (old != null ? old.epoch() : epoch) + 1L);
+        int pauseDepth = old == null ? 0 : old.workerPauseDepth();
+        if (old == null || old.status() == StarbeamRuntime.Status.CLOSED) {
+            StarbeamRuntime rt = new StarbeamRuntime(freshEngine, nextEpoch, POLICY_VERSION, queueCapacity,
+                    0L, recoverySource());
+            for (int i = 0; i < pauseDepth; i++) {
+                rt.pauseWorker();
+            }
+            this.runtime = rt;
         } else {
-            long rev = this.runtime.resync(freshEngine, epoch, POLICY_VERSION, opTimeoutMs);
+            long rev = old.resync(freshEngine, nextEpoch, POLICY_VERSION, opTimeoutMs);
             if (rev < 0) {
-                this.runtime.close();
-                this.runtime = new StarbeamRuntime(freshEngine, epoch, POLICY_VERSION, queueCapacity);
+                old.close();
+                StarbeamRuntime rt = new StarbeamRuntime(freshEngine, nextEpoch, POLICY_VERSION, queueCapacity,
+                        0L, recoverySource());
+                for (int i = 0; i < pauseDepth; i++) {
+                    rt.pauseWorker();
+                }
+                this.runtime = rt;
             }
         }
+        this.epoch = nextEpoch;
         long t4 = System.nanoTime();
-        this.lastBuildMapNanos = t1 - t0;
-        this.lastBuildSummariesNanos = t2 - t1;
-        this.lastBuildIndexNanos = t3 - t2;
+        this.lastBuildMapNanos = scanned.mapNanos();
+        this.lastBuildSummariesNanos = scanned.summariesNanos();
+        this.lastBuildIndexNanos = scanned.indexNanos();
         this.lastBuildRuntimeNanos = t4 - t3;
     }
 
@@ -226,9 +273,11 @@ public final class StandaloneRegion {
     }
 
     /**
-     * Explicit recover/reload: rescans this region's slice of the world and resyncs the runtime.
-     * Required after a queue-full fence put the runtime into {@code RESYNCING}, and useful after a
-     * load/unload-like recovery. Pending bridge positions for the region are then re-diffed (wake).
+     * Explicit recover/reload (manual fallback): rescans this region's slice of the world and
+     * resyncs the runtime even if the worker is paused or the runtime is FAILED. A queue-full fence
+     * normally recovers automatically from the world via the injected recovery source; this method
+     * remains for operators after a failed/timed-out automatic rebuild or a load/unload-like
+     * recovery. Pending bridge positions for the region are then re-diffed (wake).
      */
     public synchronized void resyncBaseline() {
         buildBaseline();
@@ -258,19 +307,32 @@ public final class StandaloneRegion {
     }
 
     public long epoch() {
-        return epoch;
+        StarbeamRuntime rt = runtime;
+        return rt != null ? rt.epoch() : epoch;
     }
 
     public int queueCapacity() {
         return queueCapacity;
     }
 
-    public synchronized BinaryStarMap map() {
-        return map;
+    /** The currently published engine (old baseline while RESYNCING, rebuilt engine afterwards). */
+    public synchronized SealEngine engine() {
+        return currentEngine();
     }
 
-    public synchronized SealEngine engine() {
-        return engine;
+    /** The map of the currently published engine (kept in lock-step with {@link #engine()}). */
+    public synchronized BinaryStarMap map() {
+        SealEngine eng = currentEngine();
+        return eng == null ? null : eng.map();
+    }
+
+    private SealEngine currentEngine() {
+        StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            return null;
+        }
+        StarbeamRuntime.PublishedState pub = rt.published();
+        return pub != null ? pub.engine() : rt.engine();
     }
 
     public synchronized StarbeamRuntime runtime() {
@@ -300,13 +362,12 @@ public final class StandaloneRegion {
     /** RUNNING and fully caught up (mirror of RegionService.quiescent). */
     public boolean quiescent() {
         StarbeamRuntime rt = runtime;
-        SealEngine eng = engine;
-        if (eng == null || rt == null || rt.status() != StarbeamRuntime.Status.RUNNING
+        if (rt == null || rt.status() != StarbeamRuntime.Status.RUNNING
                 || rt.acceptedRevision() != rt.appliedRevision() || rt.queueSize() != 0) {
             return false;
         }
         StarbeamRuntime.PublishedState pub = rt.published();
-        return pub != null && pub.engine() == eng && pub.revision() == rt.appliedRevision();
+        return pub != null && pub.engine() == rt.engine() && pub.revision() == rt.appliedRevision();
     }
 
     /** No runtime yet or FAILED/CLOSED: only an explicit reload/resync recovers it. */
@@ -358,6 +419,59 @@ public final class StandaloneRegion {
         }
     }
 
+    /** True while this region's runtime is rebuilding its baseline (automatic overflow recovery or
+     * an explicit resync/archive load in progress, or deferred until a user pause is resumed). */
+    public boolean isResyncing() {
+        StarbeamRuntime rt = runtime;
+        return rt != null && rt.status() == StarbeamRuntime.Status.RESYNCING;
+    }
+
+    /** True while the worker is paused (user pause and/or an internal archive-save pause is active). */
+    public boolean isWorkerPaused() {
+        StarbeamRuntime rt = runtime;
+        return rt != null && rt.isWorkerPaused();
+    }
+
+    /** Outstanding pause depth (see {@link StarbeamRuntime#workerPauseDepth()}). */
+    public int workerPauseDepth() {
+        StarbeamRuntime rt = runtime;
+        return rt == null ? 0 : rt.workerPauseDepth();
+    }
+
+    /** Explicit warning from the last successful automatic recovery (e.g. deep-copy fallback), or null. */
+    public String recoveryWarning() {
+        StarbeamRuntime rt = runtime;
+        return rt == null ? null : rt.recoveryWarning();
+    }
+
+    /** Number of successful automatic baseline rebuilds after overflow fences. */
+    public long autoResyncs() {
+        StarbeamRuntime rt = runtime;
+        return rt == null ? 0L : rt.totalAutoResyncs();
+    }
+
+    /** Number of automatic rebuilds that ended in FAILED (exception or timeout). */
+    public long recoveryFailures() {
+        StarbeamRuntime rt = runtime;
+        return rt == null ? 0L : rt.totalRecoveryFailures();
+    }
+
+    /**
+     * One-line recovery state identifying this region: whether it is rebuilding, how many automatic
+     * recoveries/overloads/failures happened, the fallback warning (if any) and lastFailure.
+     */
+    public String recoveryLine() {
+        StarbeamRuntime rt = runtime;
+        if (rt == null) {
+            return "region=" + id + " runtime=null";
+        }
+        return "region=" + id + " status=" + rt.status() + " rebuilding=" + isResyncing()
+                + " autoResyncs=" + rt.totalAutoResyncs() + " overloads=" + rt.totalOverloads()
+                + " recoveryFailures=" + rt.totalRecoveryFailures()
+                + " warning=" + (rt.recoveryWarning() == null ? "-" : rt.recoveryWarning())
+                + " lastFailure=" + (rt.lastFailure() == null ? "-" : rt.lastFailure());
+    }
+
     // ------------------------------------------------------------------
     // direct edits (command / API path)
     // ------------------------------------------------------------------
@@ -381,6 +495,12 @@ public final class StandaloneRegion {
             throw new IllegalStateException("region " + id + " is not quiescent (worker paused or backlogged); "
                     + "use place/break event edits while busy");
         }
+        StarbeamRuntime rt = runtime;
+        StarbeamRuntime.PublishedState pub = rt == null ? null : rt.published();
+        BinaryStarMap m = pub == null ? null : pub.engine().map();
+        if (m == null) {
+            throw new IllegalStateException("region " + id + " has no published baseline");
+        }
         // Last edit per position wins; mutate world first, then diff the final classification.
         Map<Long, Boolean> desired = new LinkedHashMap<>();
         for (BlockEdit e : edits) {
@@ -403,7 +523,7 @@ public final class StandaloneRegion {
         for (Map.Entry<Long, Boolean> en : desired.entrySet()) {
             long local = en.getKey();
             boolean want = en.getValue();
-            if (map.isBarrier(local) == want) {
+            if (m.isBarrier(local) == want) {
                 continue;
             }
             int lx = BinaryStarMap.px(local);
@@ -418,7 +538,7 @@ public final class StandaloneRegion {
             return r;
         }
         long t0 = System.nanoTime();
-        StarbeamRuntime.SubmitResult sr = runtime.submitChangesAndWait(cs, opTimeoutMs);
+        StarbeamRuntime.SubmitResult sr = rt.submitChangesAndWait(cs, opTimeoutMs);
         r.nanos = System.nanoTime() - t0;
         r.status = sr.status.name();
         r.cause = sr.cause;
@@ -453,6 +573,14 @@ public final class StandaloneRegion {
             syncDeferredLocs += locations.size();
             return out;
         }
+        StarbeamRuntime rt = runtime;
+        StarbeamRuntime.PublishedState pub = rt == null ? null : rt.published();
+        BinaryStarMap m = pub == null ? null : pub.engine().map();
+        if (m == null) {
+            out.deferred.addAll(locations);
+            syncDeferredLocs += locations.size();
+            return out;
+        }
         LinkedHashSet<Long> seen = new LinkedHashSet<>();
         List<EngineChange> cs = new ArrayList<>();
         List<int[]> toggledLocs = new ArrayList<>();
@@ -465,7 +593,7 @@ public final class StandaloneRegion {
                 continue;
             }
             boolean desiredBarrier = world.isBarrier(loc[0], loc[1], loc[2]);
-            if (map.isBarrier(local) == desiredBarrier) {
+            if (m.isBarrier(local) == desiredBarrier) {
                 syncSameClassIgnored++;
                 out.noChanges++;
             } else {
@@ -479,7 +607,7 @@ public final class StandaloneRegion {
         if (cs.isEmpty()) {
             return out;
         }
-        StarbeamRuntime.SubmitResult sr = runtime.submitChanges(cs);
+        StarbeamRuntime.SubmitResult sr = rt.submitChanges(cs);
         if (sr.status == StarbeamRuntime.SubmitStatus.ACCEPTED) {
             syncBatches++;
             out.accepted = 1;
@@ -501,10 +629,10 @@ public final class StandaloneRegion {
         long local = localOf(wx, wy, wz);
         StarbeamRuntime rt = runtime;
         if (local < 0) {
-            return new SealQueryResult.Unavailable("OUT_OF_REGION", -1, -1, epoch);
+            return new SealQueryResult.Unavailable("OUT_OF_REGION", -1, -1, epoch());
         }
         if (rt == null) {
-            return new SealQueryResult.Unavailable("NO_RUNTIME", -1, -1, epoch);
+            return new SealQueryResult.Unavailable("NO_RUNTIME", -1, -1, epoch());
         }
         return rt.tryCurrent(local);
     }
@@ -515,35 +643,47 @@ public final class StandaloneRegion {
         if (local < 0) {
             return -1;
         }
-        synchronized (engine) {
-            return engine.groupOf(local);
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return -1;
+        }
+        synchronized (eng) {
+            return eng.groupOf(local);
         }
     }
 
     public boolean isOpen(int group) {
-        synchronized (engine) {
-            return engine.isOpen(group);
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return false;
+        }
+        synchronized (eng) {
+            return eng.isOpen(group);
         }
     }
 
     /** One line per active group: id, size, verdict, first cell (world coordinates). */
     public List<String> groupLines(int limit) {
         List<String> lines = new ArrayList<>();
-        synchronized (engine) {
-            List<Integer> ids = engine.groupIds();
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return lines;
+        }
+        synchronized (eng) {
+            List<Integer> ids = eng.groupIds();
             int n = 0;
             for (int g : ids) {
                 if (limit > 0 && n >= limit) {
                     lines.add("... (" + (ids.size() - n) + " more groups)");
                     break;
                 }
-                long first = engine.firstCellOf(g);
+                long first = eng.firstCellOf(g);
                 int[] w = worldOf(first);
-                boolean open = engine.isOpen(g);
-                lines.add("region=" + id + " group=" + g + " size=" + engine.sizeOf(g)
+                boolean open = eng.isOpen(g);
+                lines.add("region=" + id + " group=" + g + " size=" + eng.sizeOf(g)
                         + " verdict=" + (open ? "OPEN" : "SEALED")
                         + " first=(" + w[0] + "," + w[1] + "," + w[2] + ")"
-                        + " a=" + engine.isA(first));
+                        + " a=" + eng.isA(first));
                 n++;
             }
         }
@@ -563,20 +703,31 @@ public final class StandaloneRegion {
 
     public String statusLine() {
         StarbeamRuntime rt = runtime;
+        SealEngine eng = currentEngine();
         String runtimeLine = rt == null ? "runtime=null" : rt.statsLine();
         return "region=" + id + " origin=(" + originX + "," + originY + "," + originZ + ") domain="
-                + sizeX + "x" + sizeY + "x" + sizeZ + " epoch=" + epoch
+                + sizeX + "x" + sizeY + "x" + sizeZ + " epoch=" + epoch()
                 + " quiescent=" + quiescent() + " terminal=" + terminalFailure()
+                + " resyncing=" + isResyncing() + " workerPaused=" + isWorkerPaused()
+                + (rt != null && rt.recoveryWarning() != null ? " recoveryWarning=" + rt.recoveryWarning() : "")
                 + " | " + runtimeLine
-                + " | engine: " + engine.statsLine()
+                + " | engine: " + (eng == null ? "null" : eng.statsLine())
                 + " | sync: " + syncCountersLine();
     }
 
     /** Engine self-verification plus the independent oracle partition comparison. */
     public synchronized VerifyResult verify() {
         long t0 = System.nanoTime();
-        SealEngine.Verification v = engine.verify();
-        boolean oracleEqual = Arrays.equals(engine.currentPartition(), engine.oraclePartition());
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return new VerifyResult(false, false, 0L, "no published engine");
+        }
+        SealEngine.Verification v;
+        boolean oracleEqual;
+        synchronized (eng) {
+            v = eng.verify();
+            oracleEqual = Arrays.equals(eng.currentPartition(), eng.oraclePartition());
+        }
         long ms = (System.nanoTime() - t0) / 1_000_000L;
         String problems = v.problems.isEmpty() ? "" : String.join("; ", v.problems);
         return new VerifyResult(v.ok && oracleEqual, oracleEqual, ms, problems);
@@ -603,18 +754,18 @@ public final class StandaloneRegion {
         return new PolicyFingerprint(sha256(POLICY_VERSION), sha256(MAPPING_LABEL));
     }
 
-    private ArchiveMetadata sbmMetadata() {
+    private ArchiveMetadata sbmMetadata(long revision, long generation) {
         return ArchiveMetadata.builder()
                 .sector(0, 0, 0)
-                .revision(runtime.appliedRevision())
-                .generation(epoch)
+                .revision(revision)
+                .generation(generation)
                 .policyHash(sha256(POLICY_VERSION))
                 .mappingHash(sha256(MAPPING_LABEL))
                 .worldOrigin(originX, originY, originZ)
                 .worldKey(shortHash("world:" + worldName, 16))
                 .writerSessionId(ProcessHandle.current().pid())
                 .worldDurableToken(shortHash("world-token:" + worldName, 16))
-                .worldDurableSequence(epoch)
+                .worldDurableSequence(generation)
                 .writerBuildHash(sha256("starbeam-standalone-1.1"))
                 .build();
     }
@@ -622,10 +773,19 @@ public final class StandaloneRegion {
     /** Writes the v2 group archive (groups + topology + B metadata) and returns a summary line. */
     public synchronized String saveGroupArchive(Path target) throws IOException {
         // Like the Paper RegionService, freeze the worker while the engine is exported so the
-        // archive is a consistent snapshot (the next accepted batch waits until resume).
-        runtime.pauseWorker();
+        // archive is a consistent snapshot (the next accepted batch waits until resume). Pause is
+        // reference counted: this internal pause must not clear a user pause (D-08).
+        StarbeamRuntime rt = runtime;
+        rt.pauseWorker();
         try {
-            GroupArchive.Archive ar = GroupArchive.export(engine, local -> {
+            // Use the published snapshot (engine, revision, epoch are mutually consistent), not
+            // separately-read fields: an automatic recovery may install a new baseline while the
+            // internal pause is held (it is a control-plane operation, like explicit resync).
+            StarbeamRuntime.PublishedState pub = rt.published();
+            SealEngine eng = pub != null ? pub.engine() : currentEngine();
+            long rev = pub != null ? pub.revision() : rt.appliedRevision();
+            long gen = pub != null ? pub.epoch() : rt.epoch();
+            GroupArchive.Archive ar = GroupArchive.export(eng, local -> {
                 int[] w = worldOf(local);
                 return world.blockName(w[0], w[1], w[2]);
             });
@@ -636,8 +796,8 @@ public final class StandaloneRegion {
             ar.sizeX = sizeX;
             ar.sizeY = sizeY;
             ar.sizeZ = sizeZ;
-            ar.revision = runtime.appliedRevision();
-            ar.epoch = epoch;
+            ar.revision = rev;
+            ar.epoch = gen;
             ar.policyVersion = POLICY_VERSION;
             ar.island = "-";
             if (target.getParent() != null) {
@@ -647,7 +807,7 @@ public final class StandaloneRegion {
             return "group archive saved: groups=" + ar.groups.size() + " revision=" + ar.revision
                     + " bytes=" + Files.size(target) + " file=" + target;
         } finally {
-            runtime.resumeWorker();
+            rt.resumeWorker();
         }
     }
 
@@ -671,38 +831,52 @@ public final class StandaloneRegion {
         if (ar.policyVersion != null && !"-".equals(ar.policyVersion) && !POLICY_VERSION.equals(ar.policyVersion)) {
             throw new IllegalArgumentException("archive policy '" + ar.policyVersion + "' != " + POLICY_VERSION);
         }
-        awaitQuiescent(opTimeoutMs);
-        runtime.pauseWorker();
-        long rev;
-        try {
-            GroupArchive.loadInto(engine, ar);
-        } finally {
-            runtime.resumeWorker();
+        StarbeamRuntime rt = runtime;
+        // A paused region with a backlog cannot become quiescent; an explicit load fences the
+        // queue anyway, so don't burn opTimeoutMs waiting on the user pause.
+        if (!rt.isWorkerPaused()) {
+            awaitQuiescent(opTimeoutMs);
         }
-        rev = runtime.resync(engine, epoch, POLICY_VERSION, opTimeoutMs);
+        rt.pauseWorker();
+        long rev;
+        SealEngine eng;
+        try {
+            eng = currentEngine();
+            GroupArchive.loadInto(eng, ar);
+        } finally {
+            rt.resumeWorker();
+        }
+        // Explicit resync is processed even while the worker is (still) user-paused.
+        rev = rt.resync(eng, rt.epoch(), POLICY_VERSION, opTimeoutMs);
         if (rev < 0) {
-            throw new IOException("runtime resync failed after group archive load: " + runtime.statsLine());
+            throw new IOException("runtime resync failed after group archive load: " + rt.statsLine());
         }
         syncWorldFromMap();
         return "group archive loaded: groups=" + ar.groups.size() + " archiveRevision=" + ar.revision
-                + " runtimeRevision=" + rev + " engine " + engine.statsLine();
+                + " runtimeRevision=" + rev + " engine " + eng.statsLine();
     }
 
     /** Writes a v2 .sbm snapshot of this region's map. */
     public synchronized String saveSbm(Path target) throws IOException {
-        runtime.pauseWorker();
+        StarbeamRuntime rt = runtime;
+        // Reference-counted internal pause; a user pause stays active after this returns (D-08).
+        rt.pauseWorker();
         try {
             if (target.getParent() != null) {
                 Files.createDirectories(target.getParent());
             }
-            ArchiveMetadata meta = sbmMetadata();
-            ArchiveWriteResult res = SbmV2Writer.write(target, engine.map(), meta, SaveOptions.rawOnly());
+            StarbeamRuntime.PublishedState pub = rt.published();
+            SealEngine eng = pub != null ? pub.engine() : currentEngine();
+            long rev = pub != null ? pub.revision() : rt.appliedRevision();
+            long gen = pub != null ? pub.epoch() : rt.epoch();
+            ArchiveMetadata meta = sbmMetadata(rev, gen);
+            ArchiveWriteResult res = SbmV2Writer.write(target, eng.map(), meta, SaveOptions.rawOnly());
             ArchiveMetadata written = res.metadata();
             return "sbm v2 saved: bytes=" + res.bytesWritten() + " revision=" + written.revision()
                     + " generation=" + written.generation() + " mixedPages=" + written.mixedPageCount()
                     + " file=" + res.target();
         } finally {
-            runtime.resumeWorker();
+            rt.resumeWorker();
         }
     }
 
@@ -720,28 +894,40 @@ public final class StandaloneRegion {
             throw new IllegalArgumentException("sbm world/origin/domain mismatch for region " + id);
         }
         StarbeamRuntime old = runtime;
+        int pauseDepth = old == null ? 0 : old.workerPauseDepth();
         if (old != null) {
             old.close();
         }
-        this.map = sector.map();
-        SealEngine fresh = new SealEngine(map);
+        BinaryStarMap freshMap = sector.map();
+        SealEngine fresh = new SealEngine(freshMap);
         fresh.rebuildIndexFromMap();
-        this.engine = fresh;
         this.epoch = m.generation();
-        this.runtime = new StarbeamRuntime(fresh, epoch, POLICY_VERSION, queueCapacity, m.revision());
+        // A fresh runtime starts unpaused by default: replay the user's pause depth so loading a
+        // .sbm snapshot never resumes a user-paused worker (D-08).
+        StarbeamRuntime rt = new StarbeamRuntime(fresh, m.generation(), POLICY_VERSION, queueCapacity,
+                m.revision(), recoverySource());
+        for (int i = 0; i < pauseDepth; i++) {
+            rt.pauseWorker();
+        }
+        this.runtime = rt;
         syncWorldFromMap();
         return "sbm v2 loaded: revision=" + m.revision() + " generation=" + m.generation()
-                + " A=" + engine.aCount() + " groups=" + engine.activeGroups() + " " + runtime.statsLine();
+                + " A=" + fresh.aCount() + " groups=" + fresh.activeGroups() + " " + rt.statsLine();
     }
 
     /** Makes the virtual world's classification in this region equal to the current map. */
     public synchronized void syncWorldFromMap() {
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return;
+        }
+        BinaryStarMap m = eng.map();
         for (int ly = 0; ly < sizeY; ly++) {
             int wy = originY + ly;
             for (int lz = 0; lz < sizeZ; lz++) {
                 int wz = originZ + lz;
                 for (int lx = 0; lx < sizeX; lx++) {
-                    boolean want = map.isBarrier(lx, ly, lz);
+                    boolean want = m.isBarrier(lx, ly, lz);
                     int wx = originX + lx;
                     if (world.isBarrier(wx, wy, wz) != want) {
                         world.setBarrier(wx, wy, wz, want);
@@ -754,11 +940,16 @@ public final class StandaloneRegion {
     /** Set of local positions currently classified as barrier in the map (diagnostics/tests). */
     public synchronized Set<Long> mapBarrierCells() {
         Set<Long> out = new HashSet<>();
+        SealEngine eng = currentEngine();
+        if (eng == null) {
+            return out;
+        }
+        BinaryStarMap m = eng.map();
         for (int ly = 0; ly < sizeY; ly++) {
             for (int lz = 0; lz < sizeZ; lz++) {
                 for (int lx = 0; lx < sizeX; lx++) {
                     long local = BinaryStarMap.pack(lx, ly, lz);
-                    if (map.isBarrier(local)) {
+                    if (m.isBarrier(local)) {
                         out.add(local);
                     }
                 }
