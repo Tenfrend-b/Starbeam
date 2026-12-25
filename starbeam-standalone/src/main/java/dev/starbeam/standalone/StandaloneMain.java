@@ -1,5 +1,9 @@
 package dev.starbeam.standalone;
 
+import dev.starbeam.engine.brick.BrickBenchmarkRunner;
+import dev.starbeam.engine.brick.BrickBatchBenchmarkRunner;
+import dev.starbeam.engine.brick.BrickSelfTest;
+
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -67,6 +71,18 @@ public final class StandaloneMain {
                     ExtremeBench.Config cfg = extremeConfig(args);
                     return ExtremeBench.runCube(out, cfg) ? 0 : 1;
                 }
+                case "brickbench" -> {
+                    BrickBenchmarkRunner.run(rest(args));
+                    return 0;
+                }
+                case "brickbatch", "brickbatchbench" -> {
+                    BrickBatchBenchmarkRunner.run(rest(args));
+                    return 0;
+                }
+                case "brickselftest" -> {
+                    BrickSelfTest.main(rest(args));
+                    return 0;
+                }
                 case "serve", "shell", "interactive" -> {
                     return session(args, out, err, null);
                 }
@@ -108,6 +124,9 @@ public final class StandaloneMain {
                   geometries    per-geometry CSV over the 17 standard benchmark-suite geometries (box5..shell200, ...)
                   extreme       R512 torus extreme (standalone-only; 1024^3, tube 32, centreline 479, outer radius 512, ~9.69M A cells); run with -Xmx4g
                   extreme-cube  R512^3 three orthogonal tori extreme (XY/XZ/YZ, R=479, r=32, 28,016,376 A cells, barrier-default solid rock); run with -Xmx6g/8g
+                  brickbench    brick-HDT airtightness core: 512^3/1024^3 single-cell latency benchmark (--quick, --pairs, --only-512/--only-1024, --out, --markdown)
+                  brickbatch    brick-HDT core: 125-cell partition/plug/local/scattered batches and many-small maintenance (--quick, --out, --markdown)
+                  brickselftest brick-HDT core: 803k-check independent flood-fill self-test (--verbose)
                   serve         interactive line-mode shell (set/break/notify/status/query/save/load/quit + room/tick/...)
                   run <file>    execute a script file of shell commands
                   version       print the standalone host version
@@ -174,6 +193,14 @@ public final class StandaloneMain {
                           -> restore junction -> cut z=511 plane (192,580 cells, 2 groups / splits=1)
                           -> restore cut -> heal single -> full resyncBaseline; all verified + sampled.
                 """);
+    }
+
+    private static String[] rest(String[] args) {
+        String[] out = new String[Math.max(0, args.length - 1)];
+        if (out.length > 0) {
+            System.arraycopy(args, 1, out, 0, out.length);
+        }
+        return out;
     }
 
     private static String positional(String[] args, int from) {

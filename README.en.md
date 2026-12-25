@@ -161,6 +161,19 @@ The following are pure engine probe times, excluding tick scheduling, the event 
 - **Paper live** (1.20.1 / JDK 17 / 2 GB heap): 180 seconds of every-tick high-frequency edits produced 3,617 operations and 1,851,904 edits; pending peaked at 39,203; there were 0 watchdog events and every oracle check passed. See [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.md).
 - **Independent checks**: the final engine full run took 247.9 s and produced 21,066 CSV rows; `verify()` passed all 833 calls, the engine oracle matched 138 comparisons and the independent oracle matched 3,746 comparisons.
 
+### Brick-HDT verdict core (v1.1 fusion)
+
+Since 2026-12-25 `starbeam-engine` also ships a compact Brick-HDT airtightness core (`dev.starbeam.engine.brick`):
+32³ brick port summaries plus fully dynamic HDT connectivity, extended with **lazy 16³ sub-brick two-level summaries,
+allocation-free hot-path composition and parallel initial labelling of mixed-brick worlds**. In paired same-machine
+benchmarks, 512³/1024³ single-cell updates average **0.244 / 0.242 ms** (airtight-engine 0.341 / 0.361 ms), all nine
+batch phases are faster in mean, initial heap is 68 / 212 MiB (on par with airtight), the independent cell-by-cell
+oracle passes **803,198 checks**, and the full reactor passes **369 tests / 0 failures**. See
+[benchmark-suite/results/v1.1/brick-hdt/REPORT.md](benchmark-suite/results/v1.1/brick-hdt/REPORT.md) for the report and
+reproduction commands. The existing `SealEngine` A/group/boundary/archive and dual-snapshot paths are unchanged;
+the Brick-HDT core is available as the compact airtightness-only backend for large worlds (`brickbench`, `brickbatch`,
+`brickselftest` in the standalone jar).
+
 ---
 
 ## Comparison with space-mod airtightness and oxygen algorithms

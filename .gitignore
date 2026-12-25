@@ -1,5 +1,7 @@
 target/
 *.class
+# Embedded HDT classes (MIT, see starbeam-engine/THIRD_PARTY_NOTICES-brick-hdt.md)
+!starbeam-engine/src/main/resources/com/github/btrekkie/**/*.class
 *.log
 .idea/
 *.iml

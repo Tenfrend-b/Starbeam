@@ -1,0 +1,38 @@
+# Commands used for the v1.1 brick-HDT fusion benchmark (run from the repository root)
+
+# 1. compile the new engine core
+mvn -o -q -pl starbeam-engine -am -DskipTests compile
+
+# 2. Starbeam Brick-HDT single-cell benchmark (512^3 cavity and 1024^3 world)
+java -Xmx4g -XX:+UseZGC -XX:+AlwaysPreTouch -Xms4g -Xmx4g ^
+  -cp starbeam-engine\target\classes dev.starbeam.engine.brick.BrickMain benchmark ^
+  --out benchmark-suite\results\v1.1\brick-hdt\starbeam-bench.json ^
+  --markdown benchmark-suite\results\v1.1\brick-hdt\starbeam-bench.md ^
+  > benchmark-suite\results\v1.1\brick-hdt\starbeam-bench.log 2>&1
+
+# 3. Original airtight-engine 1.0.0 on the same JVM flags
+java -Xmx4g -XX:+UseZGC -XX:+AlwaysPreTouch -Xms4g -Xmx4g ^
+  -jar ..\airtight-engine\dist\airtight-engine-1.0.0.jar benchmark ^
+  --out benchmark-suite\results\v1.1\brick-hdt\airtight-bench.json ^
+  --markdown benchmark-suite\results\v1.1\brick-hdt\airtight-bench.md ^
+  > benchmark-suite\results\v1.1\brick-hdt\airtight-bench.log 2>&1
+
+# 4. Starbeam Brick-HDT batch / complex-topology benchmark
+java -Xmx4g -XX:+UseZGC -XX:+AlwaysPreTouch -Xms4g -Xmx4g ^
+  -cp starbeam-engine\target\classes dev.starbeam.engine.brick.BrickMain batchbench ^
+  --out benchmark-suite\results\v1.1\brick-hdt\starbeam-batch.json ^
+  --markdown benchmark-suite\results\v1.1\brick-hdt\starbeam-batch.md ^
+  > benchmark-suite\results\v1.1\brick-hdt\starbeam-batch.log 2>&1
+
+# 5. Original airtight-engine batch benchmark
+java -Xmx4g -XX:+UseZGC -XX:+AlwaysPreTouch -Xms4g -Xmx4g ^
+  -jar ..\airtight-engine\dist\airtight-engine-1.0.0.jar batchbench ^
+  --out benchmark-suite\results\v1.1\brick-hdt\airtight-batch.json ^
+  --markdown benchmark-suite\results\v1.1\brick-hdt\airtight-batch.md ^
+  > benchmark-suite\results\v1.1\brick-hdt\airtight-batch.log 2>&1
+
+# 6. Correctness self-test (803,198 checks, independent cell flood fill)
+java -Xmx2g -cp starbeam-engine\target\classes dev.starbeam.engine.brick.BrickMain selftest
+
+# 7. Unit test for lazy two-level summaries against the oracle
+mvn -o -q -pl starbeam-engine -am "-Dtest=BrickHdtEngineTest" "-Dsurefire.failIfNoSpecifiedTests=false" test

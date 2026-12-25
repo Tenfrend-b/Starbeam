@@ -161,6 +161,17 @@ Starbeam 最理想的环境是**星图大部分为空**的世界：区域里绝�
 - **Paper 实机**（1.20.1 / JDK 17 / 2 GB heap）：180 秒每 tick 高频编辑共 3,617 次操作、1,851,904 次改动，pending 峰值 39,203，0 watchdog、oracle 全部通过；详见 [stress-live/REPORT.md](benchmark-suite/results/v1.1/stress-live/REPORT.zh-CN.md)。
 - **独立复核**：最终引擎全量 247.9 s，21,066 行 CSV 记录；`verify()` 833 次全部通过，引擎 oracle 138 次与独立 oracle 3,746 次全部一致。
 
+### Brick-HDT 判定核心（v1.1 融合）
+
+2026-12-25 起，`starbeam-engine` 新增紧凑的 Brick-HDT airtightness 判定后端（`dev.starbeam.engine.brick`）：
+32³ brick 端口摘要 + 全动态 HDT 连通性，并在其上加入 **懒 16³ 子砖两级摘要、热路径无分配合并、混合世界并行初建**。
+在同机配对基准中，512³/1024³ 单格更新 mean 分别 **0.244 / 0.242 ms**（airtight-engine 0.341 / 0.361 ms），
+9 个批量场景 mean 全部领先，初始堆占用 68 / 212 MiB 与 airtight 持平；独立逐格对照 **803,198 项检查通过**，
+全 reactor **369 tests / 0 fail**。报告与复跑命令见
+[benchmark-suite/results/v1.1/brick-hdt/REPORT.md](benchmark-suite/results/v1.1/brick-hdt/REPORT.md)。
+既有 `SealEngine` 的 A/群/边界/归档与双存档能力保持不变；Brick-HDT 核心作为大世界 airtightness-only 判定后端
+一并提供（standalone 命令 `brickbench`、`brickbatch`、`brickselftest`）。
+
 ---
 
 ## 与太空模组的气密与氧气算法对比

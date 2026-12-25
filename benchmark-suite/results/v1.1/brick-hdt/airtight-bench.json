@@ -1,0 +1,52 @@
+{
+  "engine": "airtight-engine",
+  "timestampUtc": "2026-12-25T03:10:37.014967800Z",
+  "environment": {
+    "javaVersion": "21.0.4",
+    "javaVm": "OpenJDK 64-Bit Server VM",
+    "os": "Windows 11 10.0",
+    "arch": "amd64",
+    "availableProcessors": 16,
+    "maxHeapBytes": 4294967296,
+    "jvmInputArguments": ["-Xmx4g", "-XX:+UseZGC", "-XX:+AlwaysPreTouch", "-Xms4g", "-Xmx4g"]
+  },
+  "protocol": {"warmupPairsPerScenario": 2000, "description": "close/open the single tunnel block; immediate global + point query; System.gc before timing"},
+  "scenarios": [
+    {
+      "name": "cavity-94M",
+      "side": 512,
+      "brickSize": 32,
+      "interiorVolume": 94818816,
+      "sealedVoidVolumeAfterClose": 94818819,
+      "hole": [255, 255, 487],
+      "initMillis": 621.8800,
+      "heapUsedAfterInitMiB": 68.0000,
+      "statsAfterInit": {"bricks": 4096, "solidCells": 5078524, "airCells": 129139204, "localComponents": 5447, "graphVertices": 5447, "graphEdges": 14220, "sealedComponents": 0, "version": 0},
+      "statsAfterRun": {"bricks": 4096, "solidCells": 5078524, "airCells": 129139204, "localComponents": 5447, "graphVertices": 5447, "graphEdges": 14220, "sealedComponents": 0, "version": 14000},
+      "updateOnly": {"n": 10000, "meanMs": 0.3413, "p50Ms": 0.3238, "p90Ms": 0.3759, "p99Ms": 0.6132, "p999Ms": 0.9115, "maxMs": 1.2150, "p50Ns": 323800, "p99Ns": 613200, "maxNs": 1215000, "over10Ms": 0},
+      "updatePlusImmediateQueries": {"n": 10000, "meanMs": 0.3417, "p50Ms": 0.3241, "p90Ms": 0.3768, "p99Ms": 0.6147, "p999Ms": 0.9132, "maxMs": 1.2186, "p50Ns": 324100, "p99Ns": 614700, "maxNs": 1218600, "over10Ms": 0},
+      "pointQueryClosed": {"n": 50000, "meanMs": 0.0001, "p50Ms": 0.0001, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0045, "p50Ns": 100, "p99Ns": 100, "maxNs": 4500, "over10Ms": 0},
+      "pointQueryOpen": {"n": 50000, "meanMs": 0.0001, "p50Ms": 0.0001, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0002, "maxMs": 0.0403, "p50Ns": 100, "p99Ns": 100, "maxNs": 40300, "over10Ms": 0},
+      "globalQueryClosed": {"n": 50000, "meanMs": 0.0000, "p50Ms": 0.0000, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0098, "p50Ns": 0, "p99Ns": 100, "maxNs": 9800, "over10Ms": 0},
+      "globalQueryOpen": {"n": 50000, "meanMs": 0.0000, "p50Ms": 0.0000, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0003, "p50Ns": 0, "p99Ns": 100, "maxNs": 300, "over10Ms": 0}
+    },
+    {
+      "name": "world-1024",
+      "side": 1024,
+      "brickSize": 32,
+      "interiorVolume": 445943744,
+      "sealedVoidVolumeAfterClose": 445943745,
+      "hole": [511, 511, 895],
+      "initMillis": 1778.4542,
+      "heapUsedAfterInitMiB": 212.0000,
+      "statsAfterInit": {"bricks": 32768, "solidCells": 7041086, "airCells": 1066700738, "localComponents": 32768, "graphVertices": 32768, "graphEdges": 91777, "sealedComponents": 0, "version": 0},
+      "statsAfterRun": {"bricks": 32768, "solidCells": 7041086, "airCells": 1066700738, "localComponents": 32768, "graphVertices": 32768, "graphEdges": 91777, "sealedComponents": 0, "version": 9000},
+      "updateOnly": {"n": 5000, "meanMs": 0.3608, "p50Ms": 0.3428, "p90Ms": 0.3944, "p99Ms": 0.6286, "p999Ms": 1.1538, "maxMs": 2.6315, "p50Ns": 342800, "p99Ns": 628600, "maxNs": 2631500, "over10Ms": 0},
+      "updatePlusImmediateQueries": {"n": 5000, "meanMs": 0.3612, "p50Ms": 0.3431, "p90Ms": 0.3947, "p99Ms": 0.6290, "p999Ms": 1.1545, "maxMs": 2.6466, "p50Ns": 343100, "p99Ns": 629000, "maxNs": 2646600, "over10Ms": 0},
+      "pointQueryClosed": {"n": 50000, "meanMs": 0.0001, "p50Ms": 0.0001, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.1695, "p50Ns": 100, "p99Ns": 100, "maxNs": 169500, "over10Ms": 0},
+      "pointQueryOpen": {"n": 50000, "meanMs": 0.0001, "p50Ms": 0.0001, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0538, "p50Ns": 100, "p99Ns": 100, "maxNs": 53800, "over10Ms": 0},
+      "globalQueryClosed": {"n": 50000, "meanMs": 0.0000, "p50Ms": 0.0000, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0117, "p50Ns": 0, "p99Ns": 100, "maxNs": 11700, "over10Ms": 0},
+      "globalQueryOpen": {"n": 50000, "meanMs": 0.0000, "p50Ms": 0.0000, "p90Ms": 0.0001, "p99Ms": 0.0001, "p999Ms": 0.0001, "maxMs": 0.0037, "p50Ns": 0, "p99Ns": 100, "maxNs": 3700, "over10Ms": 0}
+    }
+  ]
+}
