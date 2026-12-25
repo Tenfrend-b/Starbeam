@@ -1,0 +1,30 @@
+# Current-engine full Round-2 rerun (from the repository root, 2026-12-25)
+
+# 1. Build current engine/core jars
+mvn -o -q -pl starbeam-core,starbeam-engine -am -DskipTests package
+
+# 2. Compile Round2Bench against the frozen 1.1-final API
+$dst = "benchmark-suite\results\v1.1\round2-current"
+New-Item -ItemType Directory -Force -Path "$dst\classes" | Out-Null
+javac -encoding UTF-8 -cp "benchmark-suite\results\v1.1\bench\lib\starbeam-engine-1.1-final.jar;benchmark-suite\results\v1.1\bench\lib\starbeam-core-1.1-final.jar" -d "$dst\classes" "benchmark-suite\results\v1.1\bench-round2\Round2Bench.java"
+
+# 3. Full big table: 477 series, sections official,synthetic,archive,incremental,stress
+java -Xmx3G -XX:+UseSerialGC "-Dround2.tag=current-da1e943f93ec" "-Dround2.engine=current-da1e943f93ec" `
+  -cp "$dst\classes;starbeam-engine\target\starbeam-engine-1.1.jar;starbeam-core\target\starbeam-core-1.1.jar" `
+  dev.starbeam.engine.Round2Bench `
+  --perf "$dst\round2_current_perf.csv" --steps none --pct "$dst\round2_current_percentiles.csv" `
+  --sections official,synthetic,archive,incremental,stress `
+  > "$dst\round2-current.log" 2>&1
+
+# 4. New shapes: 378 series (sphere / torus / sqring / grape)
+java -Xmx3G -XX:+UseSerialGC "-Dround2.tag=current-da1e943f93ec" "-Dround2.engine=current-da1e943f93ec" `
+  -cp "$dst\classes;starbeam-engine\target\starbeam-engine-1.1.jar;starbeam-core\target\starbeam-core-1.1.jar" `
+  dev.starbeam.engine.Round2Bench `
+  --perf "$dst\round2_current_shapes_perf.csv" --steps none --pct "$dst\round2_current_shapes_percentiles.csv" `
+  --sections shapes > "$dst\round2-current-shapes.log" 2>&1
+
+# 5. Per-shape memory probe (17 official + 5 synthetic + 31 new shapes)
+java -Xmx3G -XX:+UseSerialGC "-Dround2.tag=current-memory-da1e943f93ec" "-Dround2.engine=current-da1e943f93ec" `
+  -cp "$dst\classes;starbeam-engine\target\starbeam-engine-1.1.jar;starbeam-core\target\starbeam-core-1.1.jar" `
+  dev.starbeam.engine.Round2Bench --memory "$dst\shape_memory_current.csv" --sections official,synthetic,shapes `
+  --perf "$dst\_unused_perf.csv" --steps none --pct "$dst\_unused_pct.csv"

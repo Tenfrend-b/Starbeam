@@ -2569,12 +2569,102 @@ public final class Round2Bench {
         o.evalSizes();
     }
 
+    // ------------------------------------------------------------------
+    // Per-shape steady memory probe (--memory <csv>)
+    // ------------------------------------------------------------------
+    static void runMemoryProbe(List<Shape> official, List<Shape> synthetic, List<Shape> newShapes,
+                               Grape gMedium, Grape gLarge, Path out) throws Exception {
+        if (out.toAbsolutePath().getParent() != null) Files.createDirectories(out.toAbsolutePath().getParent());
+        try (BufferedWriter w = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(out), StandardCharsets.UTF_8))) {
+            w.write("section,shape,label,dims,A,groups,heap_used_mb,heap_committed_mb,heap_delta_mb,bytes_per_a,heap_after_build_no_gc_mb,max_heap_mb,baseline_build_ms\n");
+            // Warm up class loading / JIT on a tiny shape, then release it before measuring.
+            Shape tiny = byName(official, "box5");
+            SealEngine warm = new SealEngine(shapeMap(tiny, true));
+            warm.rebuildIndexFromMap();
+            warm = null;
+            gcForMemory();
+            for (Shape sh : official) {
+                memoryRow(w, "official", sh.name, sh.label, sh.sx + "x" + sh.sy + "x" + sh.sz, sh.a0, shapeMap(sh, true));
+            }
+            for (Shape sh : synthetic) {
+                memoryRow(w, "synthetic", sh.name, sh.label, sh.sx + "x" + sh.sy + "x" + sh.sz, sh.a0, shapeMap(sh, true));
+            }
+            for (Shape sh : newShapes) {
+                memoryRow(w, "shapes", sh.name, sh.label, sh.sx + "x" + sh.sy + "x" + sh.sz, sh.a0, shapeMap(sh, true));
+            }
+            if (gMedium != null) {
+                memoryRow(w, "shapes", gMedium.name, gMedium.label, gMedium.dim + "x" + gMedium.dim + "x" + gMedium.dim,
+                        gMedium.a0, grapeMap(gMedium));
+            }
+            if (gLarge != null) {
+                memoryRow(w, "shapes", gLarge.name, gLarge.label, gLarge.dim + "x" + gLarge.dim + "x" + gLarge.dim,
+                        gLarge.a0, grapeMap(gLarge));
+            }
+        }
+        System.out.println("[Round2Bench] memory probe written: " + out);
+    }
+
+    static BinaryStarMap grapeMap(Grape g) {
+        BinaryStarMap m = new BinaryStarMap(g.dim, g.dim, g.dim);
+        m.resetAllBarrier();
+        for (int idx : g.cells) {
+            m.setBarrier(idx % g.dim, (idx / g.dim) % g.dim, idx / (g.dim * g.dim), false);
+        }
+        return m;
+    }
+
+    static void gcForMemory() throws InterruptedException {
+        for (int i = 0; i < 4; i++) {
+            System.gc();
+            Thread.sleep(120);
+        }
+    }
+
+    static long heapUsedBytes() {
+        Runtime r = Runtime.getRuntime();
+        return r.totalMemory() - r.freeMemory();
+    }
+
+    static void memoryRow(BufferedWriter w, String section, String name, String label, String dims,
+                          int expectedA, BinaryStarMap m) throws Exception {
+        gcForMemory();
+        long before = heapUsedBytes();
+        long t0 = System.nanoTime();
+        SealEngine e = new SealEngine(m);
+        e.rebuildIndexFromMap();
+        long buildMs = (System.nanoTime() - t0) / 1_000_000L;
+        long afterNoGc = heapUsedBytes();
+        int a = e.aCount();
+        int groups = e.activeGroups();
+        if (a != expectedA) {
+            throw new IllegalStateException("memory probe A mismatch for " + name + ": " + a + " vs " + expectedA);
+        }
+        gcForMemory();
+        long after = heapUsedBytes();
+        double usedMb = after / 1048576.0;
+        double committedMb = Runtime.getRuntime().totalMemory() / 1048576.0;
+        double deltaMb = Math.max(0, after - before) / 1048576.0;
+        double bytesPerA = a == 0 ? 0 : Math.max(0, after - before) / (double) a;
+        double noGcMb = afterNoGc / 1048576.0;
+        double maxMb = Runtime.getRuntime().maxMemory() / 1048576.0;
+        w.write(String.format(Locale.ROOT, "%s,%s,\"%s\",%s,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d%n",
+                section, name, label.replace("\"", "\"\""), dims, a, groups, usedMb, committedMb,
+                deltaMb, bytesPerA, noGcMb, maxMb, buildMs));
+        w.flush();
+        System.out.printf(Locale.ROOT, "[memory] %-16s A=%9d groups=%3d heapAfterGC=%7.1f MiB delta=%7.1f MiB bytes/A=%5.1f%n",
+                name, a, groups, usedMb, deltaMb, bytesPerA);
+        e = null;
+        m = null;
+        gcForMemory();
+    }
+
     public static void main(String[] args) throws Exception {
         String perf = "round2_perf.csv";
         String steps = "round2_steps.csv";
         String pct = "round2_percentiles.csv";
         String sections = "all";
         String onlyShapes = null;
+        String memory = null;
         boolean noWarmup = false;
         for (int i = 0; i < args.length; i++) {
             if ("--perf".equals(args[i]) && i + 1 < args.length) perf = args[++i];
@@ -2582,6 +2672,7 @@ public final class Round2Bench {
             else if ("--pct".equals(args[i]) && i + 1 < args.length) pct = args[++i];
             else if ("--sections".equals(args[i]) && i + 1 < args.length) sections = args[++i];
             else if ("--only-shapes".equals(args[i]) && i + 1 < args.length) onlyShapes = args[++i];
+            else if ("--memory".equals(args[i]) && i + 1 < args.length) memory = args[++i];
             else if ("--no-warmup".equals(args[i])) noWarmup = true;
         }
         Path perfP = Paths.get(perf), pctP = Paths.get(pct);
@@ -2605,7 +2696,7 @@ public final class Round2Bench {
         List<Shape> allShapes = new ArrayList<>();
         allShapes.addAll(official);
         allShapes.addAll(synthetic);
-        boolean wantShapes = all || wanted.contains("shapes");
+        boolean wantShapes = all || wanted.contains("shapes") || memory != null;
         List<Shape> newShapes = new ArrayList<>();
         Grape gMedium = null, gLarge = null;
         GrapeDef gm = null, gl = null;
@@ -2630,6 +2721,10 @@ public final class Round2Bench {
                 gMedium = buildGrape("grape_medium", "grape_medium@512^3(64 balls,8 sacs,chain,1 group)", gm, 8);
                 gLarge = buildGrape("grape_large", "grape_large@768^3(216 balls,18 sacs,6 chains,6 groups)", gl, 3);
             }
+        }
+        if (memory != null) {
+            runMemoryProbe(official, synthetic, newShapes, gMedium, gLarge, Paths.get(memory));
+            return;
         }
         System.out.println("[Round2Bench] tag=" + RUN_TAG + " engine=" + ENGINE_LABEL + " strategy=" + STRATEGY_LABEL
                 + " fastCounters=" + HAS_FAST + " sections=" + sections);
